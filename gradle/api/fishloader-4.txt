@@ -1,0 +1,1256 @@
+net.fabricmc.api.ClientModInitializer public abstract interface java/lang/Object
+net.fabricmc.api.ClientModInitializer public abstract onInitializeClient()V
+net.fabricmc.api.DedicatedServerModInitializer public abstract interface java/lang/Object
+net.fabricmc.api.DedicatedServerModInitializer public abstract onInitializeServer()V
+net.fabricmc.api.EnvType public final class java/lang/Enum
+net.fabricmc.api.EnvType public static final CLIENT Lnet/fabricmc/api/EnvType;
+net.fabricmc.api.EnvType public static final SERVER Lnet/fabricmc/api/EnvType;
+net.fabricmc.api.EnvType public static valueOf(Ljava/lang/String;)Lnet/fabricmc/api/EnvType;
+net.fabricmc.api.EnvType public static values()[Lnet/fabricmc/api/EnvType;
+net.fabricmc.api.Environment implements java/lang/annotation/Annotation
+net.fabricmc.api.Environment public abstract interface java/lang/Object
+net.fabricmc.api.Environment public abstract value()Lnet/fabricmc/api/EnvType;
+net.fabricmc.api.EnvironmentInterface implements java/lang/annotation/Annotation
+net.fabricmc.api.EnvironmentInterface public abstract interface java/lang/Object
+net.fabricmc.api.EnvironmentInterface public abstract itf()Ljava/lang/Class;
+net.fabricmc.api.EnvironmentInterface public abstract value()Lnet/fabricmc/api/EnvType;
+net.fabricmc.api.EnvironmentInterfaces implements java/lang/annotation/Annotation
+net.fabricmc.api.EnvironmentInterfaces public abstract interface java/lang/Object
+net.fabricmc.api.EnvironmentInterfaces public abstract value()[Lnet/fabricmc/api/EnvironmentInterface;
+net.fabricmc.api.ModInitializer public abstract interface java/lang/Object
+net.fabricmc.api.ModInitializer public abstract onInitialize()V
+net.fabricmc.api.ModInitializer public createConfig()Ljava/util/Optional;
+net.fabricmc.api.ModInitializer public createModConfig()Ljava/util/Optional;
+net.fabricmc.loader.api.EntrypointException public <init>(Ljava/lang/String;)V
+net.fabricmc.loader.api.EntrypointException public <init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+net.fabricmc.loader.api.EntrypointException public <init>(Ljava/lang/String;Ljava/lang/Throwable;)V
+net.fabricmc.loader.api.EntrypointException public <init>(Ljava/lang/Throwable;)V
+net.fabricmc.loader.api.EntrypointException public class java/lang/RuntimeException
+net.fabricmc.loader.api.EntrypointException public getKey()Ljava/lang/String;
+net.fabricmc.loader.api.LanguageAdapter public abstract create(Lnet/fabricmc/loader/api/ModContainer;Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/Object;
+net.fabricmc.loader.api.LanguageAdapter public abstract interface java/lang/Object
+net.fabricmc.loader.api.LanguageAdapter public static getDefault()Lnet/fabricmc/loader/api/LanguageAdapter;
+net.fabricmc.loader.api.LanguageAdapterException public <init>(Ljava/lang/String;)V
+net.fabricmc.loader.api.LanguageAdapterException public <init>(Ljava/lang/String;Ljava/lang/Throwable;)V
+net.fabricmc.loader.api.LanguageAdapterException public <init>(Ljava/lang/Throwable;)V
+net.fabricmc.loader.api.LanguageAdapterException public class java/lang/Exception
+net.fabricmc.loader.api.MappingResolver public abstract getCurrentRuntimeNamespace()Ljava/lang/String;
+net.fabricmc.loader.api.MappingResolver public abstract getNamespaces()Ljava/util/Collection;
+net.fabricmc.loader.api.MappingResolver public abstract interface java/lang/Object
+net.fabricmc.loader.api.MappingResolver public abstract mapClassName(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+net.fabricmc.loader.api.MappingResolver public abstract mapFieldName(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+net.fabricmc.loader.api.MappingResolver public abstract mapMethodName(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+net.fabricmc.loader.api.MappingResolver public abstract unmapClassName(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+net.fabricmc.loader.api.ModContainer public abstract getContainedMods()Ljava/util/Collection;
+net.fabricmc.loader.api.ModContainer public abstract getContainingMod()Ljava/util/Optional;
+net.fabricmc.loader.api.ModContainer public abstract getMetadata()Lnet/fabricmc/loader/api/metadata/ModMetadata;
+net.fabricmc.loader.api.ModContainer public abstract getOrigin()Lnet/fabricmc/loader/api/metadata/ModOrigin;
+net.fabricmc.loader.api.ModContainer public abstract getPath(Ljava/lang/String;)Ljava/nio/file/Path;
+net.fabricmc.loader.api.ModContainer public abstract getRootPath()Ljava/nio/file/Path;
+net.fabricmc.loader.api.ModContainer public abstract getRootPaths()Ljava/util/List;
+net.fabricmc.loader.api.ModContainer public abstract interface java/lang/Object
+net.fabricmc.loader.api.ModContainer public findPath(Ljava/lang/String;)Ljava/util/Optional;
+net.fabricmc.loader.api.ModContainer public getRoot()Ljava/nio/file/Path;
+net.fabricmc.loader.api.ObjectShare public abstract get(Ljava/lang/String;)Ljava/lang/Object;
+net.fabricmc.loader.api.ObjectShare public abstract interface java/lang/Object
+net.fabricmc.loader.api.ObjectShare public abstract put(Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;
+net.fabricmc.loader.api.ObjectShare public abstract putIfAbsent(Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;
+net.fabricmc.loader.api.ObjectShare public abstract remove(Ljava/lang/String;)Ljava/lang/Object;
+net.fabricmc.loader.api.ObjectShare public abstract whenAvailable(Ljava/lang/String;Ljava/util/function/BiConsumer;)V
+net.fabricmc.loader.api.SemanticVersion implements net/fabricmc/loader/api/Version
+net.fabricmc.loader.api.SemanticVersion public abstract getBuildKey()Ljava/util/Optional;
+net.fabricmc.loader.api.SemanticVersion public abstract getPrereleaseKey()Ljava/util/Optional;
+net.fabricmc.loader.api.SemanticVersion public abstract getVersionComponent(I)I
+net.fabricmc.loader.api.SemanticVersion public abstract getVersionComponentCount()I
+net.fabricmc.loader.api.SemanticVersion public abstract hasWildcard()Z
+net.fabricmc.loader.api.SemanticVersion public abstract interface java/lang/Object
+net.fabricmc.loader.api.SemanticVersion public compareTo(Lnet/fabricmc/loader/api/SemanticVersion;)I
+net.fabricmc.loader.api.SemanticVersion public static final COMPONENT_WILDCARD I
+net.fabricmc.loader.api.SemanticVersion public static parse(Ljava/lang/String;)Lnet/fabricmc/loader/api/SemanticVersion;
+net.fabricmc.loader.api.Version implements java/lang/Comparable
+net.fabricmc.loader.api.Version public abstract getFriendlyString()Ljava/lang/String;
+net.fabricmc.loader.api.Version public abstract interface java/lang/Object
+net.fabricmc.loader.api.Version public static parse(Ljava/lang/String;)Lnet/fabricmc/loader/api/Version;
+net.fabricmc.loader.api.VersionParsingException public <init>()V
+net.fabricmc.loader.api.VersionParsingException public <init>(Ljava/lang/String;)V
+net.fabricmc.loader.api.VersionParsingException public <init>(Ljava/lang/String;Ljava/lang/Throwable;)V
+net.fabricmc.loader.api.VersionParsingException public <init>(Ljava/lang/Throwable;)V
+net.fabricmc.loader.api.VersionParsingException public class net/fabricmc/loader/util/version/VersionParsingException
+net.fabricmc.loader.api.entrypoint.EntrypointContainer public abstract getEntrypoint()Ljava/lang/Object;
+net.fabricmc.loader.api.entrypoint.EntrypointContainer public abstract getProvider()Lnet/fabricmc/loader/api/ModContainer;
+net.fabricmc.loader.api.entrypoint.EntrypointContainer public abstract interface java/lang/Object
+net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint public abstract interface java/lang/Object
+net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint public abstract onPreLaunch()V
+net.fabricmc.loader.api.metadata.ContactInformation public abstract asMap()Ljava/util/Map;
+net.fabricmc.loader.api.metadata.ContactInformation public abstract get(Ljava/lang/String;)Ljava/util/Optional;
+net.fabricmc.loader.api.metadata.ContactInformation public abstract interface java/lang/Object
+net.fabricmc.loader.api.metadata.ContactInformation public static final EMPTY Lnet/fabricmc/loader/api/metadata/ContactInformation;
+net.fabricmc.loader.api.metadata.CustomValue public abstract getAsArray()Lnet/fabricmc/loader/api/metadata/CustomValue$CvArray;
+net.fabricmc.loader.api.metadata.CustomValue public abstract getAsBoolean()Z
+net.fabricmc.loader.api.metadata.CustomValue public abstract getAsNumber()Ljava/lang/Number;
+net.fabricmc.loader.api.metadata.CustomValue public abstract getAsObject()Lnet/fabricmc/loader/api/metadata/CustomValue$CvObject;
+net.fabricmc.loader.api.metadata.CustomValue public abstract getAsString()Ljava/lang/String;
+net.fabricmc.loader.api.metadata.CustomValue public abstract getType()Lnet/fabricmc/loader/api/metadata/CustomValue$CvType;
+net.fabricmc.loader.api.metadata.CustomValue public abstract interface java/lang/Object
+net.fabricmc.loader.api.metadata.CustomValue$CvArray implements java/lang/Iterable
+net.fabricmc.loader.api.metadata.CustomValue$CvArray implements net/fabricmc/loader/api/metadata/CustomValue
+net.fabricmc.loader.api.metadata.CustomValue$CvArray public abstract get(I)Lnet/fabricmc/loader/api/metadata/CustomValue;
+net.fabricmc.loader.api.metadata.CustomValue$CvArray public abstract size()I
+net.fabricmc.loader.api.metadata.CustomValue$CvArray public static abstract interface java/lang/Object
+net.fabricmc.loader.api.metadata.CustomValue$CvObject implements java/lang/Iterable
+net.fabricmc.loader.api.metadata.CustomValue$CvObject implements net/fabricmc/loader/api/metadata/CustomValue
+net.fabricmc.loader.api.metadata.CustomValue$CvObject public abstract containsKey(Ljava/lang/String;)Z
+net.fabricmc.loader.api.metadata.CustomValue$CvObject public abstract get(Ljava/lang/String;)Lnet/fabricmc/loader/api/metadata/CustomValue;
+net.fabricmc.loader.api.metadata.CustomValue$CvObject public abstract size()I
+net.fabricmc.loader.api.metadata.CustomValue$CvObject public static abstract interface java/lang/Object
+net.fabricmc.loader.api.metadata.CustomValue$CvType public static final ARRAY Lnet/fabricmc/loader/api/metadata/CustomValue$CvType;
+net.fabricmc.loader.api.metadata.CustomValue$CvType public static final BOOLEAN Lnet/fabricmc/loader/api/metadata/CustomValue$CvType;
+net.fabricmc.loader.api.metadata.CustomValue$CvType public static final NULL Lnet/fabricmc/loader/api/metadata/CustomValue$CvType;
+net.fabricmc.loader.api.metadata.CustomValue$CvType public static final NUMBER Lnet/fabricmc/loader/api/metadata/CustomValue$CvType;
+net.fabricmc.loader.api.metadata.CustomValue$CvType public static final OBJECT Lnet/fabricmc/loader/api/metadata/CustomValue$CvType;
+net.fabricmc.loader.api.metadata.CustomValue$CvType public static final STRING Lnet/fabricmc/loader/api/metadata/CustomValue$CvType;
+net.fabricmc.loader.api.metadata.CustomValue$CvType public static final class java/lang/Enum
+net.fabricmc.loader.api.metadata.CustomValue$CvType public static valueOf(Ljava/lang/String;)Lnet/fabricmc/loader/api/metadata/CustomValue$CvType;
+net.fabricmc.loader.api.metadata.CustomValue$CvType public static values()[Lnet/fabricmc/loader/api/metadata/CustomValue$CvType;
+net.fabricmc.loader.api.metadata.ModDependency public abstract getKind()Lnet/fabricmc/loader/api/metadata/ModDependency$Kind;
+net.fabricmc.loader.api.metadata.ModDependency public abstract getModId()Ljava/lang/String;
+net.fabricmc.loader.api.metadata.ModDependency public abstract getVersionIntervals()Ljava/util/List;
+net.fabricmc.loader.api.metadata.ModDependency public abstract getVersionRequirements()Ljava/util/Collection;
+net.fabricmc.loader.api.metadata.ModDependency public abstract interface java/lang/Object
+net.fabricmc.loader.api.metadata.ModDependency public abstract matches(Lnet/fabricmc/loader/api/Version;)Z
+net.fabricmc.loader.api.metadata.ModDependency$Kind public getKey()Ljava/lang/String;
+net.fabricmc.loader.api.metadata.ModDependency$Kind public isPositive()Z
+net.fabricmc.loader.api.metadata.ModDependency$Kind public isSoft()Z
+net.fabricmc.loader.api.metadata.ModDependency$Kind public static final BREAKS Lnet/fabricmc/loader/api/metadata/ModDependency$Kind;
+net.fabricmc.loader.api.metadata.ModDependency$Kind public static final CONFLICTS Lnet/fabricmc/loader/api/metadata/ModDependency$Kind;
+net.fabricmc.loader.api.metadata.ModDependency$Kind public static final DEPENDS Lnet/fabricmc/loader/api/metadata/ModDependency$Kind;
+net.fabricmc.loader.api.metadata.ModDependency$Kind public static final RECOMMENDS Lnet/fabricmc/loader/api/metadata/ModDependency$Kind;
+net.fabricmc.loader.api.metadata.ModDependency$Kind public static final SUGGESTS Lnet/fabricmc/loader/api/metadata/ModDependency$Kind;
+net.fabricmc.loader.api.metadata.ModDependency$Kind public static final class java/lang/Enum
+net.fabricmc.loader.api.metadata.ModDependency$Kind public static parse(Ljava/lang/String;)Lnet/fabricmc/loader/api/metadata/ModDependency$Kind;
+net.fabricmc.loader.api.metadata.ModDependency$Kind public static valueOf(Ljava/lang/String;)Lnet/fabricmc/loader/api/metadata/ModDependency$Kind;
+net.fabricmc.loader.api.metadata.ModDependency$Kind public static values()[Lnet/fabricmc/loader/api/metadata/ModDependency$Kind;
+net.fabricmc.loader.api.metadata.ModEnvironment public final class java/lang/Enum
+net.fabricmc.loader.api.metadata.ModEnvironment public matches(Lnet/fabricmc/api/EnvType;)Z
+net.fabricmc.loader.api.metadata.ModEnvironment public static final CLIENT Lnet/fabricmc/loader/api/metadata/ModEnvironment;
+net.fabricmc.loader.api.metadata.ModEnvironment public static final SERVER Lnet/fabricmc/loader/api/metadata/ModEnvironment;
+net.fabricmc.loader.api.metadata.ModEnvironment public static final UNIVERSAL Lnet/fabricmc/loader/api/metadata/ModEnvironment;
+net.fabricmc.loader.api.metadata.ModEnvironment public static valueOf(Ljava/lang/String;)Lnet/fabricmc/loader/api/metadata/ModEnvironment;
+net.fabricmc.loader.api.metadata.ModEnvironment public static values()[Lnet/fabricmc/loader/api/metadata/ModEnvironment;
+net.fabricmc.loader.api.metadata.ModMetadata public abstract containsCustomElement(Ljava/lang/String;)Z
+net.fabricmc.loader.api.metadata.ModMetadata public abstract containsCustomValue(Ljava/lang/String;)Z
+net.fabricmc.loader.api.metadata.ModMetadata public abstract getAuthors()Ljava/util/Collection;
+net.fabricmc.loader.api.metadata.ModMetadata public abstract getContact()Lnet/fabricmc/loader/api/metadata/ContactInformation;
+net.fabricmc.loader.api.metadata.ModMetadata public abstract getContributors()Ljava/util/Collection;
+net.fabricmc.loader.api.metadata.ModMetadata public abstract getCustomValue(Ljava/lang/String;)Lnet/fabricmc/loader/api/metadata/CustomValue;
+net.fabricmc.loader.api.metadata.ModMetadata public abstract getCustomValues()Ljava/util/Map;
+net.fabricmc.loader.api.metadata.ModMetadata public abstract getDependencies()Ljava/util/Collection;
+net.fabricmc.loader.api.metadata.ModMetadata public abstract getDescription()Ljava/lang/String;
+net.fabricmc.loader.api.metadata.ModMetadata public abstract getEnvironment()Lnet/fabricmc/loader/api/metadata/ModEnvironment;
+net.fabricmc.loader.api.metadata.ModMetadata public abstract getIconPath(I)Ljava/util/Optional;
+net.fabricmc.loader.api.metadata.ModMetadata public abstract getId()Ljava/lang/String;
+net.fabricmc.loader.api.metadata.ModMetadata public abstract getLicense()Ljava/util/Collection;
+net.fabricmc.loader.api.metadata.ModMetadata public abstract getName()Ljava/lang/String;
+net.fabricmc.loader.api.metadata.ModMetadata public abstract getProvides()Ljava/util/Collection;
+net.fabricmc.loader.api.metadata.ModMetadata public abstract getType()Ljava/lang/String;
+net.fabricmc.loader.api.metadata.ModMetadata public abstract getVersion()Lnet/fabricmc/loader/api/Version;
+net.fabricmc.loader.api.metadata.ModMetadata public abstract interface java/lang/Object
+net.fabricmc.loader.api.metadata.ModMetadata public getBreaks()Ljava/util/Collection;
+net.fabricmc.loader.api.metadata.ModMetadata public getConflicts()Ljava/util/Collection;
+net.fabricmc.loader.api.metadata.ModMetadata public getDepends()Ljava/util/Collection;
+net.fabricmc.loader.api.metadata.ModMetadata public getRecommends()Ljava/util/Collection;
+net.fabricmc.loader.api.metadata.ModMetadata public getSuggests()Ljava/util/Collection;
+net.fabricmc.loader.api.metadata.ModOrigin public abstract getKind()Lnet/fabricmc/loader/api/metadata/ModOrigin$Kind;
+net.fabricmc.loader.api.metadata.ModOrigin public abstract getParentModId()Ljava/lang/String;
+net.fabricmc.loader.api.metadata.ModOrigin public abstract getParentSubLocation()Ljava/lang/String;
+net.fabricmc.loader.api.metadata.ModOrigin public abstract getPaths()Ljava/util/List;
+net.fabricmc.loader.api.metadata.ModOrigin public abstract interface java/lang/Object
+net.fabricmc.loader.api.metadata.ModOrigin$Kind public static final NESTED Lnet/fabricmc/loader/api/metadata/ModOrigin$Kind;
+net.fabricmc.loader.api.metadata.ModOrigin$Kind public static final PATH Lnet/fabricmc/loader/api/metadata/ModOrigin$Kind;
+net.fabricmc.loader.api.metadata.ModOrigin$Kind public static final UNKNOWN Lnet/fabricmc/loader/api/metadata/ModOrigin$Kind;
+net.fabricmc.loader.api.metadata.ModOrigin$Kind public static final class java/lang/Enum
+net.fabricmc.loader.api.metadata.ModOrigin$Kind public static valueOf(Ljava/lang/String;)Lnet/fabricmc/loader/api/metadata/ModOrigin$Kind;
+net.fabricmc.loader.api.metadata.ModOrigin$Kind public static values()[Lnet/fabricmc/loader/api/metadata/ModOrigin$Kind;
+net.fabricmc.loader.api.metadata.Person public abstract getContact()Lnet/fabricmc/loader/api/metadata/ContactInformation;
+net.fabricmc.loader.api.metadata.Person public abstract getName()Ljava/lang/String;
+net.fabricmc.loader.api.metadata.Person public abstract interface java/lang/Object
+net.fabricmc.loader.api.metadata.version.VersionComparisonOperator public abstract class java/lang/Enum
+net.fabricmc.loader.api.metadata.version.VersionComparisonOperator public abstract test(Lnet/fabricmc/loader/api/SemanticVersion;Lnet/fabricmc/loader/api/SemanticVersion;)Z
+net.fabricmc.loader.api.metadata.version.VersionComparisonOperator public final getSerialized()Ljava/lang/String;
+net.fabricmc.loader.api.metadata.version.VersionComparisonOperator public final isMaxInclusive()Z
+net.fabricmc.loader.api.metadata.version.VersionComparisonOperator public final isMinInclusive()Z
+net.fabricmc.loader.api.metadata.version.VersionComparisonOperator public final test(Lnet/fabricmc/loader/api/Version;Lnet/fabricmc/loader/api/Version;)Z
+net.fabricmc.loader.api.metadata.version.VersionComparisonOperator public maxVersion(Lnet/fabricmc/loader/api/SemanticVersion;)Lnet/fabricmc/loader/api/SemanticVersion;
+net.fabricmc.loader.api.metadata.version.VersionComparisonOperator public minVersion(Lnet/fabricmc/loader/api/SemanticVersion;)Lnet/fabricmc/loader/api/SemanticVersion;
+net.fabricmc.loader.api.metadata.version.VersionComparisonOperator public static final EQUAL Lnet/fabricmc/loader/api/metadata/version/VersionComparisonOperator;
+net.fabricmc.loader.api.metadata.version.VersionComparisonOperator public static final GREATER Lnet/fabricmc/loader/api/metadata/version/VersionComparisonOperator;
+net.fabricmc.loader.api.metadata.version.VersionComparisonOperator public static final GREATER_EQUAL Lnet/fabricmc/loader/api/metadata/version/VersionComparisonOperator;
+net.fabricmc.loader.api.metadata.version.VersionComparisonOperator public static final LESS Lnet/fabricmc/loader/api/metadata/version/VersionComparisonOperator;
+net.fabricmc.loader.api.metadata.version.VersionComparisonOperator public static final LESS_EQUAL Lnet/fabricmc/loader/api/metadata/version/VersionComparisonOperator;
+net.fabricmc.loader.api.metadata.version.VersionComparisonOperator public static final SAME_TO_NEXT_MAJOR Lnet/fabricmc/loader/api/metadata/version/VersionComparisonOperator;
+net.fabricmc.loader.api.metadata.version.VersionComparisonOperator public static final SAME_TO_NEXT_MINOR Lnet/fabricmc/loader/api/metadata/version/VersionComparisonOperator;
+net.fabricmc.loader.api.metadata.version.VersionComparisonOperator public static valueOf(Ljava/lang/String;)Lnet/fabricmc/loader/api/metadata/version/VersionComparisonOperator;
+net.fabricmc.loader.api.metadata.version.VersionComparisonOperator public static values()[Lnet/fabricmc/loader/api/metadata/version/VersionComparisonOperator;
+net.fabricmc.loader.api.metadata.version.VersionInterval public abstract getMax()Lnet/fabricmc/loader/api/Version;
+net.fabricmc.loader.api.metadata.version.VersionInterval public abstract getMin()Lnet/fabricmc/loader/api/Version;
+net.fabricmc.loader.api.metadata.version.VersionInterval public abstract interface java/lang/Object
+net.fabricmc.loader.api.metadata.version.VersionInterval public abstract isMaxInclusive()Z
+net.fabricmc.loader.api.metadata.version.VersionInterval public abstract isMinInclusive()Z
+net.fabricmc.loader.api.metadata.version.VersionInterval public abstract isSemantic()Z
+net.fabricmc.loader.api.metadata.version.VersionInterval public and(Lnet/fabricmc/loader/api/metadata/version/VersionInterval;)Lnet/fabricmc/loader/api/metadata/version/VersionInterval;
+net.fabricmc.loader.api.metadata.version.VersionInterval public not()Ljava/util/List;
+net.fabricmc.loader.api.metadata.version.VersionInterval public or(Ljava/util/Collection;)Ljava/util/List;
+net.fabricmc.loader.api.metadata.version.VersionInterval public static and(Ljava/util/Collection;Ljava/util/Collection;)Ljava/util/List;
+net.fabricmc.loader.api.metadata.version.VersionInterval public static and(Lnet/fabricmc/loader/api/metadata/version/VersionInterval;Lnet/fabricmc/loader/api/metadata/version/VersionInterval;)Lnet/fabricmc/loader/api/metadata/version/VersionInterval;
+net.fabricmc.loader.api.metadata.version.VersionInterval public static final INFINITE Lnet/fabricmc/loader/api/metadata/version/VersionInterval;
+net.fabricmc.loader.api.metadata.version.VersionInterval public static not(Ljava/util/Collection;)Ljava/util/List;
+net.fabricmc.loader.api.metadata.version.VersionInterval public static not(Lnet/fabricmc/loader/api/metadata/version/VersionInterval;)Ljava/util/List;
+net.fabricmc.loader.api.metadata.version.VersionInterval public static or(Ljava/util/Collection;Lnet/fabricmc/loader/api/metadata/version/VersionInterval;)Ljava/util/List;
+net.fabricmc.loader.api.metadata.version.VersionPredicate implements java/util/function/Predicate
+net.fabricmc.loader.api.metadata.version.VersionPredicate public abstract getInterval()Lnet/fabricmc/loader/api/metadata/version/VersionInterval;
+net.fabricmc.loader.api.metadata.version.VersionPredicate public abstract getTerms()Ljava/util/Collection;
+net.fabricmc.loader.api.metadata.version.VersionPredicate public abstract interface java/lang/Object
+net.fabricmc.loader.api.metadata.version.VersionPredicate public static parse(Ljava/lang/String;)Lnet/fabricmc/loader/api/metadata/version/VersionPredicate;
+net.fabricmc.loader.api.metadata.version.VersionPredicate public static parse(Ljava/util/Collection;)Ljava/util/Collection;
+net.fabricmc.loader.api.metadata.version.VersionPredicate$PredicateTerm public abstract getOperator()Lnet/fabricmc/loader/api/metadata/version/VersionComparisonOperator;
+net.fabricmc.loader.api.metadata.version.VersionPredicate$PredicateTerm public abstract getReferenceVersion()Lnet/fabricmc/loader/api/Version;
+net.fabricmc.loader.api.metadata.version.VersionPredicate$PredicateTerm public static abstract interface java/lang/Object
+net.xiaoyu233.fml.FishLoader public final class java/lang/Object
+net.xiaoyu233.fml.FishLoader public static addConfigRegistry(Lnet/xiaoyu233/fml/config/ConfigRegistry;)V
+net.xiaoyu233.fml.FishLoader public static final CONFIG_DIR Ljava/io/File;
+net.xiaoyu233.fml.FishLoader public static final CONFIG_REGISTRY Lnet/xiaoyu233/fml/config/ConfigRegistry;
+net.xiaoyu233.fml.FishLoader public static final LOGGER Lorg/apache/logging/log4j/Logger;
+net.xiaoyu233.fml.FishLoader public static final MOD_DIR Ljava/io/File;
+net.xiaoyu233.fml.FishLoader public static final VERSION Ljava/lang/String;
+net.xiaoyu233.fml.FishLoader public static freeze()V
+net.xiaoyu233.fml.FishLoader public static getAccessWidener()Lnet/fabricmc/accesswidener/AccessWidener;
+net.xiaoyu233.fml.FishLoader public static getAllConfigRegistries()Ljava/util/List;
+net.xiaoyu233.fml.FishLoader public static getBuiltinMods()Ljava/util/List;
+net.xiaoyu233.fml.FishLoader public static getEntrypointContainers(Ljava/lang/String;Ljava/lang/Class;)Ljava/util/List;
+net.xiaoyu233.fml.FishLoader public static getEnvironmentType()Lnet/fabricmc/api/EnvType;
+net.xiaoyu233.fml.FishLoader public static getLifecyclePhase()Lnet/xiaoyu233/fml/LifecyclePhase;
+net.xiaoyu233.fml.FishLoader public static getModContainer(Ljava/lang/String;)Ljava/util/Optional;
+net.xiaoyu233.fml.FishLoader public static getModsJson()Lcom/google/gson/JsonElement;
+net.xiaoyu233.fml.FishLoader public static getModsMap()Lcom/google/common/collect/ImmutableMap;
+net.xiaoyu233.fml.FishLoader public static getModsMapForLoginCheck()Ljava/util/Map;
+net.xiaoyu233.fml.FishLoader public static getSide()Lorg/spongepowered/asm/mixin/MixinEnvironment$Side;
+net.xiaoyu233.fml.FishLoader public static hasEntrypoints(Ljava/lang/String;)Z
+net.xiaoyu233.fml.FishLoader public static hasMod(Ljava/lang/String;)Z
+net.xiaoyu233.fml.FishLoader public static initModMixin()V
+net.xiaoyu233.fml.FishLoader public static invokeEntrypoints(Ljava/lang/String;Ljava/lang/Class;Ljava/util/function/Consumer;)V
+net.xiaoyu233.fml.FishLoader public static isDevelopmentEnvironment()Z
+net.xiaoyu233.fml.FishLoader public static isServer()Z
+net.xiaoyu233.fml.FishLoader public static loadAccessWideners()V
+net.xiaoyu233.fml.FishLoader public static loadConfig()V
+net.xiaoyu233.fml.FishLoader public static registerModloaderMixin(Ljava/lang/ClassLoader;)V
+net.xiaoyu233.fml.FishLoader public static reloadAllConfigs()V
+net.xiaoyu233.fml.FishLoader public static setIsServer(Z)V
+net.xiaoyu233.fml.FishLoader public static setup(Ljava/nio/file/Path;)V
+net.xiaoyu233.fml.FishModLoader public class java/lang/Object
+net.xiaoyu233.fml.FishModLoader public static addConfigRegistry(Lnet/xiaoyu233/fml/config/ConfigRegistry;)V
+net.xiaoyu233.fml.FishModLoader public static final CONFIG_DIR Ljava/io/File;
+net.xiaoyu233.fml.FishModLoader public static final CONFIG_REGISTRY Lnet/xiaoyu233/fml/config/ConfigRegistry;
+net.xiaoyu233.fml.FishModLoader public static final LOGGER Lorg/apache/logging/log4j/Logger;
+net.xiaoyu233.fml.FishModLoader public static final MOD_DIR Ljava/io/File;
+net.xiaoyu233.fml.FishModLoader public static final VERSION Ljava/lang/String;
+net.xiaoyu233.fml.FishModLoader public static freeze()V
+net.xiaoyu233.fml.FishModLoader public static getAccessWidener()Lnet/fabricmc/accesswidener/AccessWidener;
+net.xiaoyu233.fml.FishModLoader public static getAllConfigRegistries()Ljava/util/List;
+net.xiaoyu233.fml.FishModLoader public static getBuiltinMods()Ljava/util/List;
+net.xiaoyu233.fml.FishModLoader public static getEntrypointContainers(Ljava/lang/String;Ljava/lang/Class;)Ljava/util/List;
+net.xiaoyu233.fml.FishModLoader public static getEnvironmentType()Lnet/fabricmc/api/EnvType;
+net.xiaoyu233.fml.FishModLoader public static getModContainer(Ljava/lang/String;)Ljava/util/Optional;
+net.xiaoyu233.fml.FishModLoader public static getModsJson()Lcom/google/gson/JsonElement;
+net.xiaoyu233.fml.FishModLoader public static getModsMap()Lcom/google/common/collect/ImmutableMap;
+net.xiaoyu233.fml.FishModLoader public static getModsMapForLoginCheck()Ljava/util/Map;
+net.xiaoyu233.fml.FishModLoader public static getSide()Lorg/spongepowered/asm/mixin/MixinEnvironment$Side;
+net.xiaoyu233.fml.FishModLoader public static hasEntrypoints(Ljava/lang/String;)Z
+net.xiaoyu233.fml.FishModLoader public static hasMod(Ljava/lang/String;)Z
+net.xiaoyu233.fml.FishModLoader public static initModMixin()V
+net.xiaoyu233.fml.FishModLoader public static invokeEntrypoints(Ljava/lang/String;Ljava/lang/Class;Ljava/util/function/Consumer;)V
+net.xiaoyu233.fml.FishModLoader public static isDevelopmentEnvironment()Z
+net.xiaoyu233.fml.FishModLoader public static isServer()Z
+net.xiaoyu233.fml.FishModLoader public static loadAccessWideners()V
+net.xiaoyu233.fml.FishModLoader public static loadConfig()V
+net.xiaoyu233.fml.FishModLoader public static registerModloaderMixin(Ljava/lang/ClassLoader;)V
+net.xiaoyu233.fml.FishModLoader public static reloadAllConfigs()V
+net.xiaoyu233.fml.FishModLoader public static setIsServer(Z)V
+net.xiaoyu233.fml.FishModLoader public static setup(Ljava/nio/file/Path;)V
+net.xiaoyu233.fml.LifecyclePhase public final class java/lang/Enum
+net.xiaoyu233.fml.LifecyclePhase public static final CLIENT Lnet/xiaoyu233/fml/LifecyclePhase;
+net.xiaoyu233.fml.LifecyclePhase public static final DISCOVERED Lnet/xiaoyu233/fml/LifecyclePhase;
+net.xiaoyu233.fml.LifecyclePhase public static final FAILED Lnet/xiaoyu233/fml/LifecyclePhase;
+net.xiaoyu233.fml.LifecyclePhase public static final INITIALIZED Lnet/xiaoyu233/fml/LifecyclePhase;
+net.xiaoyu233.fml.LifecyclePhase public static final MAIN Lnet/xiaoyu233/fml/LifecyclePhase;
+net.xiaoyu233.fml.LifecyclePhase public static final NEW Lnet/xiaoyu233/fml/LifecyclePhase;
+net.xiaoyu233.fml.LifecyclePhase public static final PRE_LAUNCH Lnet/xiaoyu233/fml/LifecyclePhase;
+net.xiaoyu233.fml.LifecyclePhase public static final READY Lnet/xiaoyu233/fml/LifecyclePhase;
+net.xiaoyu233.fml.LifecyclePhase public static final SERVER Lnet/xiaoyu233/fml/LifecyclePhase;
+net.xiaoyu233.fml.LifecyclePhase public static valueOf(Ljava/lang/String;)Lnet/xiaoyu233/fml/LifecyclePhase;
+net.xiaoyu233.fml.LifecyclePhase public static values()[Lnet/xiaoyu233/fml/LifecyclePhase;
+net.xiaoyu233.fml.ModResourceManager public <init>()V
+net.xiaoyu233.fml.ModResourceManager public class java/lang/Object
+net.xiaoyu233.fml.ModResourceManager public static ableToJsonLang(Ljava/lang/String;)V
+net.xiaoyu233.fml.ModResourceManager public static addResourcePackDomain(Ljava/lang/String;)V
+net.xiaoyu233.fml.ModResourceManager public static final namespaces Ljava/util/Set;
+net.xiaoyu233.fml.ModResourceManager public static getJsonNamespaces()Ljava/util/Set;
+net.xiaoyu233.fml.ModResourceManager public static getNamespaces()Ljava/util/Set;
+net.xiaoyu233.fml.ModResourceManager public static resourceSources()Ljava/util/List;
+net.xiaoyu233.fml.api.INamespaced public abstract interface java/lang/Object
+net.xiaoyu233.fml.api.INamespaced public getNamespace()Ljava/lang/String;
+net.xiaoyu233.fml.api.INamespaced public hasNamespaceSet()Z
+net.xiaoyu233.fml.api.INamespaced public setNamespace(Ljava/lang/String;)V
+net.xiaoyu233.fml.api.block.AnvilBlock public <init>(ILnet/minecraft/Material;)V
+net.xiaoyu233.fml.api.block.AnvilBlock public class net/minecraft/BlockAnvil
+net.xiaoyu233.fml.api.block.IBlock implements net/xiaoyu233/fml/api/INamespaced
+net.xiaoyu233.fml.api.block.IBlock public abstract interface java/lang/Object
+net.xiaoyu233.fml.api.block.IBlock public setBlockCreativeTab(Lnet/minecraft/CreativeTabs;)Lnet/xiaoyu233/fml/api/block/IBlock;
+net.xiaoyu233.fml.api.block.IBlock public setBlockHardness(F)Lnet/xiaoyu233/fml/api/block/IBlock;
+net.xiaoyu233.fml.api.block.IBlock public setBlockLightValue(F)Lnet/xiaoyu233/fml/api/block/IBlock;
+net.xiaoyu233.fml.api.block.IBlock public setBlockMaxStackSize(I)Lnet/xiaoyu233/fml/api/block/IBlock;
+net.xiaoyu233.fml.api.block.IBlock public setBlockResistance(F)Lnet/xiaoyu233/fml/api/block/IBlock;
+net.xiaoyu233.fml.api.block.IBlock public setBlockStepSound(Lnet/minecraft/StepSound;)Lnet/xiaoyu233/fml/api/block/IBlock;
+net.xiaoyu233.fml.api.block.IBlock public setBlockTextureName(Ljava/lang/String;)Lnet/xiaoyu233/fml/api/block/IBlock;
+net.xiaoyu233.fml.api.block.IBlock public setBlockUnlocalizedName(Ljava/lang/String;)Lnet/xiaoyu233/fml/api/block/IBlock;
+net.xiaoyu233.fml.api.block.StrongBoxBlock public <init>(ILnet/minecraft/Material;)V
+net.xiaoyu233.fml.api.block.StrongBoxBlock public class net/minecraft/BlockStrongbox
+net.xiaoyu233.fml.api.entity.IEntity implements net/xiaoyu233/fml/api/INamespaced
+net.xiaoyu233.fml.api.entity.IEntity public abstract interface java/lang/Object
+net.xiaoyu233.fml.api.item.AxeItem public <init>(ILnet/minecraft/Material;)V
+net.xiaoyu233.fml.api.item.AxeItem public class net/minecraft/ItemAxe
+net.xiaoyu233.fml.api.item.BattleAxeItem public <init>(ILnet/minecraft/Material;)V
+net.xiaoyu233.fml.api.item.BattleAxeItem public class net/minecraft/ItemBattleAxe
+net.xiaoyu233.fml.api.item.CustomMaterial public <init>(Ljava/lang/String;F)V
+net.xiaoyu233.fml.api.item.CustomMaterial public <init>(Ljava/lang/String;Lnet/minecraft/MapColor;F)V
+net.xiaoyu233.fml.api.item.CustomMaterial public <init>(Lnet/minecraft/EnumEquipmentMaterial;F)V
+net.xiaoyu233.fml.api.item.CustomMaterial public class net/minecraft/Material
+net.xiaoyu233.fml.api.item.CustomMaterial public getToolEffective()F
+net.xiaoyu233.fml.api.item.DaggerItem public <init>(ILnet/minecraft/Material;)V
+net.xiaoyu233.fml.api.item.DaggerItem public class net/minecraft/ItemDagger
+net.xiaoyu233.fml.api.item.IItem implements net/xiaoyu233/fml/api/INamespaced
+net.xiaoyu233.fml.api.item.IItem public abstract interface java/lang/Object
+net.xiaoyu233.fml.api.item.IItem public getTexturePrefix()Ljava/lang/String;
+net.xiaoyu233.fml.api.item.IItem public setItemTextureName(Ljava/lang/String;)Lnet/minecraft/Item;
+net.xiaoyu233.fml.api.item.IItemStack implements net/xiaoyu233/fml/api/INamespaced
+net.xiaoyu233.fml.api.item.IItemStack public abstract interface java/lang/Object
+net.xiaoyu233.fml.api.item.IItemStack public getNamespace()Ljava/lang/String;
+net.xiaoyu233.fml.api.item.ModItem public <init>()V
+net.xiaoyu233.fml.api.item.ModItem public <init>(ILjava/lang/String;)V
+net.xiaoyu233.fml.api.item.ModItem public <init>(ILjava/lang/String;I)V
+net.xiaoyu233.fml.api.item.ModItem public <init>(ILnet/minecraft/Material;Ljava/lang/String;)V
+net.xiaoyu233.fml.api.item.ModItem public <init>(I[Lnet/minecraft/Material;Ljava/lang/String;)V
+net.xiaoyu233.fml.api.item.ModItem public class net/minecraft/Item
+net.xiaoyu233.fml.api.item.NuggetItem public <init>(ILnet/minecraft/Material;)V
+net.xiaoyu233.fml.api.item.NuggetItem public class net/minecraft/ItemNugget
+net.xiaoyu233.fml.api.item.PickaxeItem public <init>(ILnet/minecraft/Material;)V
+net.xiaoyu233.fml.api.item.PickaxeItem public class net/minecraft/ItemPickaxe
+net.xiaoyu233.fml.api.item.ShovelItem public <init>(ILnet/minecraft/Material;)V
+net.xiaoyu233.fml.api.item.ShovelItem public class net/minecraft/ItemShovel
+net.xiaoyu233.fml.api.item.SwordItem public <init>(ILnet/minecraft/Material;)V
+net.xiaoyu233.fml.api.item.SwordItem public class net/minecraft/ItemSword
+net.xiaoyu233.fml.api.item.WarHammerItem public <init>(ILnet/minecraft/Material;)V
+net.xiaoyu233.fml.api.item.WarHammerItem public class net/minecraft/ItemWarHammer
+net.xiaoyu233.fml.api.item.recipe.RecipesArgs public <init>(Lnet/minecraft/ItemStack;Z[Ljava/lang/Object;)V
+net.xiaoyu233.fml.api.item.recipe.RecipesArgs public class java/lang/Object
+net.xiaoyu233.fml.api.item.recipe.RecipesArgs public difficulty(F)Lnet/xiaoyu233/fml/api/item/recipe/RecipesArgs;
+net.xiaoyu233.fml.api.item.recipe.RecipesArgs public extendsNBT()Lnet/xiaoyu233/fml/api/item/recipe/RecipesArgs;
+net.xiaoyu233.fml.api.item.recipe.RecipesArgs public final include_in_lowest_crafting_difficulty_determination Z
+net.xiaoyu233.fml.api.item.recipe.RecipesArgs public final inputs [Ljava/lang/Object;
+net.xiaoyu233.fml.api.item.recipe.RecipesArgs public final result Lnet/minecraft/ItemStack;
+net.xiaoyu233.fml.api.item.recipe.RecipesArgs public getDifficulty()Ljava/util/Optional;
+net.xiaoyu233.fml.api.item.recipe.RecipesArgs public isExtendsNBT()Z
+net.xiaoyu233.fml.asm.IClassNameTransformer implements net/xiaoyu233/fml/asm/IClassTransformer
+net.xiaoyu233.fml.asm.IClassNameTransformer implements org/spongepowered/asm/service/ILegacyClassTransformer
+net.xiaoyu233.fml.asm.IClassNameTransformer public abstract interface java/lang/Object
+net.xiaoyu233.fml.asm.IClassNameTransformer public abstract remapClassName(Ljava/lang/String;)Ljava/lang/String;
+net.xiaoyu233.fml.asm.IClassNameTransformer public abstract unmapClassName(Ljava/lang/String;)Ljava/lang/String;
+net.xiaoyu233.fml.asm.IClassTransformer public abstract interface java/lang/Object
+net.xiaoyu233.fml.asm.IClassTransformer public abstract transform(Ljava/lang/String;Ljava/lang/String;[B)[B
+net.xiaoyu233.fml.classloading.FMLClassTransformer public <init>()V
+net.xiaoyu233.fml.classloading.FMLClassTransformer public class java/lang/Object
+net.xiaoyu233.fml.classloading.FMLClassTransformer public static transform(Ljava/lang/String;[BLcom/chocohead/mm/AsmTransformer;)[B
+net.xiaoyu233.fml.classloading.KnotClassDelegate implements net/xiaoyu233/fml/classloading/KnotClassLoaderInterface
+net.xiaoyu233.fml.classloading.KnotClassDelegate public addCodeSource(Ljava/nio/file/Path;)V
+net.xiaoyu233.fml.classloading.KnotClassDelegate public addUrl(Ljava/net/URL;)V
+net.xiaoyu233.fml.classloading.KnotClassDelegate public blockClassPrefix(Ljava/lang/String;)V
+net.xiaoyu233.fml.classloading.KnotClassDelegate public final class java/lang/Object
+net.xiaoyu233.fml.classloading.KnotClassDelegate public findClassCodeSource(Ljava/lang/String;)Ljava/util/Optional;
+net.xiaoyu233.fml.classloading.KnotClassDelegate public getClassLoader()Ljava/lang/ClassLoader;
+net.xiaoyu233.fml.classloading.KnotClassDelegate public getCodeSource()Ljava/util/Set;
+net.xiaoyu233.fml.classloading.KnotClassDelegate public getManifest(Ljava/nio/file/Path;)Ljava/util/jar/Manifest;
+net.xiaoyu233.fml.classloading.KnotClassDelegate public getPreMixinClassBytes(Ljava/lang/String;)[B
+net.xiaoyu233.fml.classloading.KnotClassDelegate public getRawClassBytes(Ljava/lang/String;)[B
+net.xiaoyu233.fml.classloading.KnotClassDelegate public initializeTransformers(Lcom/chocohead/mm/AsmTransformer;)V
+net.xiaoyu233.fml.classloading.KnotClassDelegate public isClassLoaded(Ljava/lang/String;)Z
+net.xiaoyu233.fml.classloading.KnotClassDelegate public loadIntoTarget(Ljava/lang/String;)Ljava/lang/Class;
+net.xiaoyu233.fml.classloading.KnotClassDelegate public setAllowedPrefixes(Ljava/nio/file/Path;[Ljava/lang/String;)V
+net.xiaoyu233.fml.classloading.KnotClassDelegate public setAsmPlugin(Lcom/chocohead/mm/AsmTransformer;)V
+net.xiaoyu233.fml.classloading.KnotClassDelegate public setValidParentClassPath(Ljava/util/Collection;)V
+net.xiaoyu233.fml.classloading.KnotClassDelegate public unlockBlocking()V
+net.xiaoyu233.fml.classloading.KnotClassDelegate public whitelistClassPrefix(Ljava/lang/String;)V
+net.xiaoyu233.fml.classloading.KnotClassDelegate$ClassLoaderAccess public abstract addUrlFwd(Ljava/net/URL;)V
+net.xiaoyu233.fml.classloading.KnotClassDelegate$ClassLoaderAccess public abstract defineClassFwd(Ljava/lang/String;[BIILjava/security/CodeSource;)Ljava/lang/Class;
+net.xiaoyu233.fml.classloading.KnotClassDelegate$ClassLoaderAccess public abstract definePackageFwd(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/net/URL;)Ljava/lang/Package;
+net.xiaoyu233.fml.classloading.KnotClassDelegate$ClassLoaderAccess public abstract findLoadedClassFwd(Ljava/lang/String;)Ljava/lang/Class;
+net.xiaoyu233.fml.classloading.KnotClassDelegate$ClassLoaderAccess public abstract findResourceFwd(Ljava/lang/String;)Ljava/net/URL;
+net.xiaoyu233.fml.classloading.KnotClassDelegate$ClassLoaderAccess public abstract getClassLoadingLockFwd(Ljava/lang/String;)Ljava/lang/Object;
+net.xiaoyu233.fml.classloading.KnotClassDelegate$ClassLoaderAccess public abstract getPackageFwd(Ljava/lang/String;)Ljava/lang/Package;
+net.xiaoyu233.fml.classloading.KnotClassDelegate$ClassLoaderAccess public abstract resolveClassFwd(Ljava/lang/Class;)V
+net.xiaoyu233.fml.classloading.KnotClassDelegate$ClassLoaderAccess public static abstract interface java/lang/Object
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public abstract addCodeSource(Ljava/nio/file/Path;)V
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public abstract addUrl(Ljava/net/URL;)V
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public abstract blockClassPrefix(Ljava/lang/String;)V
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public abstract findClassCodeSource(Ljava/lang/String;)Ljava/util/Optional;
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public abstract getClassLoader()Ljava/lang/ClassLoader;
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public abstract getCodeSource()Ljava/util/Set;
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public abstract getManifest(Ljava/nio/file/Path;)Ljava/util/jar/Manifest;
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public abstract getPreMixinClassBytes(Ljava/lang/String;)[B
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public abstract getRawClassBytes(Ljava/lang/String;)[B
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public abstract initializeTransformers(Lcom/chocohead/mm/AsmTransformer;)V
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public abstract interface java/lang/Object
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public abstract isClassLoaded(Ljava/lang/String;)Z
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public abstract loadIntoTarget(Ljava/lang/String;)Ljava/lang/Class;
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public abstract setAllowedPrefixes(Ljava/nio/file/Path;[Ljava/lang/String;)V
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public abstract setValidParentClassPath(Ljava/util/Collection;)V
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public abstract unlockBlocking()V
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public abstract whitelistClassPrefix(Ljava/lang/String;)V
+net.xiaoyu233.fml.classloading.KnotClassLoaderInterface public static create()Lnet/xiaoyu233/fml/classloading/KnotClassLoaderInterface;
+net.xiaoyu233.fml.classloading.LaunchClassLoader public <init>([Ljava/net/URL;)V
+net.xiaoyu233.fml.classloading.LaunchClassLoader public addClassLoaderExclusion(Ljava/lang/String;)V
+net.xiaoyu233.fml.classloading.LaunchClassLoader public addTransformerExclusion(Ljava/lang/String;)V
+net.xiaoyu233.fml.classloading.LaunchClassLoader public addURL(Ljava/net/URL;)V
+net.xiaoyu233.fml.classloading.LaunchClassLoader public class java/net/URLClassLoader
+net.xiaoyu233.fml.classloading.LaunchClassLoader public clearNegativeEntries(Ljava/util/Set;)V
+net.xiaoyu233.fml.classloading.LaunchClassLoader public findClass(Ljava/lang/String;)Ljava/lang/Class;
+net.xiaoyu233.fml.classloading.LaunchClassLoader public getClassBytes(Ljava/lang/String;)[B
+net.xiaoyu233.fml.classloading.LaunchClassLoader public getRenameTransformer()Lnet/xiaoyu233/fml/asm/IClassNameTransformer;
+net.xiaoyu233.fml.classloading.LaunchClassLoader public getSources()Ljava/util/List;
+net.xiaoyu233.fml.classloading.LaunchClassLoader public getTransformers()Ljava/util/List;
+net.xiaoyu233.fml.classloading.LaunchClassLoader public registerTransformer(Ljava/lang/String;)V
+net.xiaoyu233.fml.classloading.LaunchClassLoader public registerTransformer(Lnet/xiaoyu233/fml/asm/IClassTransformer;)V
+net.xiaoyu233.fml.classloading.LaunchClassLoader public runTransformers(Ljava/lang/String;Ljava/lang/String;[B)[B
+net.xiaoyu233.fml.classloading.LaunchClassLoader public static final BUFFER_SIZE I
+net.xiaoyu233.fml.classloading.LaunchClassLoader public transformName(Ljava/lang/String;)Ljava/lang/String;
+net.xiaoyu233.fml.classloading.LaunchClassLoader public untransformName(Ljava/lang/String;)Ljava/lang/String;
+net.xiaoyu233.fml.classloading.LibClassifier public <init>(Ljava/lang/Class;Lnet/fabricmc/api/EnvType;)V
+net.xiaoyu233.fml.classloading.LibClassifier public final class java/lang/Object
+net.xiaoyu233.fml.classloading.LibClassifier public final is(Ljava/nio/file/Path;[Ljava/lang/Enum;)Z
+net.xiaoyu233.fml.classloading.LibClassifier public final process(Ljava/lang/Iterable;[Ljava/lang/Enum;)V
+net.xiaoyu233.fml.classloading.LibClassifier public final process(Ljava/nio/file/Path;[Ljava/lang/Enum;)V
+net.xiaoyu233.fml.classloading.LibClassifier public getClassName(Ljava/lang/Enum;)Ljava/lang/String;
+net.xiaoyu233.fml.classloading.LibClassifier public getLocalPath(Ljava/lang/Enum;)Ljava/lang/String;
+net.xiaoyu233.fml.classloading.LibClassifier public getOrigin(Ljava/lang/Enum;)Ljava/nio/file/Path;
+net.xiaoyu233.fml.classloading.LibClassifier public getSystemLibraries()Ljava/util/Collection;
+net.xiaoyu233.fml.classloading.LibClassifier public getUnmatchedOrigins()Ljava/util/List;
+net.xiaoyu233.fml.classloading.LibClassifier public has(Ljava/lang/Enum;)Z
+net.xiaoyu233.fml.classloading.LibClassifier public process(Ljava/net/URL;)V
+net.xiaoyu233.fml.classloading.LibClassifier public remove(Ljava/nio/file/Path;)Z
+net.xiaoyu233.fml.classloading.LibClassifier$LibraryType public abstract getPaths()[Ljava/lang/String;
+net.xiaoyu233.fml.classloading.LibClassifier$LibraryType public abstract isApplicable(Lnet/fabricmc/api/EnvType;)Z
+net.xiaoyu233.fml.classloading.LibClassifier$LibraryType public static abstract interface java/lang/Object
+net.xiaoyu233.fml.classloading.LoaderLibrary public final class java/lang/Enum
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final ACCESS_WIDENER Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final ASM Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final ASM_ANALYSIS Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final ASM_COMMONS Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final ASM_TREE Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final ASM_UTIL Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final FABRIC_LOADER Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final FABRIC_LOADER_JUNIT Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final GSON Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final GUAVA Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final JUNIT_API Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final JUNIT_JUPITER Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final JUNIT_PLATFORM_ENGINE Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final JUNIT_PLATFORM_LAUNCHER Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final LOG4J_API Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final LOG4J_CONFIG Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final LOG4J_CORE Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final LOG4J_PLUGIN_3 Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final SAT4J_CORE Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final SAT4J_PB Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final SERVER_LAUNCH Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final SERVER_LAUNCHER Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final SLF4J_API Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final SPONGE_MIXIN Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static final TINY_REMAPPER Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static valueOf(Ljava/lang/String;)Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.LoaderLibrary public static values()[Lnet/xiaoyu233/fml/classloading/LoaderLibrary;
+net.xiaoyu233.fml.classloading.McLibrary implements net/xiaoyu233/fml/classloading/LibClassifier$LibraryType
+net.xiaoyu233.fml.classloading.McLibrary public final class java/lang/Enum
+net.xiaoyu233.fml.classloading.McLibrary public getPaths()[Ljava/lang/String;
+net.xiaoyu233.fml.classloading.McLibrary public isApplicable(Lnet/fabricmc/api/EnvType;)Z
+net.xiaoyu233.fml.classloading.McLibrary public static final GSON Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.McLibrary public static final LOG4J_API Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.McLibrary public static final LOG4J_CONFIG Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.McLibrary public static final LOG4J_CORE Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.McLibrary public static final LOG4J_PLUGIN Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.McLibrary public static final LOG4J_PLUGIN_2 Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.McLibrary public static final LOG4J_PLUGIN_3 Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.McLibrary public static final MC_ASSETS_ROOT Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.McLibrary public static final MC_BUNDLER Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.McLibrary public static final MC_CLIENT Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.McLibrary public static final MC_COMMON Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.McLibrary public static final MC_SERVER Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.McLibrary public static final MODLOADER Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.McLibrary public static final REALMS Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.McLibrary public static final SLF4J_API Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.McLibrary public static final SLF4J_CORE Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.McLibrary public static valueOf(Ljava/lang/String;)Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.McLibrary public static values()[Lnet/xiaoyu233/fml/classloading/McLibrary;
+net.xiaoyu233.fml.classloading.Mod implements java/lang/annotation/Annotation
+net.xiaoyu233.fml.classloading.Mod public abstract interface java/lang/Object
+net.xiaoyu233.fml.classloading.Mod public abstract value()[Lorg/spongepowered/asm/mixin/MixinEnvironment$Side;
+net.xiaoyu233.fml.classloading.dump.ClassDumper public <init>()V
+net.xiaoyu233.fml.classloading.dump.ClassDumper public class java/lang/Object
+net.xiaoyu233.fml.classloading.dump.ClassDumper public static dumpClassStaged(Lorg/objectweb/asm/tree/ClassNode;Ljava/lang/String;Lnet/xiaoyu233/fml/classloading/dump/DumpStage;)V
+net.xiaoyu233.fml.classloading.dump.ClassDumper public static dumpClassStaged([BLjava/lang/String;Lnet/xiaoyu233/fml/classloading/dump/DumpStage;)V
+net.xiaoyu233.fml.classloading.dump.DumpClassExtension implements org/spongepowered/asm/mixin/transformer/ext/IExtension
+net.xiaoyu233.fml.classloading.dump.DumpClassExtension public <init>()V
+net.xiaoyu233.fml.classloading.dump.DumpClassExtension public checkActive(Lorg/spongepowered/asm/mixin/MixinEnvironment;)Z
+net.xiaoyu233.fml.classloading.dump.DumpClassExtension public export(Lorg/spongepowered/asm/mixin/MixinEnvironment;Ljava/lang/String;ZLorg/objectweb/asm/tree/ClassNode;)V
+net.xiaoyu233.fml.classloading.dump.DumpClassExtension public final class java/lang/Object
+net.xiaoyu233.fml.classloading.dump.DumpClassExtension public postApply(Lorg/spongepowered/asm/mixin/transformer/ext/ITargetClassContext;)V
+net.xiaoyu233.fml.classloading.dump.DumpClassExtension public preApply(Lorg/spongepowered/asm/mixin/transformer/ext/ITargetClassContext;)V
+net.xiaoyu233.fml.classloading.dump.DumpStage public final class java/lang/Enum
+net.xiaoyu233.fml.classloading.dump.DumpStage public shouldDump()Z
+net.xiaoyu233.fml.classloading.dump.DumpStage public static final ACCESS_WIDENER Lnet/xiaoyu233/fml/classloading/dump/DumpStage;
+net.xiaoyu233.fml.classloading.dump.DumpStage public static final CLASS_TINKER Lnet/xiaoyu233/fml/classloading/dump/DumpStage;
+net.xiaoyu233.fml.classloading.dump.DumpStage public static final MIXIN Lnet/xiaoyu233/fml/classloading/dump/DumpStage;
+net.xiaoyu233.fml.classloading.dump.DumpStage public static makeExportCategory()Lnet/xiaoyu233/fml/config/ConfigCategory;
+net.xiaoyu233.fml.classloading.dump.DumpStage public static valueOf(Ljava/lang/String;)Lnet/xiaoyu233/fml/classloading/dump/DumpStage;
+net.xiaoyu233.fml.classloading.dump.DumpStage public static values()[Lnet/xiaoyu233/fml/classloading/dump/DumpStage;
+net.xiaoyu233.fml.config.Codec public abstract class java/lang/Object
+net.xiaoyu233.fml.config.Codec public abstract read(Lcom/google/gson/JsonElement;)Ljava/lang/Object;
+net.xiaoyu233.fml.config.Codec public abstract write(Ljava/lang/Object;)Lcom/google/gson/JsonElement;
+net.xiaoyu233.fml.config.Codec public getTypeClass()Ljava/lang/Class;
+net.xiaoyu233.fml.config.Codec public static final BOOLEAN Lnet/xiaoyu233/fml/config/Codec;
+net.xiaoyu233.fml.config.Codec public static final DOUBLE Lnet/xiaoyu233/fml/config/Codec;
+net.xiaoyu233.fml.config.Codec public static final FILE Lnet/xiaoyu233/fml/config/Codec;
+net.xiaoyu233.fml.config.Codec public static final FLOAT Lnet/xiaoyu233/fml/config/Codec;
+net.xiaoyu233.fml.config.Codec public static final INTEGER Lnet/xiaoyu233/fml/config/Codec;
+net.xiaoyu233.fml.config.Codec public static final STRING Lnet/xiaoyu233/fml/config/Codec;
+net.xiaoyu233.fml.config.Codec public static getFromClass(Ljava/lang/Class;)Lnet/xiaoyu233/fml/config/Codec;
+net.xiaoyu233.fml.config.Config protected <init>(Ljava/lang/String;)V
+net.xiaoyu233.fml.config.Config public abstract class java/lang/Object
+net.xiaoyu233.fml.config.Config public abstract read(Lcom/google/gson/JsonElement;)Lnet/xiaoyu233/fml/config/Config$ReadResult;
+net.xiaoyu233.fml.config.Config public abstract write()Lcom/google/gson/JsonElement;
+net.xiaoyu233.fml.config.Config public abstract writeDefault()Lcom/google/gson/JsonElement;
+net.xiaoyu233.fml.config.Config public getName()Ljava/lang/String;
+net.xiaoyu233.fml.config.Config public static final GSON Lcom/google/gson/Gson;
+net.xiaoyu233.fml.config.Config$ReadResult public getChanged()Lcom/google/gson/JsonElement;
+net.xiaoyu233.fml.config.Config$ReadResult public isDirty()Z
+net.xiaoyu233.fml.config.Config$ReadResult public static class java/lang/Object
+net.xiaoyu233.fml.config.Config$ReadResult public static final NO_CHANGE Lnet/xiaoyu233/fml/config/Config$ReadResult;
+net.xiaoyu233.fml.config.Config$ReadResult public static ofChanged(Lcom/google/gson/JsonElement;)Lnet/xiaoyu233/fml/config/Config$ReadResult;
+net.xiaoyu233.fml.config.ConfigCategory protected comment Ljava/lang/String;
+net.xiaoyu233.fml.config.ConfigCategory public <init>(Ljava/lang/String;)V
+net.xiaoyu233.fml.config.ConfigCategory public addEntry(Lnet/xiaoyu233/fml/config/Config;)Lnet/xiaoyu233/fml/config/ConfigCategory;
+net.xiaoyu233.fml.config.ConfigCategory public class net/xiaoyu233/fml/config/Config
+net.xiaoyu233.fml.config.ConfigCategory public getChild()Ljava/util/List;
+net.xiaoyu233.fml.config.ConfigCategory public getComment()Ljava/lang/String;
+net.xiaoyu233.fml.config.ConfigCategory public read(Lcom/google/gson/JsonElement;)Lnet/xiaoyu233/fml/config/Config$ReadResult;
+net.xiaoyu233.fml.config.ConfigCategory public static of(Ljava/lang/String;)Lnet/xiaoyu233/fml/config/ConfigCategory;
+net.xiaoyu233.fml.config.ConfigCategory public withComment(Ljava/lang/String;)Lnet/xiaoyu233/fml/config/ConfigCategory;
+net.xiaoyu233.fml.config.ConfigCategory public write()Lcom/google/gson/JsonElement;
+net.xiaoyu233.fml.config.ConfigCategory public write()Lcom/google/gson/JsonObject;
+net.xiaoyu233.fml.config.ConfigCategory public writeDefault()Lcom/google/gson/JsonElement;
+net.xiaoyu233.fml.config.ConfigCategory public writeDefault()Lcom/google/gson/JsonObject;
+net.xiaoyu233.fml.config.ConfigEntry protected comment Ljava/lang/String;
+net.xiaoyu233.fml.config.ConfigEntry protected final codec Lnet/xiaoyu233/fml/config/Codec;
+net.xiaoyu233.fml.config.ConfigEntry protected final configRef Lnet/xiaoyu233/fml/util/FieldReference;
+net.xiaoyu233.fml.config.ConfigEntry protected final defaultValue Ljava/lang/Object;
+net.xiaoyu233.fml.config.ConfigEntry protected writeWithValue(Ljava/lang/Object;)Lcom/google/gson/JsonElement;
+net.xiaoyu233.fml.config.ConfigEntry public <init>(Ljava/lang/String;Lnet/xiaoyu233/fml/config/Codec;Ljava/lang/Object;Lnet/xiaoyu233/fml/util/FieldReference;)V
+net.xiaoyu233.fml.config.ConfigEntry public <init>(Ljava/lang/String;Lnet/xiaoyu233/fml/config/Codec;Lnet/xiaoyu233/fml/util/FieldReference;)V
+net.xiaoyu233.fml.config.ConfigEntry public <init>(Ljava/lang/String;Lnet/xiaoyu233/fml/util/FieldReference;)V
+net.xiaoyu233.fml.config.ConfigEntry public class net/xiaoyu233/fml/config/Config
+net.xiaoyu233.fml.config.ConfigEntry public getCodec()Lnet/xiaoyu233/fml/config/Codec;
+net.xiaoyu233.fml.config.ConfigEntry public getComment()Ljava/lang/String;
+net.xiaoyu233.fml.config.ConfigEntry public getCurrentValue()Ljava/lang/Object;
+net.xiaoyu233.fml.config.ConfigEntry public getDefaultValue()Ljava/lang/Object;
+net.xiaoyu233.fml.config.ConfigEntry public read(Lcom/google/gson/JsonElement;)Lnet/xiaoyu233/fml/config/Config$ReadResult;
+net.xiaoyu233.fml.config.ConfigEntry public requiresRestart()Z
+net.xiaoyu233.fml.config.ConfigEntry public setCurrentValue(Ljava/lang/Object;)V
+net.xiaoyu233.fml.config.ConfigEntry public static of(Ljava/lang/String;Lnet/xiaoyu233/fml/util/FieldReference;)Lnet/xiaoyu233/fml/config/ConfigEntry;
+net.xiaoyu233.fml.config.ConfigEntry public static ranged(Ljava/lang/String;Lnet/xiaoyu233/fml/config/Codec;Ljava/lang/Comparable;Lnet/xiaoyu233/fml/util/FieldReference;Lorg/apache/commons/lang3/Range;)Lnet/xiaoyu233/fml/config/RangedConfigEntry;
+net.xiaoyu233.fml.config.ConfigEntry public static ranged(Ljava/lang/String;Lnet/xiaoyu233/fml/config/Codec;Lnet/xiaoyu233/fml/util/FieldReference;Lorg/apache/commons/lang3/Range;)Lnet/xiaoyu233/fml/config/RangedConfigEntry;
+net.xiaoyu233.fml.config.ConfigEntry public static ranged(Ljava/lang/String;Lnet/xiaoyu233/fml/util/FieldReference;Lorg/apache/commons/lang3/Range;)Lnet/xiaoyu233/fml/config/RangedConfigEntry;
+net.xiaoyu233.fml.config.ConfigEntry public storedValue()Ljava/lang/Object;
+net.xiaoyu233.fml.config.ConfigEntry public withComment(Ljava/lang/String;)Lnet/xiaoyu233/fml/config/ConfigEntry;
+net.xiaoyu233.fml.config.ConfigEntry public write()Lcom/google/gson/JsonElement;
+net.xiaoyu233.fml.config.ConfigEntry public writeDefault()Lcom/google/gson/JsonElement;
+net.xiaoyu233.fml.config.ConfigLoadResult public <init>(Ljava/nio/file/Path;ZZLjava/lang/Exception;)V
+net.xiaoyu233.fml.config.ConfigLoadResult public error()Ljava/lang/Exception;
+net.xiaoyu233.fml.config.ConfigLoadResult public final class java/lang/Record
+net.xiaoyu233.fml.config.ConfigLoadResult public final equals(Ljava/lang/Object;)Z
+net.xiaoyu233.fml.config.ConfigLoadResult public final hashCode()I
+net.xiaoyu233.fml.config.ConfigLoadResult public final toString()Ljava/lang/String;
+net.xiaoyu233.fml.config.ConfigLoadResult public path()Ljava/nio/file/Path;
+net.xiaoyu233.fml.config.ConfigLoadResult public restartRequired()Z
+net.xiaoyu233.fml.config.ConfigLoadResult public rewritten()Z
+net.xiaoyu233.fml.config.ConfigLoadResult public successful()Z
+net.xiaoyu233.fml.config.ConfigRegistry public <init>(Lnet/xiaoyu233/fml/config/ConfigRoot;Ljava/io/File;)V
+net.xiaoyu233.fml.config.ConfigRegistry public class java/lang/Object
+net.xiaoyu233.fml.config.ConfigRegistry public equals(Ljava/lang/Object;)Z
+net.xiaoyu233.fml.config.ConfigRegistry public getPathToConfigFile()Ljava/io/File;
+net.xiaoyu233.fml.config.ConfigRegistry public getRoot()Lnet/xiaoyu233/fml/config/ConfigRoot;
+net.xiaoyu233.fml.config.ConfigRegistry public hashCode()I
+net.xiaoyu233.fml.config.ConfigRegistry public reloadConfig()V
+net.xiaoyu233.fml.config.ConfigRegistry public saveConfig()V
+net.xiaoyu233.fml.config.ConfigRegistry public saveEdits(Ljava/util/Map;)Lnet/xiaoyu233/fml/config/ConfigLoadResult;
+net.xiaoyu233.fml.config.ConfigRegistry public setReloadRun(Ljava/lang/Runnable;)Lnet/xiaoyu233/fml/config/ConfigRegistry;
+net.xiaoyu233.fml.config.ConfigRoot public <init>(I)V
+net.xiaoyu233.fml.config.ConfigRoot public addEntry(Lnet/xiaoyu233/fml/config/Config;)Lnet/xiaoyu233/fml/config/ConfigCategory;
+net.xiaoyu233.fml.config.ConfigRoot public addEntry(Lnet/xiaoyu233/fml/config/Config;)Lnet/xiaoyu233/fml/config/ConfigRoot;
+net.xiaoyu233.fml.config.ConfigRoot public class net/xiaoyu233/fml/config/ConfigCategory
+net.xiaoyu233.fml.config.ConfigRoot public read(Lcom/google/gson/JsonElement;)Lnet/xiaoyu233/fml/config/Config$ReadResult;
+net.xiaoyu233.fml.config.ConfigRoot public readFromFile(Ljava/io/File;)V
+net.xiaoyu233.fml.config.ConfigRoot public static create(I)Lnet/xiaoyu233/fml/config/ConfigRoot;
+net.xiaoyu233.fml.config.ConfigRoot public withComment(Ljava/lang/String;)Lnet/xiaoyu233/fml/config/ConfigCategory;
+net.xiaoyu233.fml.config.ConfigRoot public withComment(Ljava/lang/String;)Lnet/xiaoyu233/fml/config/ConfigRoot;
+net.xiaoyu233.fml.config.ConfigRoot public write()Lcom/google/gson/JsonElement;
+net.xiaoyu233.fml.config.ConfigRoot public write()Lcom/google/gson/JsonObject;
+net.xiaoyu233.fml.config.ConfigRoot public writeDefault()Lcom/google/gson/JsonElement;
+net.xiaoyu233.fml.config.ConfigRoot public writeDefault()Lcom/google/gson/JsonObject;
+net.xiaoyu233.fml.config.ConfigValue implements java/util/function/Supplier
+net.xiaoyu233.fml.config.ConfigValue public comment(Ljava/lang/String;)Lnet/xiaoyu233/fml/config/ConfigValue;
+net.xiaoyu233.fml.config.ConfigValue public defaultValue()Ljava/lang/Object;
+net.xiaoyu233.fml.config.ConfigValue public final class java/lang/Object
+net.xiaoyu233.fml.config.ConfigValue public get()Ljava/lang/Object;
+net.xiaoyu233.fml.config.ConfigValue public requiresRestart()Lnet/xiaoyu233/fml/config/ConfigValue;
+net.xiaoyu233.fml.config.ConfigValue public savedValue()Ljava/lang/Object;
+net.xiaoyu233.fml.config.Configs public <init>()V
+net.xiaoyu233.fml.config.Configs public class java/lang/Object
+net.xiaoyu233.fml.config.Configs public static final CONFIG Lnet/xiaoyu233/fml/config/ConfigRoot;
+net.xiaoyu233.fml.config.Configs public static final CONFIG_FILE Ljava/io/File;
+net.xiaoyu233.fml.config.Configs public static loadConfig()V
+net.xiaoyu233.fml.config.Configs$Client public <init>()V
+net.xiaoyu233.fml.config.Configs$Client public static class java/lang/Object
+net.xiaoyu233.fml.config.Configs$Client public static final FPS_LIMIT Lnet/xiaoyu233/fml/util/FieldReference;
+net.xiaoyu233.fml.config.Configs$Debug public <init>()V
+net.xiaoyu233.fml.config.Configs$Debug public static class java/lang/Object
+net.xiaoyu233.fml.config.Configs$Debug public static final DEBUG Lnet/xiaoyu233/fml/util/FieldReference;
+net.xiaoyu233.fml.config.Configs$Debug public static final DEV_ENV Lnet/xiaoyu233/fml/util/FieldReference;
+net.xiaoyu233.fml.config.Configs$Debug public static final PRINT_CLASSLOAD_INFO Lnet/xiaoyu233/fml/util/FieldReference;
+net.xiaoyu233.fml.config.Configs$Debug public static final PRINT_ENTITY_DAMAGE_INFO Lnet/xiaoyu233/fml/util/FieldReference;
+net.xiaoyu233.fml.config.Configs$Debug$DumpClass public <init>()V
+net.xiaoyu233.fml.config.Configs$Debug$DumpClass public static class java/lang/Object
+net.xiaoyu233.fml.config.Configs$Debug$DumpClass public static final DUMP_CLASS Lnet/xiaoyu233/fml/util/FieldReference;
+net.xiaoyu233.fml.config.Configs$Debug$DumpClass public static final DUMP_PATH Lnet/xiaoyu233/fml/util/FieldReference;
+net.xiaoyu233.fml.config.Configs$Debug$DumpClass public static final DUMP_PREFIX Lnet/xiaoyu233/fml/util/FieldReference;
+net.xiaoyu233.fml.config.Configs$Fix public <init>()V
+net.xiaoyu233.fml.config.Configs$Fix public static class java/lang/Object
+net.xiaoyu233.fml.config.Configs$Fix public static final TNT_FIX Lnet/xiaoyu233/fml/util/FieldReference;
+net.xiaoyu233.fml.config.Configs$Server public <init>()V
+net.xiaoyu233.fml.config.Configs$Server public static class java/lang/Object
+net.xiaoyu233.fml.config.Configs$Server public static final ALLOW_CLIENT_MODS Lnet/xiaoyu233/fml/util/FieldReference;
+net.xiaoyu233.fml.config.InjectionConfig public <init>(Ljava/lang/Package;Lorg/spongepowered/asm/mixin/MixinEnvironment$CompatibilityLevel;ILorg/spongepowered/asm/mixin/MixinEnvironment$Phase;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;)V
+net.xiaoyu233.fml.config.InjectionConfig public class java/lang/Object
+net.xiaoyu233.fml.config.InjectionConfig public getCompatibleLevel()Lorg/spongepowered/asm/mixin/MixinEnvironment$CompatibilityLevel;
+net.xiaoyu233.fml.config.InjectionConfig public getDefaultRequiredInjection()I
+net.xiaoyu233.fml.config.InjectionConfig public getMinMixinVersion()Ljava/lang/String;
+net.xiaoyu233.fml.config.InjectionConfig public getTargetPhase()Lorg/spongepowered/asm/mixin/MixinEnvironment$Phase;
+net.xiaoyu233.fml.config.InjectionConfig public getTransformPackage()Ljava/lang/Package;
+net.xiaoyu233.fml.config.InjectionConfig public isRequired()Z
+net.xiaoyu233.fml.config.InjectionConfig public toConfig(Ljava/lang/ClassLoader;Lorg/spongepowered/asm/service/IMixinService;Lorg/spongepowered/asm/mixin/MixinEnvironment;)Lorg/spongepowered/asm/mixin/transformer/Config;
+net.xiaoyu233.fml.config.InjectionConfig$Builder public build()Lnet/xiaoyu233/fml/config/InjectionConfig;
+net.xiaoyu233.fml.config.InjectionConfig$Builder public plugin(Ljava/lang/String;)Lnet/xiaoyu233/fml/config/InjectionConfig$Builder;
+net.xiaoyu233.fml.config.InjectionConfig$Builder public setCompatibleLevel(Lorg/spongepowered/asm/mixin/MixinEnvironment$CompatibilityLevel;)Lnet/xiaoyu233/fml/config/InjectionConfig$Builder;
+net.xiaoyu233.fml.config.InjectionConfig$Builder public setDefaultRequiredInjection(I)Lnet/xiaoyu233/fml/config/InjectionConfig$Builder;
+net.xiaoyu233.fml.config.InjectionConfig$Builder public setMinMixinVersion(Ljava/lang/String;)Lnet/xiaoyu233/fml/config/InjectionConfig$Builder;
+net.xiaoyu233.fml.config.InjectionConfig$Builder public setMixinPriority(I)Lnet/xiaoyu233/fml/config/InjectionConfig$Builder;
+net.xiaoyu233.fml.config.InjectionConfig$Builder public setRequired()Lnet/xiaoyu233/fml/config/InjectionConfig$Builder;
+net.xiaoyu233.fml.config.InjectionConfig$Builder public static class java/lang/Object
+net.xiaoyu233.fml.config.InjectionConfig$Builder public static of(Ljava/lang/String;Ljava/lang/Package;Lorg/spongepowered/asm/mixin/MixinEnvironment$Phase;)Lnet/xiaoyu233/fml/config/InjectionConfig$Builder;
+net.xiaoyu233.fml.config.LoaderConfig public final class java/lang/Object
+net.xiaoyu233.fml.config.LoaderConfig public static final ALLOW_CLIENT_MODS Lnet/xiaoyu233/fml/config/ConfigValue;
+net.xiaoyu233.fml.config.LoaderConfig public static final DEBUG Lnet/xiaoyu233/fml/config/ConfigValue;
+net.xiaoyu233.fml.config.LoaderConfig public static final DEV_ENV Lnet/xiaoyu233/fml/config/ConfigValue;
+net.xiaoyu233.fml.config.LoaderConfig public static final DUMP_CLASS Lnet/xiaoyu233/fml/config/ConfigValue;
+net.xiaoyu233.fml.config.LoaderConfig public static final DUMP_PATH Lnet/xiaoyu233/fml/config/ConfigValue;
+net.xiaoyu233.fml.config.LoaderConfig public static final DUMP_PREFIX Lnet/xiaoyu233/fml/config/ConfigValue;
+net.xiaoyu233.fml.config.LoaderConfig public static final FPS_LIMIT Lnet/xiaoyu233/fml/config/ConfigValue;
+net.xiaoyu233.fml.config.LoaderConfig public static final INSTANCE Lnet/xiaoyu233/fml/config/ModConfig;
+net.xiaoyu233.fml.config.LoaderConfig public static final PRINT_CLASSLOAD_INFO Lnet/xiaoyu233/fml/config/ConfigValue;
+net.xiaoyu233.fml.config.LoaderConfig public static final PRINT_ENTITY_DAMAGE_INFO Lnet/xiaoyu233/fml/config/ConfigValue;
+net.xiaoyu233.fml.config.LoaderConfig public static final PROFILE_STARTUP Lnet/xiaoyu233/fml/config/ConfigValue;
+net.xiaoyu233.fml.config.LoaderConfig public static final TNT_FIX Lnet/xiaoyu233/fml/config/ConfigValue;
+net.xiaoyu233.fml.config.LoaderConfig public static legacyRegistry()Lnet/xiaoyu233/fml/config/ConfigRegistry;
+net.xiaoyu233.fml.config.ModConfig public define(Ljava/lang/String;Ljava/lang/Object;Lnet/xiaoyu233/fml/config/ValueCodec;)Lnet/xiaoyu233/fml/config/ConfigValue;
+net.xiaoyu233.fml.config.ModConfig public final class java/lang/Object
+net.xiaoyu233.fml.config.ModConfig public onReload(Ljava/lang/Runnable;)Lnet/xiaoyu233/fml/config/ModConfig;
+net.xiaoyu233.fml.config.ModConfig public path()Ljava/nio/file/Path;
+net.xiaoyu233.fml.config.ModConfig public register()Lnet/xiaoyu233/fml/config/ConfigLoadResult;
+net.xiaoyu233.fml.config.ModConfig public reload()Lnet/xiaoyu233/fml/config/ConfigLoadResult;
+net.xiaoyu233.fml.config.ModConfig public save(Lnet/xiaoyu233/fml/config/ConfigValue;Ljava/lang/Object;)Lnet/xiaoyu233/fml/config/ConfigLoadResult;
+net.xiaoyu233.fml.config.ModConfig public static create(Ljava/lang/String;I)Lnet/xiaoyu233/fml/config/ModConfig;
+net.xiaoyu233.fml.config.ModConfig public static final DIRECTORY Ljava/nio/file/Path;
+net.xiaoyu233.fml.config.RangedConfigEntry public class net/xiaoyu233/fml/config/ConfigEntry
+net.xiaoyu233.fml.config.RangedConfigEntry public setCurrentValue(Ljava/lang/Comparable;)V
+net.xiaoyu233.fml.config.RangedConfigEntry public setCurrentValue(Ljava/lang/Object;)V
+net.xiaoyu233.fml.config.RangedConfigEntry public withComment(Ljava/lang/String;)Lnet/xiaoyu233/fml/config/ConfigEntry;
+net.xiaoyu233.fml.config.ValueCodec public <init>(Ljava/util/function/Function;Ljava/util/function/Function;)V
+net.xiaoyu233.fml.config.ValueCodec public decode(Lcom/google/gson/JsonElement;)Ljava/lang/Object;
+net.xiaoyu233.fml.config.ValueCodec public decoder()Ljava/util/function/Function;
+net.xiaoyu233.fml.config.ValueCodec public encode(Ljava/lang/Object;)Lcom/google/gson/JsonElement;
+net.xiaoyu233.fml.config.ValueCodec public encoder()Ljava/util/function/Function;
+net.xiaoyu233.fml.config.ValueCodec public final class java/lang/Record
+net.xiaoyu233.fml.config.ValueCodec public final equals(Ljava/lang/Object;)Z
+net.xiaoyu233.fml.config.ValueCodec public final hashCode()I
+net.xiaoyu233.fml.config.ValueCodec public final toString()Ljava/lang/String;
+net.xiaoyu233.fml.config.ValueCodec public static final BOOLEAN Lnet/xiaoyu233/fml/config/ValueCodec;
+net.xiaoyu233.fml.config.ValueCodec public static final DOUBLE Lnet/xiaoyu233/fml/config/ValueCodec;
+net.xiaoyu233.fml.config.ValueCodec public static final FILE Lnet/xiaoyu233/fml/config/ValueCodec;
+net.xiaoyu233.fml.config.ValueCodec public static final FLOAT Lnet/xiaoyu233/fml/config/ValueCodec;
+net.xiaoyu233.fml.config.ValueCodec public static final INT Lnet/xiaoyu233/fml/config/ValueCodec;
+net.xiaoyu233.fml.config.ValueCodec public static final LONG Lnet/xiaoyu233/fml/config/ValueCodec;
+net.xiaoyu233.fml.config.ValueCodec public static final STRING Lnet/xiaoyu233/fml/config/ValueCodec;
+net.xiaoyu233.fml.config.ValueCodec public static final STRINGS Lnet/xiaoyu233/fml/config/ValueCodec;
+net.xiaoyu233.fml.config.ValueCodec public static intRange(II)Lnet/xiaoyu233/fml/config/ValueCodec;
+net.xiaoyu233.fml.config.ValueCodec public static ofEnum(Ljava/lang/Class;)Lnet/xiaoyu233/fml/config/ValueCodec;
+net.xiaoyu233.fml.config.editor.ConfigEditor public <init>(Ljava/util/List;)V
+net.xiaoyu233.fml.config.editor.ConfigEditor public class javax/swing/JFrame
+net.xiaoyu233.fml.mapping.CachedMappedJar public <init>(Ljava/nio/file/Path;Lnet/fabricmc/tinyremapper/IMappingProvider;Ljava/io/File;)V
+net.xiaoyu233.fml.mapping.CachedMappedJar public class java/lang/Object
+net.xiaoyu233.fml.mapping.CachedMappedJar public ensureJarMapped()Ljava/nio/file/Path;
+net.xiaoyu233.fml.mapping.CachedMappedJar public static fromTiny(Ljava/nio/file/Path;Ljava/io/InputStream;Ljava/nio/file/Path;)Lnet/xiaoyu233/fml/mapping/CachedMappedJar;
+net.xiaoyu233.fml.mapping.ObfuscationEnvironmentFish protected <init>(Lorg/spongepowered/tools/obfuscation/ObfuscationType;)V
+net.xiaoyu233.fml.mapping.ObfuscationEnvironmentFish protected getMappingProvider(Ljavax/annotation/processing/Messager;Ljavax/annotation/processing/Filer;)Lorg/spongepowered/tools/obfuscation/mapping/IMappingProvider;
+net.xiaoyu233.fml.mapping.ObfuscationEnvironmentFish protected getMappingWriter(Ljavax/annotation/processing/Messager;Ljavax/annotation/processing/Filer;)Lorg/spongepowered/tools/obfuscation/mapping/IMappingWriter;
+net.xiaoyu233.fml.mapping.ObfuscationEnvironmentFish public class org/spongepowered/tools/obfuscation/ObfuscationEnvironment
+net.xiaoyu233.fml.mapping.ObfuscationServiceFish implements org/spongepowered/tools/obfuscation/service/IObfuscationService
+net.xiaoyu233.fml.mapping.ObfuscationServiceFish public <init>()V
+net.xiaoyu233.fml.mapping.ObfuscationServiceFish public class java/lang/Object
+net.xiaoyu233.fml.mapping.ObfuscationServiceFish public getObfuscationTypes(Lorg/spongepowered/tools/obfuscation/interfaces/IMixinAnnotationProcessor;)Ljava/util/Collection;
+net.xiaoyu233.fml.mapping.ObfuscationServiceFish public getSupportedOptions()Ljava/util/Set;
+net.xiaoyu233.fml.mapping.ObfuscationServiceFish public static final MCP Ljava/lang/String;
+net.xiaoyu233.fml.mapping.ObfuscationServiceFish public static final NOTCH Ljava/lang/String;
+net.xiaoyu233.fml.mapping.ObfuscationServiceFish public static final OUT_NOTCH_SRG_FILE Ljava/lang/String;
+net.xiaoyu233.fml.mapping.ObfuscationServiceFish public static final OUT_SRG_SRG_FILE Ljava/lang/String;
+net.xiaoyu233.fml.mapping.ObfuscationServiceFish public static final REOBF_EXTRA_NOTCH_FILES Ljava/lang/String;
+net.xiaoyu233.fml.mapping.ObfuscationServiceFish public static final REOBF_EXTRA_SRG_FILES Ljava/lang/String;
+net.xiaoyu233.fml.mapping.ObfuscationServiceFish public static final REOBF_NOTCH_FILE Ljava/lang/String;
+net.xiaoyu233.fml.mapping.ObfuscationServiceFish public static final REOBF_SRG_FILE Ljava/lang/String;
+net.xiaoyu233.fml.mixin.service.Blackboard implements org/spongepowered/asm/service/IGlobalPropertyService
+net.xiaoyu233.fml.mixin.service.Blackboard public <init>()V
+net.xiaoyu233.fml.mixin.service.Blackboard public class java/lang/Object
+net.xiaoyu233.fml.mixin.service.Blackboard public final getProperty(Lorg/spongepowered/asm/service/IPropertyKey;)Ljava/lang/Object;
+net.xiaoyu233.fml.mixin.service.Blackboard public final getProperty(Lorg/spongepowered/asm/service/IPropertyKey;Ljava/lang/Object;)Ljava/lang/Object;
+net.xiaoyu233.fml.mixin.service.Blackboard public final getPropertyString(Lorg/spongepowered/asm/service/IPropertyKey;Ljava/lang/String;)Ljava/lang/String;
+net.xiaoyu233.fml.mixin.service.Blackboard public final setProperty(Lorg/spongepowered/asm/service/IPropertyKey;Ljava/lang/Object;)V
+net.xiaoyu233.fml.mixin.service.Blackboard public resolveKey(Ljava/lang/String;)Lorg/spongepowered/asm/service/IPropertyKey;
+net.xiaoyu233.fml.mixin.service.MixinService implements org/spongepowered/asm/service/IClassBytecodeProvider
+net.xiaoyu233.fml.mixin.service.MixinService implements org/spongepowered/asm/service/IClassProvider
+net.xiaoyu233.fml.mixin.service.MixinService implements org/spongepowered/asm/service/IClassTracker
+net.xiaoyu233.fml.mixin.service.MixinService implements org/spongepowered/asm/service/IMixinService
+net.xiaoyu233.fml.mixin.service.MixinService implements org/spongepowered/asm/service/ITransformerProvider
+net.xiaoyu233.fml.mixin.service.MixinService public <init>()V
+net.xiaoyu233.fml.mixin.service.MixinService public addTransformerExclusion(Ljava/lang/String;)V
+net.xiaoyu233.fml.mixin.service.MixinService public beginPhase()V
+net.xiaoyu233.fml.mixin.service.MixinService public checkEnv(Ljava/lang/Object;)V
+net.xiaoyu233.fml.mixin.service.MixinService public class java/lang/Object
+net.xiaoyu233.fml.mixin.service.MixinService public findAgentClass(Ljava/lang/String;Z)Ljava/lang/Class;
+net.xiaoyu233.fml.mixin.service.MixinService public findClass(Ljava/lang/String;)Ljava/lang/Class;
+net.xiaoyu233.fml.mixin.service.MixinService public findClass(Ljava/lang/String;Z)Ljava/lang/Class;
+net.xiaoyu233.fml.mixin.service.MixinService public getAdviceProvider()Lorg/spongepowered/asm/service/IAdviceProvider;
+net.xiaoyu233.fml.mixin.service.MixinService public getAuditTrail()Lorg/spongepowered/asm/service/IMixinAuditTrail;
+net.xiaoyu233.fml.mixin.service.MixinService public getBytecodeProvider()Lorg/spongepowered/asm/service/IClassBytecodeProvider;
+net.xiaoyu233.fml.mixin.service.MixinService public getClassBytes(Ljava/lang/String;Ljava/lang/String;)[B
+net.xiaoyu233.fml.mixin.service.MixinService public getClassBytes(Ljava/lang/String;Z)[B
+net.xiaoyu233.fml.mixin.service.MixinService public getClassNode(Ljava/lang/String;)Lorg/objectweb/asm/tree/ClassNode;
+net.xiaoyu233.fml.mixin.service.MixinService public getClassNode(Ljava/lang/String;Z)Lorg/objectweb/asm/tree/ClassNode;
+net.xiaoyu233.fml.mixin.service.MixinService public getClassNode(Ljava/lang/String;ZI)Lorg/objectweb/asm/tree/ClassNode;
+net.xiaoyu233.fml.mixin.service.MixinService public getClassPath()[Ljava/net/URL;
+net.xiaoyu233.fml.mixin.service.MixinService public getClassProvider()Lorg/spongepowered/asm/service/IClassProvider;
+net.xiaoyu233.fml.mixin.service.MixinService public getClassRestrictions(Ljava/lang/String;)Ljava/lang/String;
+net.xiaoyu233.fml.mixin.service.MixinService public getClassTracker()Lorg/spongepowered/asm/service/IClassTracker;
+net.xiaoyu233.fml.mixin.service.MixinService public getDelegatedTransformers()Ljava/util/Collection;
+net.xiaoyu233.fml.mixin.service.MixinService public getFeatureValidator()Lorg/spongepowered/asm/service/IFeatureValidator;
+net.xiaoyu233.fml.mixin.service.MixinService public getInitialPhase()Lorg/spongepowered/asm/mixin/MixinEnvironment$Phase;
+net.xiaoyu233.fml.mixin.service.MixinService public getLogger(Ljava/lang/String;)Lorg/spongepowered/asm/logging/ILogger;
+net.xiaoyu233.fml.mixin.service.MixinService public getMaxCompatibilityLevel()Lorg/spongepowered/asm/mixin/MixinEnvironment$CompatibilityLevel;
+net.xiaoyu233.fml.mixin.service.MixinService public getMinCompatibilityLevel()Lorg/spongepowered/asm/mixin/MixinEnvironment$CompatibilityLevel;
+net.xiaoyu233.fml.mixin.service.MixinService public getMixinContainers()Ljava/util/Collection;
+net.xiaoyu233.fml.mixin.service.MixinService public getName()Ljava/lang/String;
+net.xiaoyu233.fml.mixin.service.MixinService public getPlatformAgents()Ljava/util/Collection;
+net.xiaoyu233.fml.mixin.service.MixinService public getPrimaryContainer()Lorg/spongepowered/asm/launch/platform/container/IContainerHandle;
+net.xiaoyu233.fml.mixin.service.MixinService public getReEntranceLock()Lorg/spongepowered/asm/util/ReEntranceLock;
+net.xiaoyu233.fml.mixin.service.MixinService public getResourceAsStream(Ljava/lang/String;)Ljava/io/InputStream;
+net.xiaoyu233.fml.mixin.service.MixinService public getSideName()Ljava/lang/String;
+net.xiaoyu233.fml.mixin.service.MixinService public getTransformerProvider()Lorg/spongepowered/asm/service/ITransformerProvider;
+net.xiaoyu233.fml.mixin.service.MixinService public getTransformers()Ljava/util/Collection;
+net.xiaoyu233.fml.mixin.service.MixinService public init()V
+net.xiaoyu233.fml.mixin.service.MixinService public isClassLoaded(Ljava/lang/String;)Z
+net.xiaoyu233.fml.mixin.service.MixinService public isValid()Z
+net.xiaoyu233.fml.mixin.service.MixinService public offer(Lorg/spongepowered/asm/service/IMixinInternal;)V
+net.xiaoyu233.fml.mixin.service.MixinService public prepare()V
+net.xiaoyu233.fml.mixin.service.MixinService public registerInvalidClass(Ljava/lang/String;)V
+net.xiaoyu233.fml.mixin.service.MixinService public static getTransformer()Lorg/spongepowered/asm/mixin/transformer/IMixinTransformer;
+net.xiaoyu233.fml.mixin.service.MixinServiceBootstrap implements org/spongepowered/asm/service/IMixinServiceBootstrap
+net.xiaoyu233.fml.mixin.service.MixinServiceBootstrap public <init>()V
+net.xiaoyu233.fml.mixin.service.MixinServiceBootstrap public bootstrap()V
+net.xiaoyu233.fml.mixin.service.MixinServiceBootstrap public class java/lang/Object
+net.xiaoyu233.fml.mixin.service.MixinServiceBootstrap public getName()Ljava/lang/String;
+net.xiaoyu233.fml.mixin.service.MixinServiceBootstrap public getServiceClassName()Ljava/lang/String;
+net.xiaoyu233.fml.network.FMLClientProtocol public abstract getModInfos()Ljava/util/List;
+net.xiaoyu233.fml.network.FMLClientProtocol public abstract getSignatures()Ljava/util/List;
+net.xiaoyu233.fml.network.FMLClientProtocol public abstract interface java/lang/Object
+net.xiaoyu233.fml.network.LoginModCheck public final class java/lang/Object
+net.xiaoyu233.fml.network.LoginModCheck public static check(Lnet/xiaoyu233/fml/network/FMLClientProtocol;Z)Ljava/util/Optional;
+net.xiaoyu233.fml.network.LoginModCheck public static compare(Ljava/util/List;Ljava/util/List;Z)Ljava/util/List;
+net.xiaoyu233.fml.relaunch.Bootstrap public final class java/lang/Object
+net.xiaoyu233.fml.relaunch.Bootstrap public static launch(Ljava/lang/String;[Ljava/lang/String;Z)V
+net.xiaoyu233.fml.relaunch.Bootstrap public static launchServerJar([Ljava/lang/String;)V
+net.xiaoyu233.fml.relaunch.DevLaunch public final class java/lang/Object
+net.xiaoyu233.fml.relaunch.DevLaunch public static main([Ljava/lang/String;)V
+net.xiaoyu233.fml.relaunch.DevLaunchInjector public <init>()V
+net.xiaoyu233.fml.relaunch.DevLaunchInjector public final class java/lang/Object
+net.xiaoyu233.fml.relaunch.DevLaunchInjector public static main([Ljava/lang/String;)V
+net.xiaoyu233.fml.relaunch.JavaVersionCheck public final class java/lang/Object
+net.xiaoyu233.fml.relaunch.JavaVersionCheck public static check(Z)V
+net.xiaoyu233.fml.relaunch.JavaVersionCheck public static final MIN_JAVA_VERSION I
+net.xiaoyu233.fml.relaunch.JavaVersionCheck public static getJavaMajorVersion()I
+net.xiaoyu233.fml.relaunch.Launch protected static handleFormattedException(Lnet/fabricmc/loader/impl/FormattedException;)V
+net.xiaoyu233.fml.relaunch.Launch protected static setupUncaughtExceptionHandler()V
+net.xiaoyu233.fml.relaunch.Launch public <init>()V
+net.xiaoyu233.fml.relaunch.Launch public class java/lang/Object
+net.xiaoyu233.fml.relaunch.Launch public static arguments Lnet/fabricmc/loader/impl/util/Arguments;
+net.xiaoyu233.fml.relaunch.Launch public static blackboard Ljava/util/Map;
+net.xiaoyu233.fml.relaunch.Launch public static knotLoader Lnet/xiaoyu233/fml/classloading/KnotClassLoaderInterface;
+net.xiaoyu233.fml.relaunch.Launch public static launch(Lnet/xiaoyu233/fml/classloading/KnotClassLoaderInterface;Ljava/lang/String;[Ljava/lang/String;ZLjava/nio/file/Path;)V
+net.xiaoyu233.fml.relaunch.Launch public static minecraftHome Ljava/lang/String;
+net.xiaoyu233.fml.relaunch.Launch public static onEnvironmentChanged()V
+net.xiaoyu233.fml.relaunch.LaunchClassBlocker public <init>()V
+net.xiaoyu233.fml.relaunch.LaunchClassBlocker public class java/lang/Object
+net.xiaoyu233.fml.relaunch.LaunchClassBlocker public static blockClass(Lnet/xiaoyu233/fml/classloading/KnotClassLoaderInterface;)V
+net.xiaoyu233.fml.relaunch.LaunchDelegate public <init>()V
+net.xiaoyu233.fml.relaunch.LaunchDelegate public class java/lang/Object
+net.xiaoyu233.fml.relaunch.LaunchDelegate public static delegateLaunch(Ljava/lang/String;[Ljava/lang/String;Z)V
+net.xiaoyu233.fml.relaunch.ModEntrypoints public final class java/lang/Object
+net.xiaoyu233.fml.relaunch.ModEntrypoints public static getPhase()Lnet/xiaoyu233/fml/LifecyclePhase;
+net.xiaoyu233.fml.relaunch.ModEntrypoints public static initializeClient()V
+net.xiaoyu233.fml.relaunch.ModEntrypoints public static initializeServer()V
+net.xiaoyu233.fml.relaunch.StartupProfiler public final class java/lang/Object
+net.xiaoyu233.fml.relaunch.StartupProfiler public static active()Z
+net.xiaoyu233.fml.relaunch.StartupProfiler public static classDefined()V
+net.xiaoyu233.fml.relaunch.StartupProfiler public static configure(Z)V
+net.xiaoyu233.fml.relaunch.StartupProfiler public static entrypoint(Ljava/lang/String;Ljava/lang/String;J)V
+net.xiaoyu233.fml.relaunch.StartupProfiler public static mappingCache(Z)V
+net.xiaoyu233.fml.relaunch.StartupProfiler public static mark(Ljava/lang/String;)V
+net.xiaoyu233.fml.relaunch.StartupProfiler public static nestedCache(Z)V
+net.xiaoyu233.fml.relaunch.StartupProfiler public static resourceQuery(J)V
+net.xiaoyu233.fml.relaunch.StartupProfiler public static transformed(J)V
+net.xiaoyu233.fml.relaunch.client.Main public <init>()V
+net.xiaoyu233.fml.relaunch.client.Main public class java/lang/Object
+net.xiaoyu233.fml.relaunch.client.Main public static main([Ljava/lang/String;)V
+net.xiaoyu233.fml.relaunch.server.JarMain public <init>()V
+net.xiaoyu233.fml.relaunch.server.JarMain public class java/lang/Object
+net.xiaoyu233.fml.relaunch.server.JarMain public static main([Ljava/lang/String;)V
+net.xiaoyu233.fml.relaunch.server.JarMainLauncher public <init>()V
+net.xiaoyu233.fml.relaunch.server.JarMainLauncher public class java/lang/Object
+net.xiaoyu233.fml.relaunch.server.JarMainLauncher public static launch([Ljava/lang/String;)V
+net.xiaoyu233.fml.relaunch.server.Main public <init>()V
+net.xiaoyu233.fml.relaunch.server.Main public class java/lang/Object
+net.xiaoyu233.fml.relaunch.server.Main public static main([Ljava/lang/String;)V
+net.xiaoyu233.fml.reload.event.AchievementRegistryEvent public <init>()V
+net.xiaoyu233.fml.reload.event.AchievementRegistryEvent public class java/lang/Object
+net.xiaoyu233.fml.reload.event.BlockRegistryEvent public <init>()V
+net.xiaoyu233.fml.reload.event.BlockRegistryEvent public class java/lang/Object
+net.xiaoyu233.fml.reload.event.BlockRegistryEvent public registerBlock(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lnet/minecraft/Block;)V
+net.xiaoyu233.fml.reload.event.BlockRegistryEvent public registerBlock(Ljava/lang/String;Ljava/lang/String;Lnet/minecraft/Block;)V
+net.xiaoyu233.fml.reload.event.BlockRegistryEvent public registerBlock(Ljava/lang/String;Lnet/minecraft/Block;)V
+net.xiaoyu233.fml.reload.event.CommandRegisterEvent public <init>(Ljava/util/function/Consumer;)V
+net.xiaoyu233.fml.reload.event.CommandRegisterEvent public class java/lang/Object
+net.xiaoyu233.fml.reload.event.CommandRegisterEvent public register(Lnet/minecraft/ICommand;)V
+net.xiaoyu233.fml.reload.event.EnchantmentRegistryEvent public <init>()V
+net.xiaoyu233.fml.reload.event.EnchantmentRegistryEvent public class java/lang/Object
+net.xiaoyu233.fml.reload.event.EnchantmentRegistryEvent public getEnchantmentList()Ljava/util/List;
+net.xiaoyu233.fml.reload.event.EnchantmentRegistryEvent public registerEnchantment(Lnet/minecraft/Enchantment;)V
+net.xiaoyu233.fml.reload.event.EnchantmentRegistryEvent public registerEnchantment([Lnet/minecraft/Enchantment;)V
+net.xiaoyu233.fml.reload.event.EntityRegisterEvent public <init>(Lnet/xiaoyu233/fml/reload/event/EntityRegisterEvent$EntityRegisterer;Lnet/xiaoyu233/fml/reload/event/EntityRegisterEvent$EntityRegistererWithEgg;)V
+net.xiaoyu233.fml.reload.event.EntityRegisterEvent public class java/lang/Object
+net.xiaoyu233.fml.reload.event.EntityRegisterEvent public register(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;I)V
+net.xiaoyu233.fml.reload.event.EntityRegisterEvent public register(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;III)V
+net.xiaoyu233.fml.reload.event.EntityRegisterEvent$EntityRegisterer public abstract register(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;I)V
+net.xiaoyu233.fml.reload.event.EntityRegisterEvent$EntityRegisterer public static abstract interface java/lang/Object
+net.xiaoyu233.fml.reload.event.EntityRegisterEvent$EntityRegistererWithEgg public abstract registerWithEgg(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;III)V
+net.xiaoyu233.fml.reload.event.EntityRegisterEvent$EntityRegistererWithEgg public static abstract interface java/lang/Object
+net.xiaoyu233.fml.reload.event.EntityRendererRegistryEvent public <init>()V
+net.xiaoyu233.fml.reload.event.EntityRendererRegistryEvent public class java/lang/Object
+net.xiaoyu233.fml.reload.event.EntityRendererRegistryEvent public getRendererMap()Ljava/util/Map;
+net.xiaoyu233.fml.reload.event.EntityRendererRegistryEvent public register(Ljava/lang/Class;Lnet/minecraft/Render;)V
+net.xiaoyu233.fml.reload.event.HandleChatCommandEvent public <init>(Lnet/minecraft/ICommandSender;Ljava/lang/String;Lnet/minecraft/EntityPlayer;Lnet/minecraft/World;)V
+net.xiaoyu233.fml.reload.event.HandleChatCommandEvent public class java/lang/Object
+net.xiaoyu233.fml.reload.event.HandleChatCommandEvent public getCommand()Ljava/lang/String;
+net.xiaoyu233.fml.reload.event.HandleChatCommandEvent public getListener()Lnet/minecraft/ICommandSender;
+net.xiaoyu233.fml.reload.event.HandleChatCommandEvent public getPlayer()Lnet/minecraft/EntityPlayer;
+net.xiaoyu233.fml.reload.event.HandleChatCommandEvent public getWorld()Lnet/minecraft/World;
+net.xiaoyu233.fml.reload.event.HandleChatCommandEvent public isExecuteSuccess()Z
+net.xiaoyu233.fml.reload.event.HandleChatCommandEvent public setExecuteSuccess(Z)V
+net.xiaoyu233.fml.reload.event.ItemRegistryEvent public <init>()V
+net.xiaoyu233.fml.reload.event.ItemRegistryEvent public class java/lang/Object
+net.xiaoyu233.fml.reload.event.ItemRegistryEvent public register(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lnet/minecraft/Item;)Lnet/minecraft/Item;
+net.xiaoyu233.fml.reload.event.ItemRegistryEvent public register(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lnet/minecraft/Item;Lnet/minecraft/CreativeTabs;)Lnet/minecraft/Item;
+net.xiaoyu233.fml.reload.event.ItemRegistryEvent public register(Ljava/lang/String;Ljava/lang/String;Lnet/minecraft/Item;)Lnet/minecraft/Item;
+net.xiaoyu233.fml.reload.event.ItemRegistryEvent public register(Ljava/lang/String;Ljava/lang/String;Lnet/minecraft/Item;Lnet/minecraft/CreativeTabs;)Lnet/minecraft/Item;
+net.xiaoyu233.fml.reload.event.ItemRegistryEvent public register(Ljava/lang/String;Lnet/minecraft/Item;)Lnet/minecraft/Item;
+net.xiaoyu233.fml.reload.event.ItemRegistryEvent public register(Ljava/lang/String;Lnet/minecraft/Item;Lnet/minecraft/CreativeTabs;)Lnet/minecraft/Item;
+net.xiaoyu233.fml.reload.event.ItemRegistryEvent public registerAnvil(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lnet/minecraft/BlockAnvil;)V
+net.xiaoyu233.fml.reload.event.ItemRegistryEvent public registerAnvil(Ljava/lang/String;Ljava/lang/String;Lnet/minecraft/BlockAnvil;)V
+net.xiaoyu233.fml.reload.event.ItemRegistryEvent public registerAnvil(Ljava/lang/String;Lnet/minecraft/BlockAnvil;)V
+net.xiaoyu233.fml.reload.event.ItemRegistryEvent public registerItemBlock(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lnet/minecraft/Block;)V
+net.xiaoyu233.fml.reload.event.ItemRegistryEvent public registerItemBlock(Ljava/lang/String;Ljava/lang/String;Lnet/minecraft/Block;)V
+net.xiaoyu233.fml.reload.event.ItemRegistryEvent public registerItemBlock(Ljava/lang/String;Lnet/minecraft/Block;)V
+net.xiaoyu233.fml.reload.event.LanguageResourceReloadEvent public <init>(Ljava/util/Map;Ljava/lang/String;)V
+net.xiaoyu233.fml.reload.event.LanguageResourceReloadEvent public final class java/lang/Record
+net.xiaoyu233.fml.reload.event.LanguageResourceReloadEvent public final equals(Ljava/lang/Object;)Z
+net.xiaoyu233.fml.reload.event.LanguageResourceReloadEvent public final hashCode()I
+net.xiaoyu233.fml.reload.event.LanguageResourceReloadEvent public final toString()Ljava/lang/String;
+net.xiaoyu233.fml.reload.event.LanguageResourceReloadEvent public languageKey()Ljava/lang/String;
+net.xiaoyu233.fml.reload.event.LanguageResourceReloadEvent public translation()Ljava/util/Map;
+net.xiaoyu233.fml.reload.event.MITEEvents public <init>()V
+net.xiaoyu233.fml.reload.event.MITEEvents public class java/lang/Object
+net.xiaoyu233.fml.reload.event.MITEEvents public static final MITE_EVENT_BUS Lcom/google/common/eventbus/EventBus;
+net.xiaoyu233.fml.reload.event.MITEEvents public static final handler Lcom/google/common/eventbus/SubscriberExceptionHandler;
+net.xiaoyu233.fml.reload.event.PacketRegisterEvent public <init>(Lnet/xiaoyu233/fml/reload/event/PacketRegisterEvent$RegisterFunction;)V
+net.xiaoyu233.fml.reload.event.PacketRegisterEvent public class java/lang/Object
+net.xiaoyu233.fml.reload.event.PacketRegisterEvent public register(IZZLjava/lang/Class;)V
+net.xiaoyu233.fml.reload.event.PacketRegisterEvent public register(ZZLjava/lang/Class;)V
+net.xiaoyu233.fml.reload.event.PacketRegisterEvent$RegisterFunction public abstract register(IZZLjava/lang/Class;)V
+net.xiaoyu233.fml.reload.event.PacketRegisterEvent$RegisterFunction public static abstract interface java/lang/Object
+net.xiaoyu233.fml.reload.event.PlayerLoggedInEvent public <init>(Lnet/minecraft/ServerPlayer;)V
+net.xiaoyu233.fml.reload.event.PlayerLoggedInEvent public final class java/lang/Record
+net.xiaoyu233.fml.reload.event.PlayerLoggedInEvent public final equals(Ljava/lang/Object;)Z
+net.xiaoyu233.fml.reload.event.PlayerLoggedInEvent public final hashCode()I
+net.xiaoyu233.fml.reload.event.PlayerLoggedInEvent public final toString()Ljava/lang/String;
+net.xiaoyu233.fml.reload.event.PlayerLoggedInEvent public player()Lnet/minecraft/ServerPlayer;
+net.xiaoyu233.fml.reload.event.RecipeModifyEvent public <init>()V
+net.xiaoyu233.fml.reload.event.RecipeModifyEvent public addModifier(Lnet/xiaoyu233/fml/reload/event/recipe/RecipeModifier;)V
+net.xiaoyu233.fml.reload.event.RecipeModifyEvent public class java/lang/Object
+net.xiaoyu233.fml.reload.event.RecipeModifyEvent public getModifiers()Ljava/util/Map;
+net.xiaoyu233.fml.reload.event.RecipeModifyEvent$ItemInfo public <init>(Lnet/minecraft/Item;II)V
+net.xiaoyu233.fml.reload.event.RecipeModifyEvent$ItemInfo public <init>(Lnet/minecraft/ItemStack;)V
+net.xiaoyu233.fml.reload.event.RecipeModifyEvent$ItemInfo public equals(Ljava/lang/Object;)Z
+net.xiaoyu233.fml.reload.event.RecipeModifyEvent$ItemInfo public hashCode()I
+net.xiaoyu233.fml.reload.event.RecipeModifyEvent$ItemInfo public static class java/lang/Object
+net.xiaoyu233.fml.reload.event.RecipeRegistryEvent public <init>()V
+net.xiaoyu233.fml.reload.event.RecipeRegistryEvent public class java/lang/Object
+net.xiaoyu233.fml.reload.event.RecipeRegistryEvent public getShapedRecipes()Ljava/util/List;
+net.xiaoyu233.fml.reload.event.RecipeRegistryEvent public getShapelessRecipe()Ljava/util/List;
+net.xiaoyu233.fml.reload.event.RecipeRegistryEvent public registerShapedRecipe(Lnet/minecraft/ItemStack;Z[Ljava/lang/Object;)Lnet/xiaoyu233/fml/api/item/recipe/RecipesArgs;
+net.xiaoyu233.fml.reload.event.RecipeRegistryEvent public registerShapelessRecipe(Lnet/minecraft/ItemStack;Z[Ljava/lang/Object;)Lnet/xiaoyu233/fml/api/item/recipe/RecipesArgs;
+net.xiaoyu233.fml.reload.event.RegistrationDispatcher public final class java/lang/Object
+net.xiaoyu233.fml.reload.event.RegistrationDispatcher public static post(Ljava/lang/Object;)V
+net.xiaoyu233.fml.reload.event.SoundsRegisterEvent public <init>(Lnet/minecraft/SoundManager;)V
+net.xiaoyu233.fml.reload.event.SoundsRegisterEvent public class java/lang/Object
+net.xiaoyu233.fml.reload.event.SoundsRegisterEvent public register(Ljava/lang/String;)V
+net.xiaoyu233.fml.reload.event.SoundsRegisterEvent public registerMusic(Lnet/minecraft/ResourceLocation;)V
+net.xiaoyu233.fml.reload.event.SoundsRegisterEvent public registerSound(Lnet/minecraft/ResourceLocation;)V
+net.xiaoyu233.fml.reload.event.SoundsRegisterEvent public registerSound(Lnet/minecraft/ResourceLocation;I)V
+net.xiaoyu233.fml.reload.event.SoundsRegisterEvent public registerStreaming(Lnet/minecraft/ResourceLocation;)V
+net.xiaoyu233.fml.reload.event.TileEntityRegisterEvent public <init>(Lnet/xiaoyu233/fml/reload/event/TileEntityRegisterEvent$TileEntityRegisterer;)V
+net.xiaoyu233.fml.reload.event.TileEntityRegisterEvent public class java/lang/Object
+net.xiaoyu233.fml.reload.event.TileEntityRegisterEvent public register(Ljava/lang/Class;Ljava/lang/String;)V
+net.xiaoyu233.fml.reload.event.TileEntityRegisterEvent$TileEntityRegisterer public abstract register(Ljava/lang/Class;Ljava/lang/String;)V
+net.xiaoyu233.fml.reload.event.TileEntityRegisterEvent$TileEntityRegisterer public static abstract interface java/lang/Object
+net.xiaoyu233.fml.reload.event.TileEntityRendererRegisterEvent public <init>(Ljava/util/function/BiConsumer;)V
+net.xiaoyu233.fml.reload.event.TileEntityRendererRegisterEvent public class java/lang/Object
+net.xiaoyu233.fml.reload.event.TileEntityRendererRegisterEvent public register(Ljava/lang/Class;Lnet/minecraft/TileEntitySpecialRenderer;)V
+net.xiaoyu233.fml.reload.event.recipe.RecipeModifier public abstract getCraftingDifficulty()Ljava/util/Optional;
+net.xiaoyu233.fml.reload.event.recipe.RecipeModifier public abstract getOutput()Lnet/minecraft/ItemStack;
+net.xiaoyu233.fml.reload.event.recipe.RecipeModifier public abstract getType()Lnet/xiaoyu233/fml/reload/event/recipe/RecipeType;
+net.xiaoyu233.fml.reload.event.recipe.RecipeModifier public abstract interface java/lang/Object
+net.xiaoyu233.fml.reload.event.recipe.RecipeModifier public abstract isIncludeInLowestCraftingDifficultyDetermination()Z
+net.xiaoyu233.fml.reload.event.recipe.RecipeModifier public abstract toObjArgs()[Ljava/lang/Object;
+net.xiaoyu233.fml.reload.event.recipe.RecipeRegistration public final class java/lang/Object
+net.xiaoyu233.fml.reload.event.recipe.RecipeRegistration public static modify(Lnet/minecraft/CraftingManager;Ljava/util/List;Lnet/xiaoyu233/fml/reload/event/RecipeModifyEvent;)V
+net.xiaoyu233.fml.reload.event.recipe.RecipeRegistration public static register(Lnet/minecraft/CraftingManager;Lnet/xiaoyu233/fml/reload/event/RecipeRegistryEvent;)V
+net.xiaoyu233.fml.reload.event.recipe.RecipeType public final class java/lang/Enum
+net.xiaoyu233.fml.reload.event.recipe.RecipeType public static final REMOVE Lnet/xiaoyu233/fml/reload/event/recipe/RecipeType;
+net.xiaoyu233.fml.reload.event.recipe.RecipeType public static final SHAPED Lnet/xiaoyu233/fml/reload/event/recipe/RecipeType;
+net.xiaoyu233.fml.reload.event.recipe.RecipeType public static final SHAPELESS Lnet/xiaoyu233/fml/reload/event/recipe/RecipeType;
+net.xiaoyu233.fml.reload.event.recipe.RecipeType public static valueOf(Ljava/lang/String;)Lnet/xiaoyu233/fml/reload/event/recipe/RecipeType;
+net.xiaoyu233.fml.reload.event.recipe.RecipeType public static values()[Lnet/xiaoyu233/fml/reload/event/recipe/RecipeType;
+net.xiaoyu233.fml.reload.event.recipe.RemoveRecipeModifier implements net/xiaoyu233/fml/reload/event/recipe/RecipeModifier
+net.xiaoyu233.fml.reload.event.recipe.RemoveRecipeModifier public <init>()V
+net.xiaoyu233.fml.reload.event.recipe.RemoveRecipeModifier public <init>(Lnet/minecraft/ItemStack;)V
+net.xiaoyu233.fml.reload.event.recipe.RemoveRecipeModifier public class java/lang/Object
+net.xiaoyu233.fml.reload.event.recipe.RemoveRecipeModifier public getCraftingDifficulty()Ljava/util/Optional;
+net.xiaoyu233.fml.reload.event.recipe.RemoveRecipeModifier public getOutput()Lnet/minecraft/ItemStack;
+net.xiaoyu233.fml.reload.event.recipe.RemoveRecipeModifier public getType()Lnet/xiaoyu233/fml/reload/event/recipe/RecipeType;
+net.xiaoyu233.fml.reload.event.recipe.RemoveRecipeModifier public isIncludeInLowestCraftingDifficultyDetermination()Z
+net.xiaoyu233.fml.reload.event.recipe.RemoveRecipeModifier public toObjArgs()[Ljava/lang/Object;
+net.xiaoyu233.fml.reload.event.recipe.ShapedRecipeModifier implements net/xiaoyu233/fml/reload/event/recipe/RecipeModifier
+net.xiaoyu233.fml.reload.event.recipe.ShapedRecipeModifier public <init>(Lnet/minecraft/ItemStack;Ljava/util/List;Ljava/util/Map;ZLjava/util/Optional;)V
+net.xiaoyu233.fml.reload.event.recipe.ShapedRecipeModifier public class java/lang/Object
+net.xiaoyu233.fml.reload.event.recipe.ShapedRecipeModifier public getCraftingDifficulty()Ljava/util/Optional;
+net.xiaoyu233.fml.reload.event.recipe.ShapedRecipeModifier public getOutput()Lnet/minecraft/ItemStack;
+net.xiaoyu233.fml.reload.event.recipe.ShapedRecipeModifier public getType()Lnet/xiaoyu233/fml/reload/event/recipe/RecipeType;
+net.xiaoyu233.fml.reload.event.recipe.ShapedRecipeModifier public isIncludeInLowestCraftingDifficultyDetermination()Z
+net.xiaoyu233.fml.reload.event.recipe.ShapedRecipeModifier public toObjArgs()[Ljava/lang/Object;
+net.xiaoyu233.fml.reload.event.recipe.ShapedRecipeModifier$Builder public build()Lnet/xiaoyu233/fml/reload/event/recipe/ShapedRecipeModifier;
+net.xiaoyu233.fml.reload.event.recipe.ShapedRecipeModifier$Builder public difficulty(F)Lnet/xiaoyu233/fml/reload/event/recipe/ShapedRecipeModifier$Builder;
+net.xiaoyu233.fml.reload.event.recipe.ShapedRecipeModifier$Builder public includeInLowestCraftingDifficultyDetermination()Lnet/xiaoyu233/fml/reload/event/recipe/ShapedRecipeModifier$Builder;
+net.xiaoyu233.fml.reload.event.recipe.ShapedRecipeModifier$Builder public ingredient(CLnet/minecraft/Item;)Lnet/xiaoyu233/fml/reload/event/recipe/ShapedRecipeModifier$Builder;
+net.xiaoyu233.fml.reload.event.recipe.ShapedRecipeModifier$Builder public ingredient(CLnet/minecraft/ItemStack;)Lnet/xiaoyu233/fml/reload/event/recipe/ShapedRecipeModifier$Builder;
+net.xiaoyu233.fml.reload.event.recipe.ShapedRecipeModifier$Builder public pattern(Ljava/lang/String;)Lnet/xiaoyu233/fml/reload/event/recipe/ShapedRecipeModifier$Builder;
+net.xiaoyu233.fml.reload.event.recipe.ShapedRecipeModifier$Builder public static class java/lang/Object
+net.xiaoyu233.fml.reload.event.recipe.ShapedRecipeModifier$Builder public static of(Lnet/minecraft/ItemStack;)Lnet/xiaoyu233/fml/reload/event/recipe/ShapedRecipeModifier$Builder;
+net.xiaoyu233.fml.reload.event.recipe.ShapelessRecipeModifier implements net/xiaoyu233/fml/reload/event/recipe/RecipeModifier
+net.xiaoyu233.fml.reload.event.recipe.ShapelessRecipeModifier public <init>(Lnet/minecraft/ItemStack;Ljava/util/List;ZLjava/util/Optional;)V
+net.xiaoyu233.fml.reload.event.recipe.ShapelessRecipeModifier public class java/lang/Object
+net.xiaoyu233.fml.reload.event.recipe.ShapelessRecipeModifier public getCraftingDifficulty()Ljava/util/Optional;
+net.xiaoyu233.fml.reload.event.recipe.ShapelessRecipeModifier public getOutput()Lnet/minecraft/ItemStack;
+net.xiaoyu233.fml.reload.event.recipe.ShapelessRecipeModifier public getType()Lnet/xiaoyu233/fml/reload/event/recipe/RecipeType;
+net.xiaoyu233.fml.reload.event.recipe.ShapelessRecipeModifier public isIncludeInLowestCraftingDifficultyDetermination()Z
+net.xiaoyu233.fml.reload.event.recipe.ShapelessRecipeModifier public toObjArgs()[Ljava/lang/Object;
+net.xiaoyu233.fml.reload.event.recipe.ShapelessRecipeModifier$Builder public build()Lnet/xiaoyu233/fml/reload/event/recipe/ShapelessRecipeModifier;
+net.xiaoyu233.fml.reload.event.recipe.ShapelessRecipeModifier$Builder public difficulty(F)Lnet/xiaoyu233/fml/reload/event/recipe/ShapelessRecipeModifier$Builder;
+net.xiaoyu233.fml.reload.event.recipe.ShapelessRecipeModifier$Builder public includeInLowestCraftingDifficultyDetermination()Lnet/xiaoyu233/fml/reload/event/recipe/ShapelessRecipeModifier$Builder;
+net.xiaoyu233.fml.reload.event.recipe.ShapelessRecipeModifier$Builder public ingredient(Lnet/minecraft/Item;)Lnet/xiaoyu233/fml/reload/event/recipe/ShapelessRecipeModifier$Builder;
+net.xiaoyu233.fml.reload.event.recipe.ShapelessRecipeModifier$Builder public ingredient(Lnet/minecraft/ItemStack;)Lnet/xiaoyu233/fml/reload/event/recipe/ShapelessRecipeModifier$Builder;
+net.xiaoyu233.fml.reload.event.recipe.ShapelessRecipeModifier$Builder public static class java/lang/Object
+net.xiaoyu233.fml.reload.event.recipe.ShapelessRecipeModifier$Builder public static of(Lnet/minecraft/ItemStack;)Lnet/xiaoyu233/fml/reload/event/recipe/ShapelessRecipeModifier$Builder;
+net.xiaoyu233.fml.reload.utils.EntityUtil public <init>()V
+net.xiaoyu233.fml.reload.utils.EntityUtil public class java/lang/Object
+net.xiaoyu233.fml.reload.utils.EntityUtil public static getNamespace(Ljava/lang/Class;)Ljava/lang/String;
+net.xiaoyu233.fml.reload.utils.EntityUtil public static initEntityNamespaceMap(Ljava/util/Map;)V
+net.xiaoyu233.fml.reload.utils.IdUtil public <init>()V
+net.xiaoyu233.fml.reload.utils.IdUtil public class java/lang/Object
+net.xiaoyu233.fml.reload.utils.IdUtil public static getNextAchievementID()I
+net.xiaoyu233.fml.reload.utils.IdUtil public static getNextBiomeId()I
+net.xiaoyu233.fml.reload.utils.IdUtil public static getNextBlockID()I
+net.xiaoyu233.fml.reload.utils.IdUtil public static getNextCurseId()I
+net.xiaoyu233.fml.reload.utils.IdUtil public static getNextEnchantmentID()I
+net.xiaoyu233.fml.reload.utils.IdUtil public static getNextEntityID()I
+net.xiaoyu233.fml.reload.utils.IdUtil public static getNextItemID()I
+net.xiaoyu233.fml.reload.utils.IdUtil public static getNextPacketID()I
+net.xiaoyu233.fml.reload.utils.IdUtil public static getNextPotionId()I
+net.xiaoyu233.fml.reload.utils.IdUtil public static getNextRenderType()I
+net.xiaoyu233.fml.reload.utils.IdUtil public static getNextSkillId()I
+net.xiaoyu233.fml.reload.utils.LanguageLoader public final class java/lang/Object
+net.xiaoyu233.fml.reload.utils.LanguageLoader public static load(Lnet/minecraft/ResourceManager;Ljava/util/List;Ljava/util/Map;)V
+net.xiaoyu233.fml.reload.utils.LanguageLoader$PackSource public abstract fishloader$getPacks()Ljava/util/List;
+net.xiaoyu233.fml.reload.utils.LanguageLoader$PackSource public static abstract interface java/lang/Object
+net.xiaoyu233.fml.reload.utils.LoginPayload public <init>(Lcom/google/gson/JsonArray;Ljava/util/List;)V
+net.xiaoyu233.fml.reload.utils.LoginPayload public final class java/lang/Record
+net.xiaoyu233.fml.reload.utils.LoginPayload public final equals(Ljava/lang/Object;)Z
+net.xiaoyu233.fml.reload.utils.LoginPayload public final hashCode()I
+net.xiaoyu233.fml.reload.utils.LoginPayload public final toString()Ljava/lang/String;
+net.xiaoyu233.fml.reload.utils.LoginPayload public mods()Lcom/google/gson/JsonArray;
+net.xiaoyu233.fml.reload.utils.LoginPayload public signatures()Ljava/util/List;
+net.xiaoyu233.fml.reload.utils.LoginPayload public static local()Lnet/xiaoyu233/fml/reload/utils/LoginPayload;
+net.xiaoyu233.fml.reload.utils.LoginPayload public static read(Ljava/io/DataInput;)Lnet/xiaoyu233/fml/reload/utils/LoginPayload;
+net.xiaoyu233.fml.reload.utils.LoginPayload public write(Ljava/io/DataOutput;)V
+net.xiaoyu233.fml.reload.utils.ModResourcePack implements net/minecraft/ResourcePack
+net.xiaoyu233.fml.reload.utils.ModResourcePack public final class java/lang/Object
+net.xiaoyu233.fml.reload.utils.ModResourcePack public getInputStream(Lnet/minecraft/ResourceLocation;)Ljava/io/InputStream;
+net.xiaoyu233.fml.reload.utils.ModResourcePack public getPackImage()Ljava/awt/image/BufferedImage;
+net.xiaoyu233.fml.reload.utils.ModResourcePack public getPackMetadata(Lnet/minecraft/MetadataSerializer;Ljava/lang/String;)Lnet/minecraft/MetadataSection;
+net.xiaoyu233.fml.reload.utils.ModResourcePack public getPackName()Ljava/lang/String;
+net.xiaoyu233.fml.reload.utils.ModResourcePack public getResourceDomains()Ljava/util/Set;
+net.xiaoyu233.fml.reload.utils.ModResourcePack public resourceExists(Lnet/minecraft/ResourceLocation;)Z
+net.xiaoyu233.fml.reload.utils.ModResourcePack public static clearVerificationIndex()V
+net.xiaoyu233.fml.reload.utils.ModResourcePack public static contains(Lnet/minecraft/ResourceLocation;)Z
+net.xiaoyu233.fml.reload.utils.ModResourcePack public static discover()Ljava/util/List;
+net.xiaoyu233.fml.reload.utils.MojangAPI public <init>()V
+net.xiaoyu233.fml.reload.utils.MojangAPI public class java/lang/Object
+net.xiaoyu233.fml.reload.utils.MojangAPI public static fixImageUrl(Ljava/lang/String;)Ljava/lang/String;
+net.xiaoyu233.fml.reload.utils.MojangAPI public static getPlayerUUID(Ljava/lang/String;)Lnet/xiaoyu233/fml/reload/utils/MojangAPI$MojangUUID;
+net.xiaoyu233.fml.reload.utils.MojangAPI public static getProfile(Ljava/lang/String;)Lnet/xiaoyu233/fml/reload/utils/MojangAPI$MojangProfile;
+net.xiaoyu233.fml.reload.utils.MojangAPI$Cape public <init>()V
+net.xiaoyu233.fml.reload.utils.MojangAPI$Cape public static class java/lang/Object
+net.xiaoyu233.fml.reload.utils.MojangAPI$Metadata public <init>()V
+net.xiaoyu233.fml.reload.utils.MojangAPI$Metadata public static class java/lang/Object
+net.xiaoyu233.fml.reload.utils.MojangAPI$MojangProfile public id Ljava/lang/String;
+net.xiaoyu233.fml.reload.utils.MojangAPI$MojangProfile public name Ljava/lang/String;
+net.xiaoyu233.fml.reload.utils.MojangAPI$MojangProfile public properties [Lnet/xiaoyu233/fml/reload/utils/MojangAPI$Properties;
+net.xiaoyu233.fml.reload.utils.MojangAPI$MojangProfile public static class java/lang/Object
+net.xiaoyu233.fml.reload.utils.MojangAPI$MojangUUID public demo Z
+net.xiaoyu233.fml.reload.utils.MojangAPI$MojangUUID public id Ljava/lang/String;
+net.xiaoyu233.fml.reload.utils.MojangAPI$MojangUUID public legacy Z
+net.xiaoyu233.fml.reload.utils.MojangAPI$MojangUUID public name Ljava/lang/String;
+net.xiaoyu233.fml.reload.utils.MojangAPI$MojangUUID public static class java/lang/Object
+net.xiaoyu233.fml.reload.utils.MojangAPI$Properties public name Ljava/lang/String;
+net.xiaoyu233.fml.reload.utils.MojangAPI$Properties public signature Ljava/lang/String;
+net.xiaoyu233.fml.reload.utils.MojangAPI$Properties public static class java/lang/Object
+net.xiaoyu233.fml.reload.utils.MojangAPI$Properties public value Ljava/lang/String;
+net.xiaoyu233.fml.reload.utils.MojangAPI$Properties public valueBase64 Lnet/xiaoyu233/fml/reload/utils/MojangAPI$PropertiesValueBase64;
+net.xiaoyu233.fml.reload.utils.MojangAPI$PropertiesValueBase64 public static class java/lang/Object
+net.xiaoyu233.fml.reload.utils.MojangAPI$Skin public <init>()V
+net.xiaoyu233.fml.reload.utils.MojangAPI$Skin public static class java/lang/Object
+net.xiaoyu233.fml.reload.utils.MojangAPI$Textures public <init>()V
+net.xiaoyu233.fml.reload.utils.MojangAPI$Textures public static class java/lang/Object
+net.xiaoyu233.fml.reload.utils.MultiBlockChanges public final class java/lang/Object
+net.xiaoyu233.fml.reload.utils.MultiBlockChanges public static decode([BIIILnet/xiaoyu233/fml/reload/utils/MultiBlockChanges$Update;)V
+net.xiaoyu233.fml.reload.utils.MultiBlockChanges public static encode([B[B)[B
+net.xiaoyu233.fml.reload.utils.MultiBlockChanges$Update public abstract apply(IIIII)V
+net.xiaoyu233.fml.reload.utils.MultiBlockChanges$Update public static abstract interface java/lang/Object
+net.xiaoyu233.fml.reload.utils.SkinDownloadThread public <init>(Lnet/minecraft/ThreadDownloadImageData;)V
+net.xiaoyu233.fml.reload.utils.SkinDownloadThread public class java/lang/Thread
+net.xiaoyu233.fml.reload.utils.SkinDownloadThread public run()V
+net.xiaoyu233.fml.reload.utils.id.IdAllocator public <init>(Ljava/lang/String;)V
+net.xiaoyu233.fml.reload.utils.id.IdAllocator public class java/lang/Object
+net.xiaoyu233.fml.reload.utils.id.IdAllocator public getBlockId(Ljava/lang/String;)I
+net.xiaoyu233.fml.reload.utils.id.IdAllocator public getId(Lnet/xiaoyu233/fml/reload/utils/id/IdType;Ljava/lang/String;)I
+net.xiaoyu233.fml.reload.utils.id.IdAllocator public getItemId(Ljava/lang/String;)I
+net.xiaoyu233.fml.reload.utils.id.IdAllocator public setCount(Lnet/xiaoyu233/fml/reload/utils/id/IdType;I)Lnet/xiaoyu233/fml/reload/utils/id/IdAllocator;
+net.xiaoyu233.fml.reload.utils.id.IdRangeAllocator public <init>()V
+net.xiaoyu233.fml.reload.utils.id.IdRangeAllocator public class java/lang/Object
+net.xiaoyu233.fml.reload.utils.id.IdRangeAllocator public static createRange(Ljava/lang/String;Lnet/xiaoyu233/fml/reload/utils/id/IdType;I)Lnet/xiaoyu233/fml/reload/utils/id/ModRange;
+net.xiaoyu233.fml.reload.utils.id.IdStorage public <init>()V
+net.xiaoyu233.fml.reload.utils.id.IdStorage public class java/lang/Object
+net.xiaoyu233.fml.reload.utils.id.IdStorage public static final RESERVED Ljava/util/Map;
+net.xiaoyu233.fml.reload.utils.id.IdStorage public static final USED Ljava/util/Map;
+net.xiaoyu233.fml.reload.utils.id.IdType public final class java/lang/Enum
+net.xiaoyu233.fml.reload.utils.id.IdType public final initial I
+net.xiaoyu233.fml.reload.utils.id.IdType public final max I
+net.xiaoyu233.fml.reload.utils.id.IdType public static final ACHIEVEMENT Lnet/xiaoyu233/fml/reload/utils/id/IdType;
+net.xiaoyu233.fml.reload.utils.id.IdType public static final BIOME Lnet/xiaoyu233/fml/reload/utils/id/IdType;
+net.xiaoyu233.fml.reload.utils.id.IdType public static final BLOCK Lnet/xiaoyu233/fml/reload/utils/id/IdType;
+net.xiaoyu233.fml.reload.utils.id.IdType public static final DIMENSION Lnet/xiaoyu233/fml/reload/utils/id/IdType;
+net.xiaoyu233.fml.reload.utils.id.IdType public static final ENCHANTMENT Lnet/xiaoyu233/fml/reload/utils/id/IdType;
+net.xiaoyu233.fml.reload.utils.id.IdType public static final ENTITY Lnet/xiaoyu233/fml/reload/utils/id/IdType;
+net.xiaoyu233.fml.reload.utils.id.IdType public static final ITEM Lnet/xiaoyu233/fml/reload/utils/id/IdType;
+net.xiaoyu233.fml.reload.utils.id.IdType public static final PACKET Lnet/xiaoyu233/fml/reload/utils/id/IdType;
+net.xiaoyu233.fml.reload.utils.id.IdType public static final POTION Lnet/xiaoyu233/fml/reload/utils/id/IdType;
+net.xiaoyu233.fml.reload.utils.id.IdType public static final VILLAGER_PROFESSION Lnet/xiaoyu233/fml/reload/utils/id/IdType;
+net.xiaoyu233.fml.reload.utils.id.IdType public static final WORLD_TYPE Lnet/xiaoyu233/fml/reload/utils/id/IdType;
+net.xiaoyu233.fml.reload.utils.id.IdType public static valueOf(Ljava/lang/String;)Lnet/xiaoyu233/fml/reload/utils/id/IdType;
+net.xiaoyu233.fml.reload.utils.id.IdType public static values()[Lnet/xiaoyu233/fml/reload/utils/id/IdType;
+net.xiaoyu233.fml.reload.utils.id.ModRange public <init>(Ljava/lang/String;Lnet/xiaoyu233/fml/reload/utils/id/IdType;II)V
+net.xiaoyu233.fml.reload.utils.id.ModRange public count()I
+net.xiaoyu233.fml.reload.utils.id.ModRange public final class java/lang/Record
+net.xiaoyu233.fml.reload.utils.id.ModRange public final equals(Ljava/lang/Object;)Z
+net.xiaoyu233.fml.reload.utils.id.ModRange public final hashCode()I
+net.xiaoyu233.fml.reload.utils.id.ModRange public initial()I
+net.xiaoyu233.fml.reload.utils.id.ModRange public modId()Ljava/lang/String;
+net.xiaoyu233.fml.reload.utils.id.ModRange public toString()Ljava/lang/String;
+net.xiaoyu233.fml.reload.utils.id.ModRange public type()Lnet/xiaoyu233/fml/reload/utils/id/IdType;
+net.xiaoyu233.fml.util.Constants public <init>()V
+net.xiaoyu233.fml.util.Constants public class java/lang/Object
+net.xiaoyu233.fml.util.Constants public static final FML_CONFIG_VERSION I
+net.xiaoyu233.fml.util.Constants public static final FML_SAVE_VERSION I
+net.xiaoyu233.fml.util.Constants public static final LEGACY_MOD_ID Ljava/lang/String;
+net.xiaoyu233.fml.util.Constants public static final LOGIN_SIGNATURE Ljava/lang/String;
+net.xiaoyu233.fml.util.Constants public static final MOD_ID Ljava/lang/String;
+net.xiaoyu233.fml.util.Constants public static final VERSION Ljava/lang/String;
+net.xiaoyu233.fml.util.EnumExtends public <init>()V
+net.xiaoyu233.fml.util.EnumExtends public class java/lang/Object
+net.xiaoyu233.fml.util.EnumExtends public static buildEnumExtending()V
+net.xiaoyu233.fml.util.EnumExtends public static final CHAT_FORMATTING Lcom/chocohead/mm/api/EnumAdder;
+net.xiaoyu233.fml.util.EnumExtends public static final EQUIPMENT_MATERIAL Lcom/chocohead/mm/api/EnumAdder;
+net.xiaoyu233.fml.util.EnumExtends public static final OPTIONS Lcom/chocohead/mm/api/EnumAdder;
+net.xiaoyu233.fml.util.EnumExtends public static final PARTICLE Lcom/chocohead/mm/api/EnumAdder;
+net.xiaoyu233.fml.util.FieldReference implements java/util/function/Supplier
+net.xiaoyu233.fml.util.FieldReference public <init>(Ljava/lang/Object;)V
+net.xiaoyu233.fml.util.FieldReference public class java/lang/Object
+net.xiaoyu233.fml.util.FieldReference public equals(Ljava/lang/Object;)Z
+net.xiaoyu233.fml.util.FieldReference public get()Ljava/lang/Object;
+net.xiaoyu233.fml.util.FieldReference public getValueClass()Ljava/lang/Class;
+net.xiaoyu233.fml.util.FieldReference public hashCode()I
+net.xiaoyu233.fml.util.FieldReference public set(Ljava/lang/Object;)V
+net.xiaoyu233.fml.util.FieldReference public toString()Ljava/lang/String;
+net.xiaoyu233.fml.util.FileSystemUtil public final class java/lang/Object
+net.xiaoyu233.fml.util.FileSystemUtil public static getJarFileSystem(Ljava/net/URI;Z)Lnet/xiaoyu233/fml/util/FileSystemUtil$FileSystemDelegate;
+net.xiaoyu233.fml.util.FileSystemUtil public static getJarFileSystem(Ljava/nio/file/Path;Z)Lnet/xiaoyu233/fml/util/FileSystemUtil$FileSystemDelegate;
+net.xiaoyu233.fml.util.FileSystemUtil public static replaceFile(Ljava/nio/file/Path;Ljava/nio/file/Path;)V
+net.xiaoyu233.fml.util.FileSystemUtil$FileSystemDelegate implements java/lang/AutoCloseable
+net.xiaoyu233.fml.util.FileSystemUtil$FileSystemDelegate public <init>(Ljava/nio/file/FileSystem;Z)V
+net.xiaoyu233.fml.util.FileSystemUtil$FileSystemDelegate public close()V
+net.xiaoyu233.fml.util.FileSystemUtil$FileSystemDelegate public get()Ljava/nio/file/FileSystem;
+net.xiaoyu233.fml.util.FileSystemUtil$FileSystemDelegate public static class java/lang/Object
+net.xiaoyu233.fml.util.LoaderUtil public <init>()V
+net.xiaoyu233.fml.util.LoaderUtil public final class java/lang/Object
+net.xiaoyu233.fml.util.LoaderUtil public static getClassFileName(Ljava/lang/String;)Ljava/lang/String;
+net.xiaoyu233.fml.util.LoaderUtil public static hasAwtSupport()Z
+net.xiaoyu233.fml.util.LoaderUtil public static hasMacOs()Z
+net.xiaoyu233.fml.util.LoaderUtil public static normalizeExistingPath(Ljava/nio/file/Path;)Ljava/nio/file/Path;
+net.xiaoyu233.fml.util.LoaderUtil public static normalizePath(Ljava/nio/file/Path;)Ljava/nio/file/Path;
+net.xiaoyu233.fml.util.LoaderUtil public static verifyClasspath()V
+net.xiaoyu233.fml.util.LoaderUtil public static verifyNotInTargetCl(Ljava/lang/Class;)V
+net.xiaoyu233.fml.util.Log public <init>()V
+net.xiaoyu233.fml.util.Log public class java/lang/Object
+net.xiaoyu233.fml.util.Log public static debug(Ljava/lang/String;Ljava/lang/Exception;)V
+net.xiaoyu233.fml.util.Log public static info(Ljava/lang/String;)V
+net.xiaoyu233.fml.util.Log public static info(Ljava/lang/String;[Ljava/lang/Object;)V
+net.xiaoyu233.fml.util.Log public static warn(Ljava/lang/String;)V
+net.xiaoyu233.fml.util.Log public static warn(Ljava/lang/String;Ljava/lang/Throwable;)V
+net.xiaoyu233.fml.util.Log public static warn(Ljava/lang/String;[Ljava/lang/Object;)V
+net.xiaoyu233.fml.util.LogProxy public <init>(Ljava/io/OutputStream;Lnet/xiaoyu233/fml/util/LogProxy$ProxyStyle;)V
+net.xiaoyu233.fml.util.LogProxy public class java/io/PrintStream
+net.xiaoyu233.fml.util.LogProxy public print(Ljava/lang/String;)V
+net.xiaoyu233.fml.util.LogProxy public println()V
+net.xiaoyu233.fml.util.LogProxy public println(Ljava/lang/String;)V
+net.xiaoyu233.fml.util.LogProxy public static final logger Lorg/apache/logging/log4j/Logger;
+net.xiaoyu233.fml.util.LogProxy public static proxySyserr()V
+net.xiaoyu233.fml.util.LogProxy public static proxySysout()V
+net.xiaoyu233.fml.util.LogWrapper public <init>()V
+net.xiaoyu233.fml.util.LogWrapper public class java/lang/Object
+net.xiaoyu233.fml.util.LogWrapper public static fine(Ljava/lang/String;[Ljava/lang/Object;)V
+net.xiaoyu233.fml.util.LogWrapper public static finer(Ljava/lang/String;[Ljava/lang/Object;)V
+net.xiaoyu233.fml.util.LogWrapper public static finest(Ljava/lang/String;[Ljava/lang/Object;)V
+net.xiaoyu233.fml.util.LogWrapper public static info(Ljava/lang/String;[Ljava/lang/Object;)V
+net.xiaoyu233.fml.util.LogWrapper public static log Lnet/xiaoyu233/fml/util/LogWrapper;
+net.xiaoyu233.fml.util.LogWrapper public static log(Ljava/lang/String;Lorg/apache/logging/log4j/Level;Ljava/lang/String;[Ljava/lang/Object;)V
+net.xiaoyu233.fml.util.LogWrapper public static log(Ljava/lang/String;Lorg/apache/logging/log4j/Level;Ljava/lang/Throwable;Ljava/lang/String;[Ljava/lang/Object;)V
+net.xiaoyu233.fml.util.LogWrapper public static log(Lorg/apache/logging/log4j/Level;Ljava/lang/String;[Ljava/lang/Object;)V
+net.xiaoyu233.fml.util.LogWrapper public static log(Lorg/apache/logging/log4j/Level;Ljava/lang/Throwable;Ljava/lang/String;[Ljava/lang/Object;)V
+net.xiaoyu233.fml.util.LogWrapper public static makeLog(Ljava/lang/String;)V
+net.xiaoyu233.fml.util.LogWrapper public static retarget(Lorg/apache/logging/log4j/Logger;)V
+net.xiaoyu233.fml.util.LogWrapper public static severe(Ljava/lang/String;[Ljava/lang/Object;)V
+net.xiaoyu233.fml.util.LogWrapper public static warning(Ljava/lang/String;[Ljava/lang/Object;)V
+net.xiaoyu233.fml.util.MITEReleaseAccess public <init>()V
+net.xiaoyu233.fml.util.MITEReleaseAccess public class java/lang/Object
+net.xiaoyu233.fml.util.MITEReleaseAccess public static final miteRelease I
+net.xiaoyu233.fml.util.MITEReleaseAccess public static final normal_releases [I
+net.xiaoyu233.fml.util.MITEReleaseAccess public static isExperimental()Z
+net.xiaoyu233.fml.util.ManifestUtil public <init>()V
+net.xiaoyu233.fml.util.ManifestUtil public final class java/lang/Object
+net.xiaoyu233.fml.util.ManifestUtil public static getClassPath(Ljava/util/jar/Manifest;Ljava/nio/file/Path;)Ljava/util/List;
+net.xiaoyu233.fml.util.ManifestUtil public static getManifestValue(Ljava/util/jar/Manifest;Ljava/util/jar/Attributes$Name;)Ljava/lang/String;
+net.xiaoyu233.fml.util.ManifestUtil public static readManifest(Ljava/lang/Class;)Ljava/util/jar/Manifest;
+net.xiaoyu233.fml.util.ManifestUtil public static readManifest(Ljava/net/URL;)Ljava/util/jar/Manifest;
+net.xiaoyu233.fml.util.ManifestUtil public static readManifest(Ljava/nio/file/Path;)Ljava/util/jar/Manifest;
+net.xiaoyu233.fml.util.PackageLoader public <init>()V
+net.xiaoyu233.fml.util.PackageLoader public class java/lang/Object
+net.xiaoyu233.fml.util.PackageLoader public static findClassByDirectory(Ljava/lang/String;Ljava/lang/String;Ljava/lang/ClassLoader;Ljava/lang/Class;)Ljava/util/List;
+net.xiaoyu233.fml.util.PackageLoader public static findClassInJar(Ljava/lang/String;Ljava/net/URL;Ljava/lang/Class;)Ljava/util/List;
+net.xiaoyu233.fml.util.PackageLoader public static getClasses(Ljava/lang/String;Ljava/lang/ClassLoader;Ljava/lang/Class;)Ljava/util/List;
+net.xiaoyu233.fml.util.RangedIncrementNumber public class java/lang/Object
+net.xiaoyu233.fml.util.RangedIncrementNumber public getNext()I
+net.xiaoyu233.fml.util.RangedIncrementNumber public static create(II)Lnet/xiaoyu233/fml/util/RangedIncrementNumber;
+net.xiaoyu233.fml.util.ReflectHelper public <init>()V
+net.xiaoyu233.fml.util.ReflectHelper public class java/lang/Object
+net.xiaoyu233.fml.util.ReflectHelper public static createInstance(Ljava/lang/Class;[Ljava/lang/Class;[Ljava/lang/Object;)Ljava/lang/Object;
+net.xiaoyu233.fml.util.ReflectHelper public static createInstance(Ljava/lang/Class;[Ljava/lang/Object;)Ljava/lang/Object;
+net.xiaoyu233.fml.util.ReflectHelper public static dyCast(Ljava/lang/Class;Ljava/lang/Object;)Ljava/lang/Object;
+net.xiaoyu233.fml.util.ReflectHelper public static dyCast(Ljava/lang/Object;)Ljava/lang/Object;
+net.xiaoyu233.fml.util.RemoteModInfo public <init>(Lnet/fabricmc/loader/api/metadata/ModEnvironment;Lnet/fabricmc/loader/api/Version;Ljava/lang/String;)V
+net.xiaoyu233.fml.util.RemoteModInfo public <init>(Lnet/fabricmc/loader/impl/metadata/LoaderModMetadata;)V
+net.xiaoyu233.fml.util.RemoteModInfo public canBeUsedAt(Lnet/fabricmc/api/EnvType;)Z
+net.xiaoyu233.fml.util.RemoteModInfo public class java/lang/Object
+net.xiaoyu233.fml.util.RemoteModInfo public getModVer()Lnet/fabricmc/loader/api/Version;
+net.xiaoyu233.fml.util.RemoteModInfo public getModid()Ljava/lang/String;
+net.xiaoyu233.fml.util.RemoteModInfo public static readFromJson(Lcom/google/gson/JsonArray;)Ljava/util/List;
+net.xiaoyu233.fml.util.RemoteModInfo public static writeToJson(Ljava/util/List;)Lcom/google/gson/JsonElement;
+net.xiaoyu233.fml.util.UrlConversionException public <init>()V
+net.xiaoyu233.fml.util.UrlConversionException public <init>(Ljava/lang/String;)V
+net.xiaoyu233.fml.util.UrlConversionException public <init>(Ljava/lang/String;Ljava/lang/Throwable;)V
+net.xiaoyu233.fml.util.UrlConversionException public <init>(Ljava/lang/Throwable;)V
+net.xiaoyu233.fml.util.UrlConversionException public class java/lang/Exception
+net.xiaoyu233.fml.util.UrlUtil public <init>()V
+net.xiaoyu233.fml.util.UrlUtil public final class java/lang/Object
+net.xiaoyu233.fml.util.UrlUtil public static asPath(Ljava/net/URL;)Ljava/nio/file/Path;
+net.xiaoyu233.fml.util.UrlUtil public static asUrl(Ljava/io/File;)Ljava/net/URL;
+net.xiaoyu233.fml.util.UrlUtil public static asUrl(Ljava/nio/file/Path;)Ljava/net/URL;
+net.xiaoyu233.fml.util.UrlUtil public static final LOADER_CODE_SOURCE Ljava/nio/file/Path;
+net.xiaoyu233.fml.util.UrlUtil public static getCodeSource(Ljava/lang/Class;)Ljava/nio/file/Path;
+net.xiaoyu233.fml.util.UrlUtil public static getCodeSource(Ljava/net/URL;Ljava/lang/String;)Ljava/nio/file/Path;
+net.xiaoyu233.fml.util.WriteLockField public class java/lang/Object
+net.xiaoyu233.fml.util.WriteLockField public get()Ljava/lang/Object;
+net.xiaoyu233.fml.util.WriteLockField public isLocked()Z
+net.xiaoyu233.fml.util.WriteLockField public set(Ljava/lang/Object;)Lnet/xiaoyu233/fml/util/WriteLockField;
+net.xiaoyu233.fml.util.WriteLockField public static create(Ljava/lang/Object;)Lnet/xiaoyu233/fml/util/WriteLockField;
+net.xiaoyu233.fml.util.WriteLockField public static createLocked(Ljava/lang/Object;)Lnet/xiaoyu233/fml/util/WriteLockField;

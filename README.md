@@ -4,8 +4,41 @@ FishLoader is a Mixin-based mod loader for Minecraft 1.6.4-MITE R196. Version 4 
 
 ## Building
 
-Put the game JAR at `libs/1.6.4-MITE.jar` and run `bash gradlew build shadowJar`.
-The bundled loader is written to `build/libs/FishLoader-4.0.0-all.jar`.
+Use a JDK 25 toolchain and a local Minecraft 1.6.4 MITE R196 JAR. Run `bash gradlew build shadowJar` for a development build. The bundled loader is written to `build/libs/FishLoader-4.0.0-all.jar`. Set the loader version in `gradle.properties`. Gradle generates the compile-time constant used by `Constants.VERSION`.
+
+`verifyMinecraft` selects the game in this order. The first explicit setting wins, even if it points to a missing or invalid file.
+
+1. `-PmiteJar=/absolute/path/to/game.jar`
+2. The `MITE_JAR` environment variable
+3. `libs/1.6.4-MITE.jar`
+4. An existing `caches/fml-loom/1.6.4-MITE/1.6.4-MITE.jar` under the Gradle user home
+
+The build never downloads the game. It checks the file against known local SHA-256 values in [PrepareMinecraft](src/buildTools/java/PrepareMinecraft.java), verifies version constants and checks both entry points. For another trusted R196 build, pass its independently verified digest with `-PmiteSha256=<64 hex digits>`. A digest identifies the file and does not establish its provenance. Raw classes are mapped with the project's Tiny mappings. Named classes are copied directly. Both paths prepare the same input layout under `build/generated/` before access widening.
+
+## Verification and release candidates
+
+Run these commands on a trusted machine with the game available. No downstream mod checkout is needed.
+
+```sh
+bash gradlew clean ciCheck --continue
+bash gradlew releaseCandidate
+(cd build/candidates/4.0.0 && shasum -a 256 -c SHA256SUMS)
+```
+
+`ciCheck` runs the build and all checks below. `releaseCandidate` also runs `ciCheck`, so it can be run on its own. Only use the outputs of a successful run. The candidate directory contains the thin JAR, bundled JAR, sources JAR and `SHA256SUMS` for manual review. The task does not tag or publish a release.
+
+| Task | Coverage |
+| --- | --- |
+| `smokeAll` | Discovery, registration, client, server, standalone server, storage, resources and Java compatibility. Benchmarks are separate. |
+| `verifyMixins` | The packaged loader runs in separate client and server JVMs. Knot loads each built-in target without requesting static initialization. The probe checks the Mixin post-apply record and enables strict injector counts. |
+| `checkApiCompatibility` | Compares public and protected JVM declarations to [the reviewed baseline](gradle/api/fishloader-4.txt). Additions are allowed. Changes to existing names, descriptors, visibility, selected modifiers or direct supertypes require review. |
+| `checkDistribution` | Checks all three archives for game entries, duplicate files and nested JARs. Verifies entry points, version, services, resources and bundled dependencies. |
+
+Read `build/reports/mixins/{client,server}.txt` for per-Mixin results and injector declarations. The audit applies the same built-in configuration on both sides. It checks the declared `expect` count (default 1) even for an optional `require = 0` injector. This stricter option applies only to the audit JVMs. Multi-target Mixins fail closed until the probe can track each application. Runtime behavior still needs functional tests.
+
+The API snapshot at `build/reports/api/current.txt` covers FishLoader outside `reload.transform` and the Fabric API packages `net.fabricmc.api` and `net.fabricmc.loader.api`. The check does not compare generic signatures, constant values or semantics. Review the diff before updating the baseline.
+
+Keep the game and intermediary files private. Do not upload the workspace, the whole build tree, Loom caches, game mappings generated during testing or Mixin dumps. Run full checks only for trusted code. For an external CI integration, return the status of the reviewed commit and select only the reviewed candidate files for delivery.
 
 ## Upgrading from FishModLoader
 

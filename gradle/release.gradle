@@ -1,0 +1,74 @@
+import java.security.MessageDigest
+import java.security.DigestInputStream
+
+def loaderVersion = project.version.toString()
+def generated = layout.buildDirectory.dir('generated/sources/version/java')
+def generateVersion = tasks.register('generateVersion') {
+    inputs.property('loaderVersion', loaderVersion)
+    outputs.dir(generated)
+    doLast {
+        if (!(loaderVersion ==~ /[0-9A-Za-z][0-9A-Za-z.+_-]*/)) throw new GradleException("Invalid version: $loaderVersion")
+        def target = generated.get().file('net/xiaoyu233/fml/util/BuildVersion.java').asFile
+        target.parentFile.mkdirs()
+        target.setText("""package net.xiaoyu233.fml.util;
+
+final class BuildVersion {
+    static final String VALUE = "${loaderVersion}";
+}
+""", 'UTF-8')
+    }
+}
+sourceSets.main.java.srcDir(generateVersion)
+
+def thin = tasks.named('jar', Jar).flatMap { it.archiveFile }
+def bundled = tasks.named('shadowJar', Jar).flatMap { it.archiveFile }
+def sources = tasks.named('sourcesJar', Jar).flatMap { it.archiveFile }
+def baseline = file('gradle/api/fishloader-4.txt')
+def snapshot = layout.buildDirectory.file('reports/api/current.txt')
+
+tasks.register('checkApiCompatibility', JavaExec) {
+    group = 'verification'
+    description = 'Compare public and protected binary declarations against the reviewed API baseline.'
+    dependsOn 'jar'
+    classpath = sourceSets.buildTools.runtimeClasspath
+    mainClass = 'CheckApi'
+    inputs.file(thin)
+    inputs.file(baseline)
+    outputs.file(snapshot)
+    args thin.get().asFile, snapshot.get().asFile, baseline
+}
+
+tasks.register('checkDistribution', JavaExec) {
+    group = 'verification'
+    description = 'Verify the loader archives, launcher, service providers and game exclusions.'
+    dependsOn 'jar', 'shadowJar', 'sourcesJar', 'verifyMinecraft'
+    classpath = sourceSets.buildTools.runtimeClasspath
+    mainClass = 'CheckDistribution'
+    args namedMinecraftJar.get().asFile, thin.get().asFile, bundled.get().asFile, sources.get().asFile, loaderVersion
+}
+
+tasks.register('ciCheck') {
+    group = 'verification'
+    description = 'Run the complete independent loader build and verification suite.'
+    dependsOn 'build', 'checkApiCompatibility', 'checkDistribution', 'smokeAll', 'verifyMixins'
+}
+
+// Stage an explicit allowlist only after all checks pass. No tags, uploads or publication.
+tasks.register('releaseCandidate', Sync) {
+    group = 'distribution'
+    description = 'Stage verified FishLoader archives and SHA-256 sums for manual review.'
+    dependsOn 'ciCheck'
+    from thin, bundled, sources
+    into layout.buildDirectory.dir("candidates/${loaderVersion}")
+    doLast {
+        def sums = [thin, bundled, sources].collect { archive ->
+            def jar = new File(destinationDir, archive.get().asFile.name)
+            def hash = MessageDigest.getInstance('SHA-256')
+            jar.withInputStream { input ->
+                new DigestInputStream(input, hash).transferTo(OutputStream.nullOutputStream())
+            }
+            "${hash.digest().encodeHex()}  ${jar.name}\n"
+        }
+        new File(destinationDir, 'SHA256SUMS').setText(sums.join(), 'UTF-8')
+    }
+}
