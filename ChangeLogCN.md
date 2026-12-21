@@ -14,11 +14,12 @@
     public static Block EXAMPLE_BLOCK = new BlockOreStorage(allocator.getBlockId("example"), Material.example);
 ```
 
+* Gradle 添加 applyAccessWidener 任务
 * 修改构建系统为Gradle 9.5.1
 * 升级Mixin版本为0.8.7
 * 升级ASM全家桶版本为9.9.1
-* 最低java支持版本改为java21(待商榷)
-  * 加入了不支持的java版本提示(NYI)
+* 最低java支持版本改为java21
+  * 加入了不支持的java版本提示
 * 加入了Fabric模组支持，但能正常加载的仅限不依赖于Minecraft本体的极少数模组
 * 修复了`类文件输出目录`的默认配置在非Windows系统路径错误的问题
 * 修复了找不到json格式语言文件报错的问题

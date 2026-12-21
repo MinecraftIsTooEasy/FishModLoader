@@ -1,16 +1,52 @@
 buildscript {
     repositories {
         mavenCentral()
+        maven {
+            name = 'fabric'
+            url = 'https://maven.fabricmc.net'
+        }
     }
     dependencies {
         classpath 'com.guardsquare:proguard-gradle:7.3.2'
+        classpath 'net.fabricmc:access-widener:2.1.0'
+        classpath 'org.ow2.asm:asm:9.9.1'
     }
 }
+
+import net.fabricmc.accesswidener.AccessWidener
+import net.fabricmc.accesswidener.AccessWidenerClassVisitor
+import net.fabricmc.accesswidener.AccessWidenerReader
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.Opcodes
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 plugins {
     id 'java'
     id 'application'
     id 'maven-publish'
+}
+
+sourceSets {
+    bootstrap
+}
+
+tasks.named('compileBootstrapJava', JavaCompile) {
+    options.release = 8
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('compileJava', JavaCompile) {
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
 }
 
 version = project.version
@@ -47,9 +83,56 @@ configurations {
     natives
 }
 
+def widenedMinecraftJar = layout.buildDirectory.file('generated/1.6.4-MITE-aw.jar')
+
+tasks.register('applyAccessWidener') {
+    group = 'fishmodloader'
+    def inputJar = file('libs/1.6.4-MITE.jar')
+    def awFile = file('src/main/resources/fishmodloader.accesswidener')
+    inputs.file(inputJar)
+    inputs.file(awFile)
+    outputs.file(widenedMinecraftJar)
+
+    doLast {
+        def accessWidener = new AccessWidener()
+        awFile.withReader('UTF-8') { reader ->
+            new AccessWidenerReader(accessWidener).read(reader)
+        }
+        def outFile = widenedMinecraftJar.get().asFile
+        outFile.parentFile.mkdirs()
+
+        new ZipFile(inputJar).withCloseable { zipIn ->
+            new ZipOutputStream(outFile.newOutputStream()).withCloseable { zipOut ->
+                zipIn.entries().each { entry ->
+                    def newEntry = new ZipEntry(entry.name)
+                    zipOut.putNextEntry(newEntry)
+                    if (!entry.directory) {
+                        byte[] bytes = zipIn.getInputStream(entry).bytes
+                        if (entry.name.endsWith('.class')) {
+                            String className = entry.name.substring(0, entry.name.length() - 6).replace('/', '.')
+                            if (accessWidener.targets.contains(className)) {
+                                def reader = new ClassReader(bytes)
+                                def writer = new ClassWriter(0)
+                                def visitor = AccessWidenerClassVisitor.createClassVisitor(Opcodes.ASM9, writer, accessWidener)
+                                reader.accept(visitor, 0)
+                                bytes = writer.toByteArray()
+                            }
+                        }
+                        zipOut.write(bytes)
+                    }
+                    zipOut.closeEntry()
+                }
+            }
+        }
+    }
+}
+
 dependencies {
+    implementation sourceSets.bootstrap.output
 //    implementation 'com.mojang:minecraft:1.6.4-MITE'
-    implementation files('libs/1.6.4-MITE.jar')
+    implementation files(widenedMinecraftJar) {
+        builtBy 'applyAccessWidener'
+    }
 
     shaded 'com.google.code.gson:gson:2.11.0'
     shaded 'com.google.guava:guava:33.4.8-jre'
@@ -107,11 +190,16 @@ dependencies {
 }
 
 
+tasks.named('jar', Jar) {
+    from sourceSets.bootstrap.output
+}
+
 tasks.register('shadowJar', Jar) {
     group = 'fishmodloader'
 
     archiveClassifier = 'all'
     from sourceSets.main.output
+    from sourceSets.bootstrap.output
 
     from {
         configurations.shaded.collect { it.isDirectory() ? it : zipTree(it) }

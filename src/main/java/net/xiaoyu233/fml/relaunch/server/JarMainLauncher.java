@@ -18,11 +18,11 @@ import java.nio.file.Paths;
 import java.util.List;
 import java.util.stream.Stream;
 
-public class JarMain {
+public class JarMainLauncher {
 
-    public static void main(String[] args) throws IOException, ModResolutionException, ClassNotFoundException, InvocationTargetException, NoSuchMethodException, IllegalAccessException {
+    public static void launch(String[] args) throws IOException, ModResolutionException, ClassNotFoundException, InvocationTargetException, NoSuchMethodException, IllegalAccessException {
         String path = "";
-        Path fmlPath = UrlUtil.asPath(JarMain.class.getProtectionDomain().getCodeSource().getLocation())
+        Path fmlPath = UrlUtil.asPath(JarMainLauncher.class.getProtectionDomain().getCodeSource().getLocation())
                 .normalize()
                 .toAbsolutePath();
         path += fmlPath.toString();
@@ -33,7 +33,7 @@ public class JarMain {
         System.setProperty("java.class.path", path);
         @SuppressWarnings("resource") LaunchClassLoader modClassLoader = new LaunchClassLoader(new URL[]{fmlPath.toUri().toURL(), minecraftJar.toUri().toURL()});
         System.setProperty("minecraft.path", minecraftJar.toAbsolutePath().normalize().toString());
-        modClassLoader.loadClass("net.xiaoyu233.fml.relaunch.server.Main").getMethod("main",String[].class).invoke(null, (Object) args);
+        modClassLoader.loadClass("net.xiaoyu233.fml.relaunch.server.Main").getMethod("main", String[].class).invoke(null, (Object) args);
     }
 
     @Nonnull
@@ -57,7 +57,7 @@ public class JarMain {
         }else if (availableJars.isEmpty()){
             System.err.println("Cannot find available jar " + name + " in the working dir:" + searchPath);
             System.out.println("Trying to extract " + name + " from loader");
-            try (InputStream resourceAsStream = JarMain.class.getResourceAsStream("/" + name + ".jar")){
+            try (InputStream resourceAsStream = JarMainLauncher.class.getResourceAsStream("/" + name + ".jar")){
                 if (resourceAsStream == null) throw new FileNotFoundException("Cannot find " + name + " jar in the loader jar");
                 Path outPath = searchPath.resolve(name + ".jar");
                 Files.copy(resourceAsStream, outPath);
