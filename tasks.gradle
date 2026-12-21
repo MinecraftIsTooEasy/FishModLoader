@@ -144,7 +144,7 @@ tasks.register('copyLogConfig', Copy) {
 // Exercise the packaged loader in isolation without opening a window or starting a world.
 sourceSets {
     smokeTest {
-        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath + configurations.launchLibs
         if (project.hasProperty('ricJar')) {
             java.srcDir 'src/smokeTest/ric'
             compileClasspath += files(project.property('ricJar'))
@@ -290,11 +290,11 @@ tasks.register('benchmarkStartup', JavaExec) {
 
 tasks.register('checkLaunchClasspath', JavaExec) {
     group = 'verification'
-    description = 'Reject duplicate classes across the loader, named game and launch libraries.'
+    description = 'Reject duplicate launch classes and check Authlib texture decoding offline.'
     dependsOn shadowJar, prepareMite, smokeTestClasses
     def launchFiles = runConfig.buildClasspath.call()
     inputs.files(launchFiles)
-    classpath = sourceSets.smokeTest.output
+    classpath = files(sourceSets.smokeTest.output, launchFiles)
     mainClass = 'smoke.LaunchClasspathProbe'
     doFirst { args launchFiles.files.toList() }
 }

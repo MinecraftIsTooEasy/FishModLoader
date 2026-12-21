@@ -1,5 +1,10 @@
 # FishLoader
 
+### v4.1.1
+* 清理开发启动环境中的重复依赖，新增 `checkLaunchClasspath` 检查重复类和 Authlib 离线纹理元数据解码。
+* 保留 Authlib 1.5.21，更新 Commons Codec 至 1.23.0。使用 Patchy、OSHI、Text2Speech、Objective-C 桥接库、JNA 或 JNA Platform 的模组可在 Gradle 启动时添加 `-PlegacyLaunchLibs=true`。
+* 修复完整 JAR 缺少 `Multi-Release` 标记导致 Java 25 下 Log4j 无法识别调用类、Authlib 初始化失败的问题。
+
 ### v4.1.0
 * 内置 Mixin 同步至 Fabric 0.17.5+mixin.0.8.7，保留 FishLoader 动态注册配置和旧版同名 `@Intrinsic` 调用器的兼容处理。
 * MixinExtras 更新至 0.5.5，改由 Maven 解析并打入完整 JAR。Knot 加载动态生成的 LocalRef 实现，确保与游戏端接口使用同一个类加载器。

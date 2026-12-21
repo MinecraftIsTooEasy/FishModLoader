@@ -10,7 +10,7 @@ Use JDK 25. Gradle resolves the `dev.mite.patcher` plugin (1.1.0) and the R196 i
 bash gradlew -PmiteAutoDownload=true verifyMite build shadowJar smokeClient smokeServer
 ```
 
-If the vanilla client is in the launcher cache, omit `-PmiteAutoDownload=true`. For a build without launch checks, run `bash gradlew verifyMite build shadowJar` with the cached client. The bundled loader is written to `build/libs/FishLoader-4.1.0-all.jar`.
+If the vanilla client is in the launcher cache, omit `-PmiteAutoDownload=true`. For a build without launch checks, run `bash gradlew verifyMite build shadowJar` with the cached client. The bundled loader is written to `build/libs/FishLoader-4.1.1-all.jar`.
 
 Gradle downloads `org.moddedmite:mite-installer:1.6.4-R196@zip` directly without an installer POM. The plugin checks the complete Maven ZIP against SHA-256 `fb7ad265d05749e0cd1e54938f6c36ecbe9ea1d4d90d4a04c519615e1e0218c3`, then reads and verifies the 1,186 patch classes. It never runs the installer or adds it to the runtime classpath.
 
@@ -40,7 +40,7 @@ bash gradlew --no-daemon --stacktrace -PmiteAutoDownload=true \
 
 `checkDistribution` inspects the bundled loader for nested archives, game classes and resources. It compares file contents with all three generated game JARs to catch renamed files. The smoke tests cover both headless launches and selected Mixin transformations. The Java compatibility check inspects bytecode on JDK 25. Legacy JVM probes require separately configured runtimes.
 
-`checkLaunchClasspath` rejects duplicate classes across the bundled loader, the named game and the libraries used by `runClient` and `runServer`. It reports conflicting JAR pairs and their duplicate class counts.
+`checkLaunchClasspath` rejects duplicate classes across the bundled loader, the named game and the libraries used by `runClient` and `runServer`. It also checks Authlib texture metadata decoding offline using the bundled Log4j and external Commons Codec.
 
 CI uses a fresh Ubuntu runner without a shared Gradle cache. Pull requests run the checks without uploading artifacts. Successful pushes and manual runs retain only the verified `FishLoader-*-all.jar` for seven days.
 
@@ -125,9 +125,13 @@ Run `bash gradlew smokeJavaCompatibility` to verify the packaged Java 8 launcher
 
 ## Mixin compatibility
 
-FishLoader 4.1.0 bundles `io.github.llamalad7:mixinextras-common:0.5.5`. Knot defines generated local references using the bytecode supplied by MixinExtras. The vendored Mixin sources track `net.fabricmc:sponge-mixin:0.17.5+mixin.0.8.7`. Keep the public access to `MixinConfig`, `MixinConfig.onLoad` and `Mixins.registerConfiguration` when updating them. The method proxy generator also preserves the synthetic flag for same-signature instance invokers annotated with `@Intrinsic`.
+FishLoader 4.1.x bundles `io.github.llamalad7:mixinextras-common:0.5.5`. Knot defines generated local references using the bytecode supplied by MixinExtras. The vendored Mixin sources track `net.fabricmc:sponge-mixin:0.17.5+mixin.0.8.7`. Keep the public access to `MixinConfig`, `MixinConfig.onLoad` and `Mixins.registerConfiguration` when updating them. The method proxy generator also preserves the synthetic flag for same-signature instance invokers annotated with `@Intrinsic`.
 
 Tools that call `at()` or `slice()` on `@ModifyArg`, `@ModifyArgs`, `@ModifyVariable` or `@Redirect` must handle arrays and recompile against the new signatures.
+
+## Optional development libraries
+
+Starting with 4.1.1, add `-PlegacyLaunchLibs=true` to Gradle launch or verification tasks if a mod or logging configuration needs Patchy, OSHI, Text2Speech, the Objective-C bridge, JNA or JNA Platform. For example, run `bash gradlew -PlegacyLaunchLibs=true checkLaunchClasspath runClient`. This option affects the Gradle launch classpath only. External launchers manage their own libraries.
 
 ## Client native libraries
 
