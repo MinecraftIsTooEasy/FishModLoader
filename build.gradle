@@ -83,6 +83,7 @@ dependencies {
     shaded 'com.google.code.gson:gson:2.15.0'
     shaded 'com.google.guava:guava:33.8.0-jre'
     shaded 'com.google.code.findbugs:jsr305:3.0.2'
+    shaded 'io.github.llamalad7:mixinextras-common:0.5.5'
 
     miteTools 'net.fabricmc:access-widener:2.1.0'
     miteTools 'net.fabricmc:tiny-remapper:0.15.0'

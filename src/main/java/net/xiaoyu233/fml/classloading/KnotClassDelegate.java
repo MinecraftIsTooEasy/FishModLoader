@@ -17,6 +17,7 @@
 package net.xiaoyu233.fml.classloading;
 
 import com.chocohead.mm.AsmTransformer;
+import com.llamalad7.mixinextras.utils.ClassGenUtils;
 import net.fabricmc.loader.impl.util.SystemProperties;
 import net.xiaoyu233.fml.classloading.dump.DumpClassExtension;
 import net.xiaoyu233.fml.mixin.service.MixinService;
@@ -324,7 +325,11 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 
 		String fileName = LoaderUtil.getClassFileName(name);
 		URL source = findClassResource(fileName, allowFromParent);
-		byte[] input = getPostMixinClassByteArray(name, source);
+		// MixinExtras generates LocalRef implementations in the parent loader.
+		// Define the same bytes in Knot so they implement the game's copy of LocalRef.
+		byte[] input = source == null && name.startsWith("com.llamalad7.mixinextras.sugar.impl.ref.generated.")
+				? ClassGenUtils.getDefinitions().get(name) : null;
+		if (input == null) input = getPostMixinClassByteArray(name, source);
 		if (input == null) return null;
 
 		// The class we're currently loading could have been loaded already during Mixin initialization triggered by `getPostMixinClassByteArray`.

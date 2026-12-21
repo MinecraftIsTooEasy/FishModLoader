@@ -55,6 +55,12 @@ public final class LoaderProbe implements PreLaunchEntrypoint {
             throw new AssertionError("Raw and pre-Mixin bytecode stages are not isolated");
         }
         Class<?> packet = game.loadClass(PACKET);
+        Class<?> ref = game.loadClass("com.llamalad7.mixinextras.sugar.ref.LocalRef");
+        Class<?> impl = game.loadClass("com.llamalad7.mixinextras.sugar.impl.ref.generated.LocalRefImpl");
+        checkLoader(game, ref, impl);
+        if (!ref.isAssignableFrom(impl) || game.loadClass(impl.getName()) != impl) {
+            throw new AssertionError("Packet97 must reuse Knot's generated LocalRef implementation");
+        }
         checkLoader(game, packet, game.loadClass(TARGET));
         for (Class<?> type : new Class<?>[]{packet, LoaderProbe.class, LoginPayload.class}) {
             var source = java.nio.file.Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI()).toRealPath();
