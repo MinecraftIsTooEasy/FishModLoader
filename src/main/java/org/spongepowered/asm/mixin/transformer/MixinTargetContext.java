@@ -1335,6 +1335,8 @@ public class MixinTargetContext extends ClassContext implements IMixinContext {
             this.injectorGroups.validateAll();
             activity.next("Plugin Post-Application");
             this.mixin.postApply(transformedName, targetClass);
+            // Record successful applications on the target queried by Mixins.getMixinsForClass.
+            this.targetClassInfo.addAppliedMixin(this.mixin);
             activity.end();
         } catch (InjectionValidationException ex) {
             InjectorGroupInfo group = ex.getGroup();

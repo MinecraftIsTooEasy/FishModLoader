@@ -1,6 +1,8 @@
 # FishLoader
 
 ### v4.1.1
+* 新增 `checkMixins`，分别检查客户端和服务端的内置 Mixin 转换、注入次数、访问器和静态代理。CI 汇总成功、失败和未覆盖数量。
+* 修复按目标类查询已应用 Mixin 时记录缺失的问题，让 Knot 加载全部内置访问器接口。
 * 清理开发启动环境中的重复依赖，新增 `checkLaunchClasspath` 检查重复类和 Authlib 离线纹理元数据解码。
 * 保留 Authlib 1.5.21，更新 Commons Codec 至 1.23.0。使用 Patchy、OSHI、Text2Speech、Objective-C 桥接库、JNA 或 JNA Platform 的模组可在 Gradle 启动时添加 `-PlegacyLaunchLibs=true`。
 * 修复完整 JAR 缺少 `Multi-Release` 标记导致 Java 25 下 Log4j 无法识别调用类、Authlib 初始化失败的问题。

@@ -32,8 +32,8 @@ Keep patches, generated game files and working directories private. Only the loa
 [FishLoader CI](.github/workflows/ci.yml) runs on pushes and pull requests to `master`, and on manual dispatch. To reproduce its checks on JDK 25, run the following command.
 
 ```sh
-bash gradlew --no-daemon --stacktrace -PmiteAutoDownload=true \
-  verifyMite build shadowJar checkDistribution checkLaunchClasspath \
+bash gradlew --no-daemon --stacktrace --continue -PmiteAutoDownload=true \
+  verifyMite build shadowJar checkDistribution checkLaunchClasspath checkMixins \
   smokeClient smokeServer smokeJarServer smokeDiscovery \
   smokeRegistration smokeResources smokeStorage smokeJavaCompatibility
 ```
@@ -136,6 +136,12 @@ Starting with 4.1.1, add `-PlegacyLaunchLibs=true` to Gradle launch or verificat
 ## Client native libraries
 
 `runClient` runs `extractNatives` to refresh `run/natives` with LWJGL 2.9.3, OpenAL and JInput 2.0.10. These libraries are external to the bundled loader. On Apple Silicon, use an x86_64 Java 25 JVM under Rosetta for the graphical client. The macOS LWJGL and OpenAL binaries lack arm64 support. The headless launch checks can use arm64 Java 25.
+
+## Checking built-in Mixins
+
+Run `bash gradlew --continue checkMixins` to run `smokeMixinClient` and `smokeMixinServer` in separate headless JVMs. Both sides use the same R196 game JAR and register the full built-in Mixin package. The probes read class and string targets from the packaged annotations, load each target through Knot without initializing it, and compare the declared pairs with the Mixin post-application records. They enable injection count checks and verify accessor interfaces and static invoker proxies.
+
+Each row in `build/reports/mixins/client.tsv` or `build/reports/mixins/server.tsv` represents one Mixin and target pair. A failed transformation or linkage check produces `FAIL`. A loaded target missing an expected application produces `UNCOVERED`. Either fails the task. CI summarizes both reports even on failure. These checks cover transformation and linkage. They do not execute every injected handler or load third-party mods.
 
 ## Checking startup
 

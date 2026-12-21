@@ -1,0 +1,150 @@
+package smoke;
+
+import net.xiaoyu233.fml.FishLoader;
+import net.xiaoyu233.fml.relaunch.Bootstrap;
+import net.xiaoyu233.fml.relaunch.Launch;
+import net.xiaoyu233.fml.util.PackageLoader;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.ClassNode;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.MixinEnvironment;
+import org.spongepowered.asm.mixin.Mixins;
+import org.spongepowered.asm.mixin.gen.Accessor;
+import org.spongepowered.asm.mixin.gen.Invoker;
+import org.spongepowered.asm.mixin.transformer.meta.MixinProxy;
+import org.spongepowered.asm.util.Annotations;
+
+import java.io.IOException;
+import java.lang.reflect.Modifier;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+/** Compare declared targets with Mixin's applied set in a fresh Knot JVM for each side. */
+public final class MixinProbe {
+    private static final String PACKAGE = "net.xiaoyu233.fml.reload.transform";
+
+    public static void main(String[] args) throws Exception {
+        Path report = Path.of(System.getProperty("probe.report"));
+        Files.createDirectories(report.getParent());
+        Files.deleteIfExists(report);
+        Bootstrap.launch("smoke.MixinProbe$Target", args, args[0].equals("server"));
+        if (!Files.isRegularFile(report)) throw new AssertionError("Mixin probe did not complete");
+    }
+
+    private static String detail(Throwable failure) {
+        while (failure.getCause() != null) failure = failure.getCause();
+        return failure.toString().replace('\t', ' ').replace('\r', ' ').replace('\n', ' ');
+    }
+
+    private record Declaration(String name, boolean accessor) {
+        void verifyInterface(Class<?> target) throws ReflectiveOperationException {
+            if (!accessor) return;
+            var loader = target.getClassLoader();
+            var api = Class.forName(name, false, loader);
+            if (api.getClassLoader() != loader) throw new AssertionError("Accessor bypassed Knot: " + name);
+            for (var method : api.getDeclaredMethods()) {
+                if (!method.isAnnotationPresent(Accessor.class) && !method.isAnnotationPresent(Invoker.class)) continue;
+                if (Modifier.isStatic(method.getModifiers())) {
+                    if (!method.isAnnotationPresent(MixinProxy.class)) throw new AssertionError("Missing proxy: " + method);
+                } else {
+                    var impl = target.getMethod(method.getName(), method.getParameterTypes());
+                    if (!api.isAssignableFrom(target) || Modifier.isAbstract(impl.getModifiers())
+                            || impl.getReturnType() != method.getReturnType()) {
+                        throw new AssertionError("Missing accessor implementation: " + method);
+                    }
+                }
+            }
+        }
+    }
+
+    private static Map<String, List<Declaration>> discover(ClassLoader loader) throws IOException {
+        var targets = new TreeMap<String, List<Declaration>>();
+        for (String name : PackageLoader.getClasses(PACKAGE, loader, Mixin.class)) {
+            var node = new ClassNode();
+            try (var in = loader.getResourceAsStream(name.replace('.', '/') + ".class")) {
+                new ClassReader(in).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            }
+            var annotation = Annotations.getInvisible(node, Mixin.class);
+            List<Type> types = Annotations.getValue(annotation, "value", true);
+            List<String> names = Annotations.getValue(annotation, "targets", true);
+            var declared = new TreeSet<String>();
+            for (Type type : types) declared.add(type.getClassName());
+            for (String target : names) declared.add(target.replace('/', '.'));
+            if (declared.isEmpty()) throw new AssertionError("No targets for " + name);
+            boolean accessor = (node.access & Opcodes.ACC_INTERFACE) != 0 && node.methods.stream().anyMatch(method ->
+                    Annotations.getVisible(method, Accessor.class) != null || Annotations.getVisible(method, Invoker.class) != null);
+            for (String target : declared) {
+                targets.computeIfAbsent(target, key -> new ArrayList<>()).add(new Declaration(name, accessor));
+            }
+        }
+        if (targets.isEmpty()) throw new AssertionError("No built-in mixins discovered");
+        return targets;
+    }
+
+    public static final class Target {
+        public static void main(String[] args) throws IOException {
+            String side = args[0];
+            var env = MixinEnvironment.getCurrentEnvironment();
+            if (!env.getSide().name().equalsIgnoreCase(side) || FishLoader.isServer() != side.equals("server")
+                    || !env.getOption(MixinEnvironment.Option.DEBUG_INJECTORS)) {
+                throw new AssertionError("Incorrect Mixin environment for " + side);
+            }
+            Mixins.registerErrorHandlerClass(LoaderProbe.StrictMixins.class.getName());
+            var loader = Launch.knotLoader.getClassLoader();
+            var targets = discover(loader);
+            var rows = new ArrayList<String>();
+            int passed = 0, failed = 0, uncovered = 0;
+            for (var entry : targets.entrySet()) {
+                String target = entry.getKey();
+                Class<?> type;
+                try {
+                    type = Class.forName(target, false, loader);
+                    if (type.getClassLoader() != loader) throw new AssertionError("Target bypassed Knot");
+                    // Force verification and linkage without initializing the game.
+                    type.getDeclaredMethods();
+                    type.getDeclaredConstructors();
+                } catch (ReflectiveOperationException | LinkageError | RuntimeException | AssertionError ex) {
+                    ex.printStackTrace();
+                    for (var mixin : entry.getValue()) {
+                        rows.add("FAIL\t" + mixin.name() + "\t" + target + "\t" + detail(ex));
+                        failed++;
+                    }
+                    continue;
+                }
+                var applied = Mixins.getMixinsForClass(target);
+                for (var mixin : entry.getValue()) {
+                    String pair = mixin.name() + "\t" + target;
+                    if (applied.stream().noneMatch(info -> mixin.name().equals(info.getClassName()))) {
+                        rows.add("UNCOVERED\t" + pair + "\tMissing from applied mixins");
+                        uncovered++;
+                        continue;
+                    }
+                    try {
+                        mixin.verifyInterface(type);
+                        rows.add("PASS\t" + pair + "\t" + (mixin.accessor() ? "accessor" : "applied"));
+                        passed++;
+                    } catch (ReflectiveOperationException | LinkageError | RuntimeException | AssertionError ex) {
+                        ex.printStackTrace();
+                        rows.add("FAIL\t" + pair + "\t" + detail(ex));
+                        failed++;
+                    }
+                }
+            }
+            String summary = side + " Mixin targets=" + targets.size() + " passed=" + passed
+                    + " failed=" + failed + " uncovered=" + uncovered;
+            System.out.println(summary);
+            Path report = Path.of(System.getProperty("probe.report"));
+            rows.stream().filter(row -> !row.startsWith("PASS\t")).forEach(System.err::println);
+            rows.addFirst("status\tmixin\ttarget\tdetail");
+            Files.write(report, rows);
+            if (failed + uncovered != 0) throw new AssertionError(summary);
+        }
+    }
+}

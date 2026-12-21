@@ -19,8 +19,13 @@ public class LaunchClassBlocker {
         loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.util.");
         loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.utils.");
         loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.event.");
-        loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.transform.util.CraftingManagerInvoker");
-        loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.transform.util.EntityLivestockAccessor");
         loader.whitelistClassPrefix("net.xiaoyu233.fml.api.");
+
+        // Only accessor interfaces are loadable mixins. Static invokers need Knot's proxy transformation.
+        for (String accessor : new String[]{"BlockAccessor", "CraftingManagerInvoker", "EntityHumanTrans",
+                "EntityLivestockAccessor", "EnumCommandAccessor", "SkillAccessor", "WorldAccessor", "WorldServerAccessor"}) {
+            loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.transform.util." + accessor);
+        }
+        loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.transform.fix.skin.ThreadDownloadImageDataAccessor");
     }
 }

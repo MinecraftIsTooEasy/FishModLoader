@@ -327,3 +327,25 @@ tasks.register('smokeJavaCompatibility', JavaExec) {
         if (home.present) args version.toString(), file(home.get()).absolutePath
     }
 }
+
+def mixinChecks = ['client', 'server'].collect { side ->
+    tasks.register("smokeMixin${side.capitalize()}", JavaExec) {
+        group = 'verification'
+        dependsOn shadowJar, smokeTestClasses
+        workingDir = layout.buildDirectory.dir("smoke/mixins/${side}").get().asFile
+        classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, configurations.launchLibs)
+        mainClass = 'smoke.MixinProbe'
+        systemProperty 'java.awt.headless', 'true'
+        systemProperty 'minecraft.path', runConfig.localJar.absolutePath
+        systemProperty 'mixin.debug.countInjections', 'true'
+        systemProperty 'probe.report', layout.buildDirectory.file("reports/mixins/${side}.tsv").get().asFile.absolutePath
+        args side
+        doFirst { workingDir.mkdirs() }
+    }
+}
+
+tasks.register('checkMixins') {
+    group = 'verification'
+    description = 'Verify every declared built-in Mixin target on client and server.'
+    dependsOn mixinChecks
+}
