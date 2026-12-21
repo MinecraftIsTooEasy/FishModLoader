@@ -9,9 +9,23 @@ The bundled loader is written to `build/libs/FishLoader-4.0.0-all.jar`.
 
 ## Upgrading from FishModLoader
 
-Use `net.xiaoyu233.fml.FishLoader` for new code. The deprecated `FishModLoader` class forwards to the same loader. Keep `fishmodloader` in mod dependency declarations. The configuration filename, resource namespace and login protocol are unchanged.
+Use `net.xiaoyu233.fml.FishLoader` for new code. The deprecated `FishModLoader` class forwards to the same loader. Use `fishloader` in new dependency declarations. Existing dependencies on `fishmodloader` resolve to the same built-in mod. The configuration filename, resource namespace and login protocol are unchanged.
+
+## Mod discovery
+
+Place `fish.mod.json` at the root of the mod. FishLoader checks these files in order and reads the first one it finds.
+
+1. `fish.mod.json`
+2. `fml.mod.json` (deprecated)
+3. `fabric.mod.json` (compatibility fallback)
+
+Only the selected file is parsed. The two fallbacks log a migration warning. An invalid selected file stops discovery even if another file is present. This order also applies to nested JARs and grouped development classpaths. Recognizing Fabric metadata does not provide Fabric game APIs.
+
+Nested dependencies are cached in `.fml/nestedMods/` after resolution. FishLoader leaves existing JARs in `mods/` untouched, including any extracted by earlier versions.
 
 ## Checking startup
+
+Run `bash gradlew smokeDiscovery` to check metadata priority, aliases, environment filtering, dependency errors and nested JAR cache recovery.
 
 Run `bash gradlew smokeClient smokeServer` to check both sides without opening a window or starting a world.
 Without RIC, a test mod checks config loading and the common and side-specific entrypoints.

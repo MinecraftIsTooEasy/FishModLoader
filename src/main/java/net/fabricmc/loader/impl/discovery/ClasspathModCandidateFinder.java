@@ -23,6 +23,7 @@ import net.fabricmc.loader.impl.util.UrlUtil;
 import net.fabricmc.loader.impl.util.log.Log;
 import net.fabricmc.loader.impl.util.log.LogCategory;
 import net.xiaoyu233.fml.FishLoader;
+import net.xiaoyu233.fml.classloading.KnotClassLoaderInterface;
 import net.xiaoyu233.fml.relaunch.Launch;
 
 import java.io.File;
@@ -34,16 +35,28 @@ import java.nio.file.Paths;
 import java.util.*;
 
 public class ClasspathModCandidateFinder implements ModCandidateFinder {
+	private final boolean development;
+	private final KnotClassLoaderInterface loader;
+
+	public ClasspathModCandidateFinder() {
+		this(FishLoader.isDevelopmentEnvironment(), Launch.knotLoader);
+	}
+
+	public ClasspathModCandidateFinder(boolean development, KnotClassLoaderInterface loader) {
+		this.development = development;
+		this.loader = loader;
+	}
+
 	/**
 	 * Parse fabric.classPathGroups system property into a path group lookup map.
 	 *
 	 * <p>This transforms {@code a:b::c:d:e} into {@code a=[a,b],b=[a,b],c=[c,d,e],d=[c,d,e],e=[c,d,e]}
 	 */
-	private static Map<Path, List<Path>> getPathGroups() {
+	private Map<Path, List<Path>> getPathGroups() {
 		String prop = System.getProperty(SystemProperties.PATH_GROUPS);
 		if (prop == null) return Collections.emptyMap();
 
-		Set<Path> cp = new HashSet<>(Launch.knotLoader.getCodeSource());
+		Set<Path> cp = new HashSet<>(loader.getCodeSource());
 		Map<Path, List<Path>> ret = new HashMap<>();
 
 		for (String group : prop.split(File.pathSeparator+File.pathSeparator)) {
@@ -83,15 +96,15 @@ public class ClasspathModCandidateFinder implements ModCandidateFinder {
 
 	@Override
 	public void findCandidates(ModCandidateConsumer out) {
-		if (FishLoader.isDevelopmentEnvironment()) {
+		if (development) {
 			Map<Path, List<Path>> pathGroups = getPathGroups();
 
-			// Search for URLs which point to 'fabric.mod.json' entries, to be considered as mods.
+			// The same code source may contain more than one metadata file.
 			try {
 				Set<Path> processedPaths = new HashSet<>();
 
-				for (String dataFile : new String[]{"fml.mod.json", "fabric.mod.json"}) {
-					Enumeration<URL> mods = Launch.knotLoader.getClassLoader().getResources(dataFile);
+				for (String dataFile : ModMetadataFiles.NAMES) {
+					Enumeration<URL> mods = loader.getClassLoader().getResources(dataFile);
 
 					while (mods.hasMoreElements()) {
 						URL url = mods.nextElement();

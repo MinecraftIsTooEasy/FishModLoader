@@ -38,7 +38,7 @@ final class V0ModMetadataParser {
 	public static LoaderModMetadata parse(JsonReader reader) throws IOException, ParseMetadataException {
 		List<ParseWarning> warnings = new ArrayList<>();
 
-		// All the values the `fabric.mod.json` may contain:
+		// All the values the `fish.mod.json` may contain:
 		// Required
 		String id = null;
 		Version version = null;

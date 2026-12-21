@@ -26,6 +26,7 @@ import java.util.Map.Entry;
 
 public final class BuiltinModMetadata extends AbstractModMetadata {
 	private final String id;
+	private final List<String> provides;
 	private final Version version;
 	private final ModEnvironment environment;
 	private final String name;
@@ -38,7 +39,7 @@ public final class BuiltinModMetadata extends AbstractModMetadata {
 	private final Collection<ModDependency> dependencies;
 	private final String accesswidener;
 
-	private BuiltinModMetadata(String id, Version version,
+	private BuiltinModMetadata(String id, Collection<String> provides, Version version,
                                ModEnvironment environment,
                                String name, String description,
                                Collection<Person> authors, Collection<Person> contributors,
@@ -47,6 +48,7 @@ public final class BuiltinModMetadata extends AbstractModMetadata {
                                NavigableMap<Integer, String> icons,
                                Collection<ModDependency> dependencies, String accesswidener) {
 		this.id = id;
+		this.provides = List.copyOf(provides);
 		this.version = version;
 		this.environment = environment;
 		this.name = name;
@@ -72,7 +74,7 @@ public final class BuiltinModMetadata extends AbstractModMetadata {
 
 	@Override
 	public Collection<String> getProvides() {
-		return Collections.emptyList();
+		return provides;
 	}
 
 	@Override
@@ -153,6 +155,7 @@ public final class BuiltinModMetadata extends AbstractModMetadata {
 	public static class Builder {
 		private final String id;
 		private final Version version;
+		private final Set<String> provides = new LinkedHashSet<>();
 		private final Collection<Person> authors = new ArrayList<>();
 		private final Collection<Person> contributors = new ArrayList<>();
 		private final Collection<String> license = new ArrayList<>();
@@ -188,6 +191,11 @@ public final class BuiltinModMetadata extends AbstractModMetadata {
 					return contact;
 				}
 			};
+		}
+
+		public Builder addProvides(String alias) {
+			provides.add(alias);
+			return this;
 		}
 
 		public Builder setEnvironment(ModEnvironment environment) {
@@ -241,7 +249,7 @@ public final class BuiltinModMetadata extends AbstractModMetadata {
 		}
 
 		public BuiltinModMetadata build() {
-			return new BuiltinModMetadata(id, version, environment, name, description, authors, contributors, contact, license, icons, dependencies, accesswidener);
+			return new BuiltinModMetadata(id, provides, version, environment, name, description, authors, contributors, contact, license, icons, dependencies, accesswidener);
 		}
 	}
 }

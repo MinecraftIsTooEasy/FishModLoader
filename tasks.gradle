@@ -292,3 +292,14 @@ tasks.register('smokeStorage', JavaExec) {
     systemProperty 'java.awt.headless', 'true'
     doFirst { workingDir.mkdirs() }
 }
+
+tasks.register('smokeDiscovery', JavaExec) {
+    group = 'verification'
+    dependsOn shadowJar, smokeTestClasses
+    workingDir = layout.buildDirectory.dir('smoke/discovery').get().asFile
+    classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar)
+    mainClass = 'net.xiaoyu233.fml.DiscoveryProbe'
+    systemProperty 'java.awt.headless', 'true'
+    systemProperty 'minecraft.path', runConfig.localJar.absolutePath
+    doFirst { workingDir.mkdirs() }
+}

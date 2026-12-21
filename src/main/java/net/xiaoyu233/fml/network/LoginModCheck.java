@@ -33,17 +33,21 @@ public final class LoginModCheck {
         return problems.isEmpty() ? Optional.empty() : Optional.of(String.join("\n", problems));
     }
 
+    private static String canonicalId(String id) {
+        return Constants.LEGACY_MOD_ID.equals(id) ? Constants.MOD_ID : id;
+    }
+
     public static List<String> compare(List<RemoteModInfo> server, List<RemoteModInfo> client, boolean allowClientMods) {
-        // Only canonical IDs go on the wire. Report missing mods in a stable order.
+        // Match both loader IDs once, and report missing mods in a stable order.
         Map<String, RemoteModInfo> remaining = new TreeMap<>();
         for (var mod : server) {
-            if (mod.canBeUsedAt(EnvType.CLIENT)) remaining.put(mod.getModid(), mod);
+            if (mod.canBeUsedAt(EnvType.CLIENT)) remaining.put(canonicalId(mod.getModid()), mod);
         }
 
         List<String> problems = new ArrayList<>();
         for (var mod : client) {
             String id = mod.getModid();
-            var expected = remaining.remove(id);
+            var expected = remaining.remove(canonicalId(id));
             if (expected != null) {
                 int comparison = expected.getModVer().compareTo(mod.getModVer());
                 if (comparison != 0) {

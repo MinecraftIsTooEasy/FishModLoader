@@ -37,7 +37,7 @@ public final class FishLoader {
    private static final String MOD_ID = Constants.MOD_ID;
    public static final Logger LOGGER = LogManager.getLogger(MOD_ID);
    public static final File MOD_DIR = new File("mods");
-   private static final ModRegistry mods = new ModRegistry();
+   private static volatile ModRegistry mods = new ModRegistry(List.of());
    private static final EntrypointManager entrypoints = new EntrypointManager();
    private static boolean isServer;
    private static final List<ConfigRegistry> ALL_REGISTRIES = new ArrayList<>();
@@ -175,11 +175,9 @@ public final class FishLoader {
       FishLoader.gameJarPath = gameJarPath;
       FishLoader.loadConfig();
 
-      Path modDir = MOD_DIR.toPath();
-      for (ModCandidate candidate : ModDiscovery.resolve(CONFIG_DIR.toPath(), modDir, IS_DEVELOPMENT, getEnvironmentType())) {
-         ModDiscovery.extractIfNested(candidate, modDir);
-         mods.add(candidate);
-      }
+      var discovery = new ModDiscovery(CONFIG_DIR.toPath(), MOD_DIR.toPath(),
+              Path.of(Launch.minecraftHome, ".fml", "nestedMods"), IS_DEVELOPMENT, getEnvironmentType());
+      mods = new ModRegistry(discovery.resolve(Launch.knotLoader, Launch.arguments, getBuiltinMods()));
       MixinBootstrapper.prepare();
    }
 

@@ -73,9 +73,11 @@ public class ModResolver {
 
 		// preselect mods, check for builtin mod collisions
 
-		List<ModCandidate> preselectedMods = new ArrayList<>();
+		// Builtins are indexed under both their ID and any aliases. Select each only once.
+		Set<ModCandidate> preselectedMods = new LinkedHashSet<>();
 
-		for (List<ModCandidate> mods : modsById.values()) {
+		for (var entry : modsById.entrySet()) {
+			List<ModCandidate> mods = entry.getValue();
 			ModCandidate builtinMod = null;
 
 			for (ModCandidate mod : mods) {
@@ -89,7 +91,8 @@ public class ModResolver {
 
 			if (mods.size() > 1) {
 				mods.remove(builtinMod);
-				throw new ModResolutionException("Mods share ID with builtin mod %s: %s", builtinMod, mods);
+				throw new ModResolutionException("ID '%s' is reserved by builtin mod %s. Conflicting mods: %s",
+						entry.getKey(), builtinMod, mods.stream().map(m -> m + " at " + m.getLocalPath()).toList());
 			}
 
 			preselectedMods.add(builtinMod);

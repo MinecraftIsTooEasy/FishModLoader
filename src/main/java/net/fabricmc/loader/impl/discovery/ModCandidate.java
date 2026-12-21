@@ -16,9 +16,11 @@
 
 package net.fabricmc.loader.impl.discovery;
 
+import com.google.common.io.ByteSource;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.metadata.ModDependency;
 import net.fabricmc.loader.impl.metadata.*;
+import net.xiaoyu233.fml.util.FileSystemUtil;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -26,7 +28,6 @@ import java.lang.ref.SoftReference;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -86,10 +87,6 @@ public class ModCandidate implements DomainObject.Mod {
 		if (entry.getSize() < 0 || entry.getCrc() < 0) throw new IllegalArgumentException("uninitialized entry: "+entry);
 
 		return entry.getCrc() << 32 | entry.getSize();
-	}
-
-	private static long getSize(long hash) {
-		return hash & 0xffffffffL;
 	}
 
 	private static long mixHash(long hash) {
@@ -216,31 +213,24 @@ public class ModCandidate implements DomainObject.Mod {
 
 	public Path copyToDir(Path outputDir, boolean temp) throws IOException {
 		Files.createDirectories(outputDir);
-		Path ret = null;
-
-		try {
-			if (temp) {
-				ret = Files.createTempFile(outputDir, getId(), ".jar");
-			} else {
-				ret = outputDir.resolve(getDefaultFileName());
-
-				if (Files.exists(ret)) {
-					if (Files.size(ret) == getSize(hash)) {
-						return ret;
-					} else {
-						Files.deleteIfExists(ret);
-					}
-				}
-			}
-
-			copyToFile(ret);
-		} catch (Throwable t) {
-			if (ret != null) Files.deleteIfExists(ret);
-
-			throw t;
+		ByteBuffer data = getData();
+		ByteSource source = ByteSource.wrap(data.array()).slice(data.arrayOffset() + data.position(), data.remaining());
+		Path target = outputDir.resolve(getDefaultFileName());
+		if (!temp && Files.isRegularFile(target) && Files.size(target) == data.remaining()
+				&& source.contentEquals(com.google.common.io.Files.asByteSource(target.toFile()))) {
+			return target;
 		}
 
-		return ret;
+		Path staging = Files.createTempFile(outputDir, getId(), temp ? ".jar" : ".tmp");
+		try {
+			source.copyTo(com.google.common.io.Files.asByteSink(staging.toFile()));
+			if (temp) return staging;
+			FileSystemUtil.replaceFile(staging, target);
+			return target;
+		} catch (Throwable t) {
+			Files.deleteIfExists(staging);
+			throw t;
+		}
 	}
 
 	String getDefaultFileName() {
@@ -254,55 +244,6 @@ public class ModCandidate implements DomainObject.Mod {
 		}
 
 		return ret;
-	}
-
-	private void copyToFile(Path out) throws IOException {
-		SoftReference<ByteBuffer> dataRef = this.dataRef;
-
-		if (dataRef != null) {
-			ByteBuffer data = dataRef.get();
-
-			if (data != null) {
-				Files.copy(new ByteArrayInputStream(data.array(), data.arrayOffset() + data.position(), data.arrayOffset() + data.limit()), out, StandardCopyOption.REPLACE_EXISTING);
-				return;
-			}
-		}
-
-		if (paths != null) {
-			if (paths.size() != 1) throw new UnsupportedOperationException("multiple paths for "+this);
-
-			Files.copy(paths.get(0), out);
-
-			return;
-		}
-
-		ModCandidate parent = getBestSourcingParent();
-
-		if (parent.paths != null) {
-			if (parent.paths.size() != 1) throw new UnsupportedOperationException("multiple parent paths for "+this);
-
-			try (ZipFile zf = new ZipFile(parent.paths.get(0).toFile())) {
-				ZipEntry entry = zf.getEntry(localPath);
-				if (entry == null) throw new IOException(String.format("can't find nested mod %s in its parent mod %s", this, parent));
-
-				Files.copy(zf.getInputStream(entry), out);
-			}
-		} else {
-			ByteBuffer data = parent.getData();
-
-			try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(data.array(), data.arrayOffset() + data.position(), data.arrayOffset() + data.limit()))) {
-				ZipEntry entry = null;
-
-				while ((entry = zis.getNextEntry()) != null) {
-					if (entry.getName().equals(localPath)) {
-						Files.copy(zis, out);
-						return;
-					}
-				}
-			}
-
-			throw new IOException(String.format("can't find nested mod %s in its parent mod %s", this, parent));
-		}
 	}
 
 	private ByteBuffer getData() throws IOException {
@@ -335,7 +276,7 @@ public class ModCandidate implements DomainObject.Mod {
 				ByteBuffer data = parent.getData();
 				ret = null;
 
-				try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(data.array(), data.arrayOffset() + data.position(), data.arrayOffset() + data.limit()))) {
+				try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(data.array(), data.arrayOffset() + data.position(), data.remaining()))) {
 					ZipEntry entry = null;
 
 					while ((entry = zis.getNextEntry()) != null) {

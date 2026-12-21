@@ -27,6 +27,7 @@ import net.fabricmc.loader.impl.util.log.Log;
 import net.fabricmc.loader.impl.util.log.LogCategory;
 import net.xiaoyu233.fml.FishLoader;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -44,11 +45,21 @@ public final class ModDiscoverer {
 	private final VersionOverrides versionOverrides;
 	private final DependencyOverrides depOverrides;
 	private final List<ModCandidateFinder> candidateFinders = new ArrayList<>();
-	private final EnvType envType = FishLoader.getEnvironmentType();
+	private final EnvType envType;
+	private final boolean development;
+	private final List<ModCandidate.BuiltinMod> builtins;
 	private final Map<Long, ModScanTask> jijDedupMap = new ConcurrentHashMap<>(); // avoids reading the same jar twice
 	private final List<NestedModInitData> nestedModInitDatas = Collections.synchronizedList(new ArrayList<>()); // breaks potential cycles from deduplication
 
 	public ModDiscoverer(VersionOverrides versionOverrides, DependencyOverrides depOverrides) {
+		this(versionOverrides, depOverrides, FishLoader.getEnvironmentType(), FishLoader.isDevelopmentEnvironment(), FishLoader.getBuiltinMods());
+	}
+
+	public ModDiscoverer(VersionOverrides versionOverrides, DependencyOverrides depOverrides, EnvType envType,
+			boolean development, List<ModCandidate.BuiltinMod> builtins) {
+		this.envType = envType;
+		this.development = development;
+		this.builtins = List.copyOf(builtins);
 		this.versionOverrides = versionOverrides;
 		this.depOverrides = depOverrides;
 	}
@@ -138,13 +149,13 @@ public final class ModDiscoverer {
 		List<ModCandidate> candidates = new ArrayList<>();
 
 		// add builtin mods
-		for (ModCandidate.BuiltinMod mod : FishLoader.getBuiltinMods()) {
+		for (ModCandidate.BuiltinMod mod : builtins) {
 			ModCandidate candidate = ModCandidate.createBuiltin(mod, versionOverrides, depOverrides);
-			candidates.add(MetadataVerifier.verifyIndev(candidate, FishLoader.isDevelopmentEnvironment()));
+			candidates.add(MetadataVerifier.verifyIndev(candidate, development));
 		}
 
 		// Add the current Java version
-		candidates.add(MetadataVerifier.verifyIndev(createJavaMod(), FishLoader.isDevelopmentEnvironment()));
+		candidates.add(MetadataVerifier.verifyIndev(createJavaMod(), development));
 
 		ModResolutionException exception = null;
 
@@ -332,17 +343,12 @@ public final class ModDiscoverer {
 				}
 			} else { // regular classes-dir or jar
 				try {
-					for (Path path : paths) {
-						final ModCandidate candidate;
-
-						if (Files.isDirectory(path)) {
-							candidate = computeDir(path);
-						} else {
-							candidate = computeJarFile(path);
-						}
-
-						if (candidate != null) {
-							return candidate;
+					// A development classpath group can split metadata across several roots.
+					if (paths.size() == 1) return scan(paths.getFirst(), ModMetadataFiles.NAMES);
+					for (String name : ModMetadataFiles.NAMES) {
+						for (Path path : paths) {
+							ModCandidate candidate = scan(path, List.of(name));
+							if (candidate != null) return candidate;
 						}
 					}
 				} catch (ParseMetadataException e) { // already contains all context
@@ -355,33 +361,34 @@ public final class ModDiscoverer {
 			}
 		}
 
-		private ModCandidate computeDir(Path path) throws IOException, ParseMetadataException {
-			for (String dataFile : new String[]{"fml.mod.json", "fabric.mod.json"}) {
+		private ModCandidate scan(Path path, List<String> names) throws IOException, ParseMetadataException {
+			if (!Files.isDirectory(path)) return computeJarFile(path, names);
+			for (String dataFile : names) {
 				Path modJson = path.resolve(dataFile);
-				if (!Files.exists(modJson)) return null;
+				if (!Files.exists(modJson)) continue;
 
 				LoaderModMetadata metadata;
 
 				try (InputStream is = Files.newInputStream(modJson)) {
-					metadata = parseMetadata(is, path.toString());
+					metadata = parseMetadata(is, path.toString(), dataFile);
 				}
 
 				return ModCandidate.createPlain(paths, metadata, requiresRemap, Collections.emptyList());
 			}
-            return null;
-        }
+			return null;
+		}
 
-		private ModCandidate computeJarFile(Path path) throws IOException, ParseMetadataException {
+		private ModCandidate computeJarFile(Path path, List<String> names) throws IOException, ParseMetadataException {
 			try (ZipFile zf = new ZipFile(path.toFile())) {
-				for (String dataFile : new String[]{"fml.mod.json", "fabric.mod.json"}) {
+				for (String dataFile : names) {
 
 					ZipEntry entry = zf.getEntry(dataFile);
-					if (entry == null) return null;
+					if (entry == null) continue;
 
 					LoaderModMetadata metadata;
 
 					try (InputStream is = zf.getInputStream(entry)) {
-						metadata = parseMetadata(is, localPath);
+						metadata = parseMetadata(is, path.toString(), dataFile);
 					}
 
 					if (!metadata.loadsInEnvironment(envType)) {
@@ -424,7 +431,7 @@ public final class ModDiscoverer {
 							}
 						});
 
-						if (!nestedJarPaths.isEmpty() && FishLoader.isDevelopmentEnvironment()) {
+						if (!nestedJarPaths.isEmpty() && development) {
 							Log.warn(LogCategory.METADATA, "Mod %s %s references missing nested jars: %s", metadata.getId(), metadata.getVersion(), nestedJarPaths);
 						}
 					}
@@ -441,24 +448,16 @@ public final class ModDiscoverer {
 					return ModCandidate.createPlain(paths, metadata, requiresRemap, nestedMods);
 				}
 			}
-            return null;
-        }
+			return null;
+		}
 
 		private ModCandidate computeJarStream() throws IOException, ParseMetadataException {
-			//TODO Add legacy mod support here
-			LoaderModMetadata metadata = null;
-			ZipEntry entry;
-
+			ModMetadataFiles.Nested selected;
 			try (ZipInputStream zis = new ZipInputStream(is)) {
-				while ((entry = zis.getNextEntry()) != null) {
-					if (entry.getName().equals("fml.mod.json") || entry.getName().equals("fabric.mod.json")) {
-						metadata = parseMetadata(zis, localPath);
-						break;
-					}
-				}
+				selected = ModMetadataFiles.findNested(zis);
 			}
-
-			if (metadata == null) return null;
+			if (selected == null) return null;
+			LoaderModMetadata metadata = parseMetadata(new ByteArrayInputStream(selected.bytes()), localPath, selected.name());
 
 			if (!metadata.loadsInEnvironment(envType)) {
 				return ModCandidate.createNested(localPath, hash, metadata, requiresRemap, Collections.emptyList());
@@ -505,7 +504,7 @@ public final class ModDiscoverer {
 					});
 				}
 
-				if (!nestedJarPaths.isEmpty() && FishLoader.isDevelopmentEnvironment()) {
+				if (!nestedJarPaths.isEmpty() && development) {
 					Log.warn(LogCategory.METADATA, "Mod %s %s references missing nested jars: %s", metadata.getId(), metadata.getVersion(), nestedJarPaths);
 				}
 			}
@@ -561,8 +560,16 @@ public final class ModDiscoverer {
 			return tasks;
 		}
 
-		private LoaderModMetadata parseMetadata(InputStream is, String localPath) throws ParseMetadataException {
-			return ModMetadataParser.parseMetadata(is, localPath, parentPaths, versionOverrides, depOverrides, FishLoader.isDevelopmentEnvironment());
+		private LoaderModMetadata parseMetadata(InputStream input, String source, String name) throws ParseMetadataException {
+			LoaderModMetadata metadata = ModMetadataParser.parseMetadata(input, source + "!/" + name, parentPaths,
+					versionOverrides, depOverrides, development);
+			if (!ModMetadataFiles.PRIMARY.equals(name)) {
+				String origin = parentPaths.isEmpty() ? source : String.join(" -> ", parentPaths) + " -> " + source;
+				String status = ModMetadataFiles.LEGACY.equals(name) ? "deprecated" : "compatibility";
+				FishLoader.LOGGER.warn("Mod {} at {} uses {} metadata {}. Please migrate to {}.",
+						metadata.getId(), origin, status, name, ModMetadataFiles.PRIMARY);
+			}
+			return metadata;
 		}
 	}
 }

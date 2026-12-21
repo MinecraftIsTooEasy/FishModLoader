@@ -10,39 +10,39 @@ import net.fabricmc.loader.impl.discovery.ModResolutionException;
 import net.fabricmc.loader.impl.discovery.ModResolver;
 import net.fabricmc.loader.impl.metadata.DependencyOverrides;
 import net.fabricmc.loader.impl.metadata.VersionOverrides;
+import net.fabricmc.loader.impl.util.Arguments;
+import net.xiaoyu233.fml.classloading.KnotClassLoaderInterface;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-final class ModDiscovery {
-   private ModDiscovery() {}
-
-   static List<ModCandidate> resolve(Path configDir, Path modDir, boolean development, EnvType environment)
+record ModDiscovery(Path configDir, Path modDir, Path nestedDir, boolean development, EnvType environment) {
+   List<ModCandidate> resolve(KnotClassLoaderInterface loader, Arguments arguments, List<ModCandidate.BuiltinMod> builtins)
            throws ModResolutionException {
-      ModDiscoverer discoverer = new ModDiscoverer(new VersionOverrides(), new DependencyOverrides(configDir));
-      discoverer.addCandidateFinder(new ClasspathModCandidateFinder());
+      ModDiscoverer discoverer = new ModDiscoverer(new VersionOverrides(), new DependencyOverrides(configDir),
+              environment, development, builtins);
+      discoverer.addCandidateFinder(new ClasspathModCandidateFinder(development, loader));
       discoverer.addCandidateFinder(new DirectoryModCandidateFinder(modDir, development));
-      discoverer.addCandidateFinder(new ArgumentModCandidateFinder(development));
+      discoverer.addCandidateFinder(new ArgumentModCandidateFinder(development, arguments));
 
       Map<String, Set<ModCandidate>> disabled = new HashMap<>();
       List<ModCandidate> candidates = discoverer.discoverMods(disabled);
       List<ModCandidate> resolved = ModResolver.resolve(candidates, environment, disabled);
+      for (ModCandidate candidate : resolved) {
+         if (candidate.hasPath() || candidate.isBuiltin()) continue;
+         try {
+            // Extract only selected children, outside the user-scanned mods directory.
+            candidate.setPaths(List.of(candidate.copyToDir(nestedDir, false)));
+         } catch (IOException e) {
+            throw new ModResolutionException("Cannot extract " + candidate + " from " + candidate.getParentMods()
+                    + " to " + nestedDir, e);
+         }
+      }
       ModListLogger.log(resolved);
       return resolved;
-   }
-
-   static void extractIfNested(ModCandidate candidate, Path modDir) {
-      if (candidate.hasPath() || candidate.isBuiltin()) return;
-
-      try {
-         candidate.setPaths(Collections.singletonList(candidate.copyToDir(modDir, false)));
-      } catch (IOException e) {
-         throw new RuntimeException("Error extracting mod " + candidate, e);
-      }
    }
 }

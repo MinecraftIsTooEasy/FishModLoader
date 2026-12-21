@@ -47,8 +47,15 @@ public final class LaunchProbe {
                     || !FishModLoader.getModsMap().equals(FishLoader.getModsMap())) {
                 throw new AssertionError("Inconsistent loader state on " + side);
             }
+            var loader = FishLoader.getModContainer("fishloader").orElseThrow();
+            if (!loader.getMetadata().getId().equals("fishloader")
+                    || FishModLoader.getModContainer("fishmodloader").orElseThrow() != loader
+                    || !FishLoader.hasMod("fishmodloader")) {
+                throw new AssertionError("Loader alias does not resolve to the canonical container");
+            }
             var loginMods = FishLoader.getModsMapForLoginCheck();
-            if (loginMods.remove("fishmodloader") == null || !FishModLoader.getModsMapForLoginCheck().containsKey("fishmodloader")) {
+            if (loginMods.containsKey("fishmodloader") || loginMods.remove("fishloader") != loader
+                    || FishModLoader.getModsMapForLoginCheck().get("fishloader") != loader) {
                 throw new AssertionError("Login checks need independent mod maps");
             }
 

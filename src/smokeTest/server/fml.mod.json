@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "fishloader_server_probe",
   "version": "1.0.0",
+  "depends": { "fishmodloader": ">=3.0.0" },
   "entrypoints": {
     "preLaunch": ["smoke.JarServerProbe"]
   }

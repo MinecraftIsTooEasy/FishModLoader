@@ -33,7 +33,12 @@ final class LoginProbe {
         protocol.getSignatures().add("附加标记");
         var bytes = new ByteArrayOutputStream();
         outbound.writePacketData(new DataOutputStream(bytes));
-        var expected = legacyPacket(FishLoader.getModsJson().toString(), "FishModLoader", "附加标记");
+        String local = FishLoader.getModsJson().toString();
+        String wire = local.replace("\"modId\":\"fishloader\"", "\"modId\":\"fishmodloader\"");
+        if (wire.equals(local) || local.contains("\"modId\":\"fishmodloader\"")) {
+            throw new AssertionError("Expected only the canonical loader ID in the registry");
+        }
+        var expected = legacyPacket(wire, "FishModLoader", "附加标记");
         if (!Arrays.equals(bytes.toByteArray(), expected)) {
             throw new AssertionError("Login wire format changed");
         }
@@ -43,7 +48,7 @@ final class LoginProbe {
         var decoded = (FMLClientProtocol) inbound;
         if (inbound.getProtocolVersion() != 78 || !inbound.getUsername().equals("Player")
                 || !decoded.getSignatures().equals(protocol.getSignatures())
-                || !RemoteModInfo.writeToJson(decoded.getModInfos()).equals(FishLoader.getModsJson())) {
+                || !RemoteModInfo.writeToJson(decoded.getModInfos()).toString().equals(wire)) {
             throw new AssertionError("Incorrect login round trip");
         }
         for (int attempt = 0; attempt < 2; attempt++) {
@@ -51,6 +56,9 @@ final class LoginProbe {
                 throw new AssertionError("Matching clients must pass independent login checks");
             }
         }
+
+        read(inbound, legacyPacket(local, "FishModLoader"));
+        if (LoginModCheck.check(decoded, true).isPresent()) throw new AssertionError("Canonical login ID rejected");
 
         String legacy = """
                 [{"modId":"fishmodloader","version":"3.4.2","env":"UNIVERSAL"}]

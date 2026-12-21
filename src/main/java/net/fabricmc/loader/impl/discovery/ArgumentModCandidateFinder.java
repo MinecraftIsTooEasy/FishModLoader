@@ -33,8 +33,14 @@ import java.util.List;
 
 public class ArgumentModCandidateFinder implements ModCandidateFinder {
 	private final boolean requiresRemap;
+	private final Arguments arguments;
 
 	public ArgumentModCandidateFinder(boolean requiresRemap) {
+		this(requiresRemap, Launch.arguments);
+	}
+
+	public ArgumentModCandidateFinder(boolean requiresRemap, Arguments arguments) {
+		this.arguments = arguments;
 		this.requiresRemap = requiresRemap;
 	}
 
@@ -52,7 +58,7 @@ public class ArgumentModCandidateFinder implements ModCandidateFinder {
 		String list = System.getProperty(SystemProperties.ADD_MODS);
 		if (list != null) addMods(list, "system property", out);
 
-		list = Launch.arguments.remove(Arguments.ADD_MODS);
+		list = arguments.remove(Arguments.ADD_MODS);
 		if (list != null) addMods(list, "argument", out);
 	}
 
@@ -98,7 +104,7 @@ public class ArgumentModCandidateFinder implements ModCandidateFinder {
 				return;
 			}
 
-			if (Files.exists(path.resolve("fml.mod.json")) || Files.exists(path.resolve("fabric.mod.json")) ) { // extracted mod
+			if (ModMetadataFiles.NAMES.stream().anyMatch(name -> Files.exists(path.resolve(name)))) { // extracted mod
 				out.accept(path, requiresRemap);
 			} else { // dir containing jars
 				try {

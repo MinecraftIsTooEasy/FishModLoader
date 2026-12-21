@@ -22,7 +22,7 @@ package net.fabricmc.api;
  * <p>This entrypoint is suitable for setting up client-specific logic, such as rendering
  * or integrated server tweaks.</p>
  *
- * <p>In {@code fabric.mod.json}, the entrypoint is defined with {@code client} key.</p>
+ * <p>In {@code fish.mod.json}, the entrypoint is defined with {@code client} key.</p>
  *
  * @see ModInitializer
  * @see DedicatedServerModInitializer

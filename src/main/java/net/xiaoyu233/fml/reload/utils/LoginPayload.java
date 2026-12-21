@@ -17,9 +17,16 @@ import java.util.List;
 /** The loader extension following MITE's login packet. Uses the game's string encoding. */
 public record LoginPayload(JsonArray mods, List<String> signatures) {
     public static LoginPayload local() {
-        // Mods may append their own signatures before the packet is sent.
-        return new LoginPayload(FishLoader.getModsJson().getAsJsonArray(),
-                new ArrayList<>(List.of(Constants.LOGIN_SIGNATURE)));
+        // Older peers compare IDs literally. Keep the legacy ID on the wire only.
+        JsonArray mods = FishLoader.getModsJson().getAsJsonArray();
+        for (JsonElement entry : mods) {
+            var mod = entry.getAsJsonObject();
+            if (Constants.MOD_ID.equals(mod.get("modId").getAsString())) {
+                mod.addProperty("modId", Constants.LEGACY_MOD_ID);
+                break;
+            }
+        }
+        return new LoginPayload(mods, new ArrayList<>(List.of(Constants.LOGIN_SIGNATURE)));
     }
 
     public static LoginPayload read(DataInput input) throws IOException {

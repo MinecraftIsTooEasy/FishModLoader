@@ -72,6 +72,7 @@ final class ResultAnalyzer {
 				}
 
 				addErrorToList(explanation.mod, explanation.dep, matches, envDisabledMods.containsKey(dep.getModId()), suggestFix, prefix, pw);
+				if (!explanation.mod.isBuiltin()) appendJijInfo(explanation.mod, prefix, false, pw);
 				matches.clear();
 			}
 
@@ -255,10 +256,16 @@ final class ResultAnalyzer {
 	}
 
 	private static void addErrorToList(ModCandidate mod, ModDependency dep, List<ModCandidate> matches, boolean presentForOtherEnv, boolean suggestFix, String prefix, PrintWriter pw) {
+		String dependency = dep.getModId();
+		if (!matches.isEmpty()) {
+			ModCandidate provider = matches.getFirst();
+			dependency = getName(provider);
+			if (!provider.getId().equals(dep.getModId())) dependency += " [" + dep.getModId() + "]";
+		}
 		Object[] args = new Object[] {
 				getName(mod),
 				getVersion(mod),
-				(matches.isEmpty() ? dep.getModId() : getName(matches.get(0))),
+				dependency,
 				formatVersionRequirements(dep.getVersionIntervals()),
 				getVersions(matches),
 				matches.size()

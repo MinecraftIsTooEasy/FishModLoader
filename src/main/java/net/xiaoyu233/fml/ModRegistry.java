@@ -15,19 +15,30 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** Aliases participate in lookups only. Network data uses each mod's canonical ID. */
+/** Aliases participate in lookups only. Registry and login lists contain each mod once. */
 final class ModRegistry {
    private final List<ModContainerImpl> mods = new ArrayList<>();
    private final Map<String, ModContainerImpl> byId = new HashMap<>();
    private final Map<String, ModContainerImpl> loginMods = new HashMap<>();
 
-   void add(ModCandidate candidate) {
+   ModRegistry(List<ModCandidate> candidates) {
+      for (ModCandidate candidate : candidates) add(candidate);
+   }
+
+   private void add(ModCandidate candidate) {
       ModContainerImpl container = new ModContainerImpl(candidate);
       mods.add(container);
-      byId.put(candidate.getId(), container);
+      index(candidate.getId(), container);
 
       for (String provides : candidate.getProvides()) {
-         byId.put(provides, container);
+         index(provides, container);
+      }
+   }
+
+   private void index(String id, ModContainerImpl container) {
+      var previous = byId.putIfAbsent(id, container);
+      if (previous != null && previous != container) {
+         throw new IllegalStateException("Duplicate mod ID or alias " + id + " from " + previous + " and " + container);
       }
    }
 

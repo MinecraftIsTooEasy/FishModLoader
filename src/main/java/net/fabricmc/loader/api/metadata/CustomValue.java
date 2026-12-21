@@ -19,7 +19,7 @@ package net.fabricmc.loader.api.metadata;
 import java.util.Map;
 
 /**
- * Represents a custom value in the {@code fabric.mod.json}.
+ * Represents a custom value in the {@code fish.mod.json}.
  */
 public interface CustomValue {
 	/**

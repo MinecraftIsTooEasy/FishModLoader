@@ -17,7 +17,9 @@ public class SimpleResourceManagerMixin {
     @Redirect(method = "getAllResources", at = @At(value = "INVOKE", target = "Lnet/minecraft/ResourceManager;getAllResources(Lnet/minecraft/ResourceLocation;)Ljava/util/List;"))
     private List enhanceGetAllResources(ResourceManager obj, ResourceLocation location){
         List allResources = obj.getAllResources(location);
-        for (ModContainerImpl value : FishLoader.getModsMap().values()) {
+        for (var entry : FishLoader.getModsMap().entrySet()) {
+            ModContainerImpl value = entry.getValue();
+            if (!entry.getKey().equals(value.getMetadata().getId())) continue;
             MetadataSerializer metadataSerializer = new MetadataSerializer();
             try {
                 InputStream resourceAsStream = UrlUtil.asUrl(value.getPath("assets/" + location.getResourceDomain() + "/" + location.getResourcePath())).openStream();

@@ -23,7 +23,7 @@ import net.fabricmc.loader.impl.util.DefaultLanguageAdapter;
  *
  * <p>It enables obtaining of other JVM languages' objects with custom instantiation logic.</p>
  *
- * <p>A language adapter is defined as so in {@code fabric.mod.json}:
+ * <p>A language adapter is defined as so in {@code fish.mod.json}:
  * <pre><blockquote>
  *   "languageAdapter": {
  *     "&lt;a key&gt;": "&lt;the binary name of the language adapter class&gt;"

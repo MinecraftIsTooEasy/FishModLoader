@@ -23,7 +23,7 @@ import java.util.Optional;
 /**
  * A mod initializer.
  *
- * <p>In {@code fabric.mod.json}, the entrypoint is defined with {@code main} key.</p>
+ * <p>In {@code fish.mod.json}, the entrypoint is defined with {@code main} key.</p>
  *
  * @see ClientModInitializer
  * @see DedicatedServerModInitializer

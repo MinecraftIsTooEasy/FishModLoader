@@ -65,7 +65,7 @@ public final class ModMetadataParser {
 	private static LoaderModMetadata readModMetadata(InputStream is, boolean isDevelopment) throws IOException, ParseMetadataException {
 		// So some context:
 		// Per the json specification, ordering of fields is not typically enforced.
-		// Furthermore we cannot guarantee the `schemaVersion` is the first field in every `fabric.mod.json`
+		// Furthermore we cannot guarantee the `schemaVersion` is the first field in every metadata file
 		//
 		// To work around this, we do the following:
 		// Try to read first field
@@ -83,7 +83,7 @@ public final class ModMetadataParser {
 			reader.setRewindEnabled(true);
 
 			if (reader.peek() != JsonToken.BEGIN_OBJECT) {
-				throw new ParseMetadataException("Root of \"fabric.mod.json\" must be an object", reader);
+				throw new ParseMetadataException("Mod metadata must be a JSON object", reader);
 			}
 
 			reader.beginObject();
@@ -131,7 +131,7 @@ public final class ModMetadataParser {
 			reader.endObject();
 
 			if (isDevelopment) {
-				Log.warn(LogCategory.METADATA, "\"fabric.mod.json\" from mod %s did not have \"schemaVersion\" as first field.", ret.getId());
+				Log.warn(LogCategory.METADATA, "Mod %s did not declare \"schemaVersion\" first in its metadata.", ret.getId());
 			}
 
 			return ret;
@@ -146,8 +146,8 @@ public final class ModMetadataParser {
 			return V0ModMetadataParser.parse(reader);
 		default:
 			if (schemaVersion > 0) {
-				throw new ParseMetadataException(String.format("This version of fabric-loader doesn't support the newer schema version of \"%s\""
-						+ "\nPlease update fabric-loader to be able to read this.", schemaVersion));
+				throw new ParseMetadataException(String.format("This version of FishLoader doesn't support the newer schema version of \"%s\""
+						+ "\nPlease update FishLoader to be able to read this.", schemaVersion));
 			}
 
 			throw new ParseMetadataException(String.format("Invalid/Unsupported schema version \"%s\" was found", schemaVersion));

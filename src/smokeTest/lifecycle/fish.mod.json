@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "fishloader_lifecycle_probe",
   "version": "1.0.0",
+  "depends": { "fishloader": ">=4.0.0" },
   "accessWidener": "smoke.accesswidener",
   "mixins": ["smoke.mixins.json"],
   "entrypoints": {
