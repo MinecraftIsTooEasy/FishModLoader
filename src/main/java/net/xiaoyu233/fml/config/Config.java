@@ -7,6 +7,7 @@ import com.google.gson.JsonElement;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
+@Deprecated(since = "4.0.0")
 public abstract class Config {
     public static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private final String name;

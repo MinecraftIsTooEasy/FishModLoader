@@ -2,31 +2,52 @@ package net.xiaoyu233.fml;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.loader.api.ModContainer;
+import net.xiaoyu233.fml.util.Constants;
 
-import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 public class ModResourceManager {
-    public static final Set<String> namespaces = new HashSet<>();
+    /** @deprecated Register through addResourcePackDomain. */
+    @Deprecated(since = "4.0.0")
+    public static final Set<String> namespaces = new CopyOnWriteArraySet<>(List.of("minecraft", Constants.MOD_ID));
+    private static List<ModContainer> sources = List.of();
+
+    static void initialize(List<? extends ModContainer> mods) {
+        sources = List.copyOf(mods.stream().filter(mod -> !mod.getMetadata().getType().equals("builtin")
+                || mod.getMetadata().getId().equals(Constants.MOD_ID)).toList());
+        for (var mod : sources) addResourcePackDomain(mod.getMetadata().getId());
+    }
+
+    public static List<ModContainer> resourceSources() {
+        return sources;
+    }
 
     @Environment(EnvType.CLIENT)
     public static void addResourcePackDomain(String namespace) {
+        if (namespace == null || namespace.isBlank() || namespace.equals(".") || namespace.equals("..")
+                || namespace.contains("/") || namespace.contains("\\")) {
+            throw new IllegalArgumentException("Invalid resource namespace " + namespace);
+        }
         namespaces.add(namespace);
     }
 
-    /**
-     * Allows loading JSON language files under a specific namespace
-     */
+    /** @deprecated All registered namespaces support JSON and legacy language files. */
+    @Deprecated(since = "4.0.0")
     @Environment(EnvType.CLIENT)
     public static void ableToJsonLang(String namespace) {
-        namespaces.add(namespace);
+        addResourcePackDomain(namespace);
     }
 
     public static Set<String> getNamespaces() {
         return namespaces;
     }
 
+    /** @deprecated Use getNamespaces(). */
+    @Deprecated(since = "4.0.0")
     public static Set<String> getJsonNamespaces() {
-        return namespaces;
+        return getNamespaces();
     }
 }

@@ -13,7 +13,8 @@ import net.fabricmc.loader.impl.discovery.ModResolutionException;
 import net.fabricmc.loader.impl.metadata.LoaderModMetadata;
 import net.fabricmc.loader.impl.util.SystemProperties;
 import net.xiaoyu233.fml.config.ConfigRegistry;
-import net.xiaoyu233.fml.config.Configs;
+import net.xiaoyu233.fml.config.LoaderConfig;
+import net.xiaoyu233.fml.config.ModConfig;
 import net.xiaoyu233.fml.relaunch.Launch;
 import net.xiaoyu233.fml.relaunch.ModEntrypoints;
 import net.xiaoyu233.fml.util.Constants;
@@ -33,7 +34,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 public final class FishLoader {
-   public static final File CONFIG_DIR = new File("config");
+   public static final File CONFIG_DIR = ModConfig.DIRECTORY.toFile();
    public static final String VERSION = Constants.VERSION;
    private static final String MOD_ID = Constants.MOD_ID;
    public static final Logger LOGGER = LogManager.getLogger(MOD_ID);
@@ -42,7 +43,8 @@ public final class FishLoader {
    private static final EntrypointManager entrypoints = new EntrypointManager();
    private static boolean isServer;
    private static final List<ConfigRegistry> ALL_REGISTRIES = new ArrayList<>();
-   public static final ConfigRegistry CONFIG_REGISTRY = new ConfigRegistry(Configs.CONFIG, Configs.CONFIG_FILE);
+   @Deprecated(since = "4.0.0")
+   public static final ConfigRegistry CONFIG_REGISTRY = LoaderConfig.legacyRegistry();
    private static final AccessWidener accessWidener = new AccessWidener();
    private static Path gameJarPath;
    private static boolean frozen;
@@ -55,18 +57,26 @@ public final class FishLoader {
       }
    }
 
-   public static void addConfigRegistry(ConfigRegistry configRegistry) {
-      if (!ALL_REGISTRIES.contains(configRegistry)) {
-         ALL_REGISTRIES.add(configRegistry);
+   /** @deprecated Use ModConfig.register() or ModInitializer.createModConfig(). */
+   @Deprecated(since = "4.0.0")
+   public static synchronized void addConfigRegistry(ConfigRegistry configRegistry) {
+      Path path = configRegistry.getPathToConfigFile().toPath().toAbsolutePath().normalize();
+      for (ConfigRegistry existing : ALL_REGISTRIES) {
+         if (existing.equals(configRegistry)) return;
+         if (existing.getPathToConfigFile().toPath().toAbsolutePath().normalize().equals(path)) {
+            throw new IllegalArgumentException("Two configuration schemas target " + path);
+         }
       }
+      ALL_REGISTRIES.add(configRegistry);
    }
 
-   public static List<ConfigRegistry> getAllConfigRegistries() {
-      return ALL_REGISTRIES;
+   @Deprecated(since = "4.0.0")
+   public static synchronized List<ConfigRegistry> getAllConfigRegistries() {
+      return List.copyOf(ALL_REGISTRIES);
    }
 
    public static void reloadAllConfigs() {
-      for (ConfigRegistry configRegistry : ALL_REGISTRIES) {
+      for (ConfigRegistry configRegistry : getAllConfigRegistries()) {
          configRegistry.reloadConfig();
       }
    }
@@ -174,7 +184,7 @@ public final class FishLoader {
    }
 
    public static void loadConfig() {
-      Configs.loadConfig();
+      LoaderConfig.INSTANCE.register();
    }
 
    public static void setup(Path gameJarPath) throws ModResolutionException {
@@ -184,6 +194,7 @@ public final class FishLoader {
       var discovery = new ModDiscovery(CONFIG_DIR.toPath(), MOD_DIR.toPath(),
               Path.of(Launch.minecraftHome, ".fml", "nestedMods"), IS_DEVELOPMENT, getEnvironmentType());
       mods = new ModRegistry(discovery.resolve(Launch.knotLoader, Launch.arguments, getBuiltinMods()));
+      if (!isServer) ModResourceManager.initialize(mods.all());
       MixinBootstrapper.prepare();
    }
 

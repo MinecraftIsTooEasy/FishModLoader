@@ -3,7 +3,7 @@ package net.xiaoyu233.fml.reload.transform.fix;
 import net.minecraft.Entity;
 import net.minecraft.EntityItem;
 import net.minecraft.World;
-import net.xiaoyu233.fml.config.Configs;
+import net.xiaoyu233.fml.config.LoaderConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -31,7 +31,7 @@ public abstract class FixTNT extends Entity {
             )
     )
     private void injectCancelExplosionCopy(CallbackInfoReturnable<Boolean> callback) {
-        if (Configs.Fix.TNT_FIX.get() && this.isExploded) {
+        if (LoaderConfig.TNT_FIX.get() && this.isExploded) {
             this.setDead();
             this.tryRemoveFromWorldUniques();
             callback.setReturnValue(true);

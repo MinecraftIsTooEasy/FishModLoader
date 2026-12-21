@@ -325,3 +325,15 @@ tasks.register('smokeRegistration', JavaExec) {
         }
     }
 }
+
+tasks.register('smokeResources', JavaExec) {
+    group = 'verification'
+    dependsOn shadowJar, smokeTestClasses
+    workingDir = layout.buildDirectory.dir('smoke/resources').get().asFile
+    classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, configurations.launchLibs)
+    mainClass = 'smoke.ResourceProbe'
+    systemProperty 'java.awt.headless', 'true'
+    systemProperty 'minecraft.path', runConfig.localJar.absolutePath
+    systemProperty 'fabric.addMods', files('src/smokeTest/resourcesMod', 'src/smokeTest/resourcesOverride').asPath
+    doFirst { workingDir.mkdirs() }
+}

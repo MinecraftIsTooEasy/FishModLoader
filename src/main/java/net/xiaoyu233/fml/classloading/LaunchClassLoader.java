@@ -2,7 +2,7 @@ package net.xiaoyu233.fml.classloading;
 
 import net.xiaoyu233.fml.asm.IClassNameTransformer;
 import net.xiaoyu233.fml.asm.IClassTransformer;
-import net.xiaoyu233.fml.config.Configs;
+import net.xiaoyu233.fml.config.LoaderConfig;
 import net.xiaoyu233.fml.util.*;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
@@ -33,11 +33,11 @@ public class LaunchClassLoader extends URLClassLoader {
    public static final int BUFFER_SIZE = 4096;
    private final List<URL> sources;
    private final ClassLoader parent = this.getClass().getClassLoader();
-   private static final boolean DEBUG = Boolean.parseBoolean(System.getProperty("legacy.debugClassLoading", "false")) || Configs.Debug.DEBUG.get();
+   private static final boolean DEBUG = Boolean.parseBoolean(System.getProperty("legacy.debugClassLoading", "false")) || LoaderConfig.DEBUG.get();
 
    static {
-      DEBUG_FINER = DEBUG && (Boolean.parseBoolean(System.getProperty("legacy.debugClassLoadingFiner", "false")) || Configs.Debug.PRINT_CLASSLOAD_INFO.get());
-      DEBUG_SAVE = DEBUG && (Boolean.parseBoolean(System.getProperty("legacy.debugClassLoadingSave", "true")) || Configs.Debug.DumpClass.DUMP_CLASS.get());
+      DEBUG_FINER = DEBUG && (Boolean.parseBoolean(System.getProperty("legacy.debugClassLoadingFiner", "false")) || LoaderConfig.PRINT_CLASSLOAD_INFO.get());
+      DEBUG_SAVE = DEBUG && (Boolean.parseBoolean(System.getProperty("legacy.debugClassLoadingSave", "true")) || LoaderConfig.DUMP_CLASS.get());
       tempFolder = null;
    }
 
@@ -88,7 +88,7 @@ public class LaunchClassLoader extends URLClassLoader {
       this.addClassLoaderExclusion("sun.");
       this.addClassLoaderExclusion("javax.");
       if (DEBUG_SAVE) {
-         tempFolder = Configs.Debug.DumpClass.DUMP_PATH.get();
+         tempFolder = LoaderConfig.DUMP_PATH.get();
          LogWrapper.info("DEBUG_SAVE Enabled, saving all classes to \"%s\"", tempFolder.getAbsolutePath().replace('\\', '/'));
          tempFolder.mkdirs();
       }

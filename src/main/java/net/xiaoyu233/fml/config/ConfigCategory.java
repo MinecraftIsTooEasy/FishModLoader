@@ -8,6 +8,7 @@ import javax.annotation.Nonnull;
 import java.util.ArrayList;
 import java.util.List;
 
+@Deprecated(since = "4.0.0")
 public class ConfigCategory extends Config {
     protected String comment = null;
     private final List<Config> child = new ArrayList<>();

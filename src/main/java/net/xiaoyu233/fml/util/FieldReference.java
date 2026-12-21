@@ -3,8 +3,9 @@ package net.xiaoyu233.fml.util;
 import java.util.Objects;
 import java.util.function.Supplier;
 
+@Deprecated(since = "4.0.0")
 public class FieldReference<T> implements Supplier<T> {
-    private T value;
+    private volatile T value;
 
     public FieldReference(T defaultValue){
         this.value = defaultValue;

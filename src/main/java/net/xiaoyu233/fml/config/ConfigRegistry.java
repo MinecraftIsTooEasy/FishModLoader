@@ -1,21 +1,22 @@
 package net.xiaoyu233.fml.config;
 
 import com.google.common.base.Objects;
-import net.xiaoyu233.fml.FishLoader;
+import com.google.gson.JsonElement;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
+@Deprecated(since = "4.0.0")
 public class ConfigRegistry {
     private final File pathToConfigFile;
-    private final File configFile;
     private final ConfigRoot root;
     private Runnable reloadRun = () -> {};
 
     public ConfigRegistry(ConfigRoot root, File pathToConfigFile) {
         this.root = root;
-        this.configFile = pathToConfigFile;
-        this.pathToConfigFile = new File(FishLoader.CONFIG_DIR,pathToConfigFile.toString());
+        this.pathToConfigFile = new File(ModConfig.DIRECTORY.toFile(), pathToConfigFile.toString());
     }
 
     public ConfigRegistry setReloadRun(Runnable reloadRun) {
@@ -45,11 +46,34 @@ public class ConfigRegistry {
     }
 
     public void saveConfig() throws IOException {
-        ConfigFile.save(pathToConfigFile.toPath(), root.write());
+        var edits = new LinkedHashMap<Config, JsonElement>();
+        collect(root, edits);
+        root.apply(pathToConfigFile.toPath(), edits, true);
     }
 
-    public void reloadConfig(){
-        this.root.readFromFile(configFile);
-        this.reloadRun.run();
+    private static void collect(ConfigCategory category, Map<Config, JsonElement> edits) {
+        for (Config child : category.getChild()) {
+            if (child instanceof ConfigCategory group) collect(group, edits);
+            else if (child instanceof ConfigEntry<?> entry) {
+                JsonElement encoded = entry.write();
+                edits.put(entry, encoded.isJsonObject() ? encoded.getAsJsonObject().get("value") : encoded);
+            } else {
+                edits.put(child, child.write());
+            }
+        }
     }
+
+    public ConfigLoadResult saveEdits(Map<ConfigEntry<?>, JsonElement> edits) throws IOException {
+        ConfigLoadResult result = root.apply(pathToConfigFile.toPath(), edits, true);
+        reloadRun.run();
+        return result;
+    }
+
+    ConfigLoadResult load() {
+        ConfigLoadResult result = root.load(pathToConfigFile.toPath());
+        if (result.successful()) reloadRun.run();
+        return result;
+    }
+
+    public void reloadConfig() { load(); }
 }

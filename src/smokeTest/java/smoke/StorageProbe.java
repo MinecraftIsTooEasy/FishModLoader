@@ -2,6 +2,11 @@ package smoke;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.xiaoyu233.fml.FishLoader;
+import net.xiaoyu233.fml.config.Configs;
+import net.xiaoyu233.fml.config.LoaderConfig;
+import net.xiaoyu233.fml.config.ModConfig;
+import net.xiaoyu233.fml.config.ValueCodec;
 import net.xiaoyu233.fml.config.ConfigCategory;
 import net.xiaoyu233.fml.config.ConfigEntry;
 import net.xiaoyu233.fml.config.ConfigRegistry;
@@ -15,6 +20,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
@@ -22,6 +29,7 @@ import java.util.jar.JarOutputStream;
 public final class StorageProbe {
     public static void main(String[] args) throws IOException {
         checkConfig();
+        checkModConfig();
         checkCache();
         System.out.println("Config and mapped JAR checks passed");
     }
@@ -54,8 +62,85 @@ public final class StorageProbe {
             throw new AssertionError("Lost configuration data during save");
         }
 
+        var callbacks = new AtomicInteger();
+        registry.setReloadRun(callbacks::incrementAndGet);
+        Files.writeString(file, """
+                {"group":{"number":17,"limit":1.5}}
+                """);
+        registry.reloadConfig();
+        if (number.get() != 8 || limit.get() != 10 || callbacks.get() != 0) throw new AssertionError("Partial legacy reload");
         checkProtectedConfig(file, registry, "[1]");
         checkProtectedConfig(file, registry, "{\"config_version\":3}");
+    }
+
+    private enum Mode { NORMAL, STRICT }
+
+    private static void checkModConfig() throws IOException {
+        var callbacks = new AtomicInteger();
+        var config = ModConfig.create("test/settings.json", 1).onReload(callbacks::incrementAndGet);
+        var count = config.define("server.count", 3L, ValueCodec.LONG);
+        var enabled = config.define("server.enabled", true, ValueCodec.BOOLEAN).comment("Enabled");
+        var mode = config.define("mode", Mode.NORMAL, ValueCodec.ofEnum(Mode.class)).requiresRestart();
+        var list = config.define("names", List.of("one"), ValueCodec.STRINGS);
+        var range = config.define("range", 1, ValueCodec.intRange(0, 10));
+        var custom = config.define("custom", 1, new ValueCodec<Integer>(
+                json -> json.getAsJsonObject().get("n").getAsInt(),
+                n -> { var object = new JsonObject(); object.addProperty("n", n); return object; }));
+        Path path = config.path();
+        Files.createDirectories(path.getParent());
+        Files.writeString(path, "{");
+        if (config.register().successful() || count.get() != 3 || callbacks.get() != 0
+                || !Files.readString(path).equals("{")) throw new AssertionError("First load defaults");
+        Files.writeString(path, """
+                {"server":{"count":9007199254740993,"enabled":false},"other":42}
+                """);
+        if (!config.reload().rewritten() || count.get() != 9007199254740993L || enabled.get()
+                || callbacks.get() != 1 || config.reload().rewritten()) throw new AssertionError("Config migration");
+        String broken = """
+                {"server":{"count":99,"enabled":"false"}}
+                """;
+        Files.writeString(path, broken);
+        var failure = config.reload();
+        if (failure.successful() || !failure.error().getMessage().contains("server.enabled")
+                || count.get() != 9007199254740993L || callbacks.get() != 2) throw new AssertionError("Partial reload");
+        try {
+            config.save(count, 40L);
+            throw new AssertionError("Saved over invalid settings");
+        } catch (IllegalArgumentException expected) {
+            if (!Files.readString(path).equals(broken) || count.get() != 9007199254740993L) throw expected;
+        }
+        Files.writeString(path, "{\"other\":42}");
+        config.reload();
+        config.save(range, 55);
+        if (range.get() != 10) throw new AssertionError("Range not enforced");
+        config.save(count, 9007199254740992L);
+        if (!config.save(count, 9007199254740993L).rewritten() || !config.reload().successful()
+                || count.get() != 9007199254740993L) throw new AssertionError("Long precision lost");
+        config.save(custom, 7);
+        config.save(list, List.of("two", "three"));
+        if (!config.save(mode, Mode.STRICT).restartRequired() || mode.get() != Mode.NORMAL
+                || mode.savedValue() != Mode.STRICT || !config.reload().restartRequired()
+                || custom.get() != 7 || !list.get().equals(List.of("two", "three"))
+                || !Files.readString(path).contains("\"other\": 42")) throw new AssertionError("Saved settings");
+        var nextLaunch = ModConfig.create("test/settings.json", 1);
+        var nextMode = nextLaunch.define("mode", Mode.NORMAL, ValueCodec.ofEnum(Mode.class)).requiresRestart();
+        if (!nextLaunch.reload().successful() || nextMode.get() != Mode.STRICT) throw new AssertionError("Restart lost");
+        try {
+            nextLaunch.register();
+            throw new AssertionError("Duplicate registration accepted");
+        } catch (IllegalArgumentException expected) {
+            if (!expected.getMessage().contains("settings.json")) throw expected;
+        }
+        Configs.Client.FPS_LIMIT.set(92);
+        if (LoaderConfig.FPS_LIMIT.get() != 92 || Configs.CONFIG != FishLoader.CONFIG_REGISTRY.getRoot()) {
+            throw new AssertionError("Legacy settings disconnected");
+        }
+        try {
+            FishLoader.getAllConfigRegistries().clear();
+            throw new AssertionError("Mutable registry snapshot");
+        } catch (UnsupportedOperationException expected) {
+            // Snapshot is read-only.
+        }
     }
 
     private static void checkProtectedConfig(Path file, ConfigRegistry registry, String original) throws IOException {

@@ -3,6 +3,9 @@ package net.xiaoyu233.fml.config;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.Strictness;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import net.xiaoyu233.fml.util.FileSystemUtil;
 
 import java.io.IOException;
@@ -14,33 +17,11 @@ final class ConfigFile {
 
     static JsonObject read(Path file) throws IOException {
         if (Files.notExists(file)) return new JsonObject();
-        try (var reader = Files.newBufferedReader(file)) {
+        try (var reader = new JsonReader(Files.newBufferedReader(file))) {
+            reader.setStrictness(Strictness.STRICT);
             JsonElement parsed = JsonParser.parseReader(reader);
-            if (!parsed.isJsonObject()) throw new IOException("Expected a JSON object in " + file);
+            if (!parsed.isJsonObject() || reader.peek() != JsonToken.END_DOCUMENT) throw new IOException("Expected a JSON object in " + file);
             return parsed.getAsJsonObject();
-        }
-    }
-
-    static void save(Path file, JsonObject settings) throws IOException {
-        JsonObject existing = read(file);
-        JsonElement version = existing.get(ConfigRoot.CONFIG_VERSION_NAME);
-        if (version != null && version.getAsInt() > settings.get(ConfigRoot.CONFIG_VERSION_NAME).getAsInt()) {
-            throw new IOException("Cannot overwrite a newer configuration in " + file);
-        }
-        merge(existing, settings);
-        write(file, existing);
-    }
-
-    private static void merge(JsonObject existing, JsonObject settings) {
-        for (var entry : settings.entrySet()) {
-            String key = entry.getKey();
-            JsonElement old = existing.get(key);
-            JsonElement value = entry.getValue();
-            if (old != null && old.isJsonObject() && value.isJsonObject()) {
-                merge(old.getAsJsonObject(), value.getAsJsonObject());
-            } else {
-                existing.add(key, value);
-            }
         }
     }
 

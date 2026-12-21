@@ -1,53 +1,50 @@
 package net.xiaoyu233.fml.reload.transform.client;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.DefaultResourcePack;
 import net.minecraft.ResourceLocation;
+import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.ModResourceManager;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 
+import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
 import java.util.Set;
 
 @Mixin(DefaultResourcePack.class)
 public abstract class DefaultResourcePackMixin {
-    @WrapOperation(
-            method = "getInputStream",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/DefaultResourcePack;getResourceStream(Lnet/minecraft/ResourceLocation;)Ljava/io/InputStream;"
-            )
-    )
-    private InputStream wrapFixLanguageLoad(DefaultResourcePack instance, ResourceLocation resourceLocation, Operation<InputStream> original) {
-        String resourceDomain = resourceLocation.getResourceDomain();
-        String resourcePath = resourceLocation.getResourcePath();
-        if (resourcePath.contains(".lang") && (resourceDomain.equals("minecraft") || resourceDomain.equals("legacy") ||
-                resourceDomain.equals("objects") || resourceDomain.equals("virtual") || resourceDomain.equals("indexes"))) {
-            if (!resourcePath.contains("en_US")) {
-                return null;
-            }
-        }// deal with vanilla lang reading, it works though idk why
-        return original.call(instance, resourceLocation);
-    }
+    @Shadow @Final private Map<?, ?> mapResourceFiles;
 
-    @Inject(method = "<clinit>", at = @At("RETURN"))
-    private static void addDefaultResourceDomain(CallbackInfo ci) {
-        ModResourceManager.getNamespaces().add("minecraft");
-        ModResourceManager.getNamespaces().add("fishmodloader");
+    // Classpath lookups can return a mod's file a second time as a vanilla resource.
+    @Unique
+    private Path fishloader$gameFile(ResourceLocation location) {
+        String domain = location.getResourceDomain();
+        String path = location.getResourcePath();
+        if (!domain.equals("minecraft")) return null;
+        // MITE gets localized vanilla .lang files from the external asset directory.
+        if (path.endsWith(".lang") && !path.contains("en_US")) return null;
+        return FishLoader.getModContainer("minecraft").orElseThrow().findPath("assets/minecraft/" + path).orElse(null);
     }
 
     @Overwrite
-    private InputStream getResourceStream(ResourceLocation resourceLocation) {
-        return DefaultResourcePack.class.getResourceAsStream("/assets/" + resourceLocation.getResourceDomain() + "/" + resourceLocation.getResourcePath());
+    private InputStream getResourceStream(ResourceLocation location) throws IOException {
+        Path path = fishloader$gameFile(location);
+        return path == null ? null : Files.newInputStream(path);
     }
 
     @Overwrite
-    public Set<?> getResourceDomains() {
+    public boolean resourceExists(ResourceLocation location) {
+        return mapResourceFiles.containsKey(location.toString()) || fishloader$gameFile(location) != null;
+    }
+
+    @Overwrite
+    public Set<String> getResourceDomains() {
         return ModResourceManager.getNamespaces();
     }
 }

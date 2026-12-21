@@ -1,10 +1,14 @@
 # FishLoader
 
 ### v4.0.0
+* 新增 `ModConfig`、`ConfigValue`、`ValueCodec` 和 `ModInitializer.createModConfig()`。旧配置接口保留并标记弃用，内置配置迁移到 `LoaderConfig`，原文件名和键名不变。
+* 配置支持自定义编解码、枚举、长整数、字符串列表和重启生效选项。读取失败时保留上一次有效值，首次失败使用默认值，跳过重载回调。布尔值和数字请使用对应的 JSON 类型。
+* **资源包迁移** 请将 `assets/fishmodloader/` 下的内容移至 `assets/fishloader/`。旧 ID 仍可用于依赖声明。
+* 客户端自动注册模组主 ID，保留手动注册。资源按模组解析顺序接入游戏的资源包列表，支持独立 JSON 翻译、语言回退及资源包覆盖。
 * 新增 `FishLoader.getLifecyclePhase()`，可查询内置入口的初始化进度。重复调用、重入和错误端的初始化会被拒绝。
 * FishLoader 分发注册事件时会汇总监听器异常，在本轮分发结束后抛出。语言重载等运行时事件仍记录异常并继续分发。
 * 修复 `BlockRegistryEvent.registerBlock` 忽略自定义名称的问题，补充实体和数据包注册冲突的诊断信息。
-* 项目和主类更名为 `FishLoader`，旧入口 `FishModLoader` 已弃用。保留原有模组 ID、配置文件名和联机协议。
+* 项目和主类更名为 `FishLoader`，旧入口 `FishModLoader` 已弃用。旧模组 ID 作为别名保留，配置文件名和联机协议不变。
 * 加入了`IdAllocator`类
   + 可运用于方块、物品、实体、附魔、状态效果、成就、生物群系、维度、世界类型、数据包、村民职业
     - 其余id暂不考虑修改(待商榷)
@@ -27,7 +31,7 @@
 * 加入了Fabric模组支持，但能正常加载的仅限不依赖于Minecraft本体的极少数模组
 * 修复了`类文件输出目录`的默认配置在非Windows系统路径错误的问题
 * 修复了找不到json格式语言文件报错的问题
-  + 加入ModResourceManager.ableToJsonLang(namespace)用于允许哪些namespace使用json格式语言文件
+  + 所有已注册的命名空间默认支持 JSON 语言文件，`ModResourceManager.ableToJsonLang(namespace)` 已弃用。
 * MITE可被识别为一个单独的mod，版本为版本号去除“R” ~~~什么vR196~~~
 * 清理部分历史残留
 

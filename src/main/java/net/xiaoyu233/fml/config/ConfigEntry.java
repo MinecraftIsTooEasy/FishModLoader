@@ -2,13 +2,15 @@ package net.xiaoyu233.fml.config;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.util.FieldReference;
 import org.apache.commons.lang3.Range;
 
 import javax.annotation.Nonnull;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
+@Deprecated(since = "4.0.0")
 public class ConfigEntry<T> extends Config {
     protected final Codec<T> codec;
     protected final FieldReference<T> configRef;
@@ -68,36 +70,39 @@ public class ConfigEntry<T> extends Config {
         return defaultValue;
     }
 
+    boolean restartOnly;
+    private volatile T pending;
+
+    public boolean requiresRestart() { return restartOnly; }
+    public T storedValue() { return pending == null ? getCurrentValue() : pending; }
+
+    void resetDefault() { setCurrentValue(defaultValue); }
+
+    T normalize(T value) { return value; }
+
+    JsonElement prepare(JsonElement json, JsonElement edit, boolean firstLoad, List<Runnable> changes) {
+        JsonObject wrapper = json != null && json.isJsonObject() ? json.getAsJsonObject() : null;
+        JsonElement raw = wrapper == null ? json : wrapper.get("value");
+        if (json != null && (raw == null || raw.isJsonNull())) throw new IllegalArgumentException("Missing value");
+        T previous = json == null ? defaultValue : codec.read(raw);
+        T value = normalize(edit == null ? previous : codec.read(edit));
+        changes.add(() -> {
+            if (firstLoad || !restartOnly) setCurrentValue(value);
+            pending = restartOnly && !Objects.equals(getCurrentValue(), value) ? value : null;
+        });
+        if (wrapper == null) return writeWithValue(value);
+        if (comment != null) wrapper.addProperty("_comment", comment);
+        wrapper.add("value", codec.write(value));
+        return wrapper;
+    }
+
     @Nonnull
     @Override
     public Config.ReadResult read(JsonElement json) {
-        if (json == null || json.isJsonNull()) {
-            setCurrentValue(defaultValue);
-            return ReadResult.ofChanged(writeDefault());
-        }
-
-        JsonObject wrapper = json.isJsonObject() ? json.getAsJsonObject() : null;
-        T decoded;
-        try {
-            decoded = codec.read(wrapper == null ? json : wrapper.get("value"));
-            setCurrentValue(decoded);
-        } catch (RuntimeException e) {
-            FishLoader.LOGGER.error("Cannot read config entry " + getName(), e);
-            setCurrentValue(defaultValue);
-            return ReadResult.ofChanged(writeDefault());
-        }
-
-        boolean clamped = !Objects.equals(decoded, getCurrentValue());
-        if (wrapper != null && comment != null) {
-            JsonElement previous = wrapper.get("_comment");
-            if (!clamped && previous != null && previous.isJsonPrimitive() && comment.equals(previous.getAsString())) {
-                return ReadResult.NO_CHANGE;
-            }
-            wrapper.addProperty("_comment", comment);
-            if (clamped) wrapper.add("value", codec.write(getCurrentValue()));
-            return ReadResult.ofChanged(wrapper);
-        }
-        return clamped || wrapper != null || comment != null ? ReadResult.ofChanged(write()) : ReadResult.NO_CHANGE;
+        var changes = new ArrayList<Runnable>();
+        JsonElement result = prepare(json == null ? null : json.deepCopy(), null, true, changes);
+        changes.forEach(Runnable::run);
+        return json != null && result.toString().equals(json.toString()) ? ReadResult.NO_CHANGE : ReadResult.ofChanged(result);
     }
 
     public ConfigEntry<T> withComment(String comment) {
@@ -112,16 +117,17 @@ public class ConfigEntry<T> extends Config {
 
     @Override
     public JsonElement write() {
-        return this.writeWithValue(this.configRef.get());
+        return this.writeWithValue(storedValue());
     }
 
     protected JsonElement writeWithValue(T value) {
-        if (this.comment != null) {
+        JsonElement encoded = this.codec.write(value);
+        if (this.comment != null || encoded.isJsonObject()) {
             JsonObject json = new JsonObject();
-            json.addProperty("_comment", this.comment);
-            json.add("value", this.codec.write(value));
+            if (comment != null) json.addProperty("_comment", comment);
+            json.add("value", encoded);
             return json;
         }
-        return this.codec.write(value);
+        return encoded;
     }
 }

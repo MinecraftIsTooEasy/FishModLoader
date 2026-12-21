@@ -1,0 +1,175 @@
+package smoke;
+
+import com.google.common.eventbus.Subscribe;
+import net.fabricmc.api.ModInitializer;
+import net.minecraft.DefaultResourcePack;
+import net.minecraft.Locale;
+import net.minecraft.MetadataSerializer;
+import net.minecraft.ResourceLocation;
+import net.minecraft.Resource;
+import net.minecraft.SimpleReloadableResourceManager;
+import net.minecraft.TextureMetadataSection;
+import net.minecraft.TextureMetadataSectionSerializer;
+import net.xiaoyu233.fml.FishLoader;
+import net.xiaoyu233.fml.ModResourceManager;
+import net.xiaoyu233.fml.config.ModConfig;
+import net.xiaoyu233.fml.config.ValueCodec;
+import net.xiaoyu233.fml.relaunch.Bootstrap;
+import net.xiaoyu233.fml.relaunch.ModEntrypoints;
+import net.xiaoyu233.fml.reload.event.LanguageResourceReloadEvent;
+import net.xiaoyu233.fml.reload.event.MITEEvents;
+import net.xiaoyu233.fml.reload.utils.LanguageLoader;
+
+import java.io.ByteArrayInputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+public final class ResourceProbe implements ModInitializer {
+    private static int loaded;
+    private final List<String> events = new ArrayList<>();
+
+    public static void main(String[] args) throws Exception {
+        Bootstrap.launch("smoke.ResourceProbe$Target", args, false);
+        System.out.println("Resource probe passed");
+    }
+
+    @Override
+    public Optional<ModConfig> createModConfig() {
+        ModConfig config = ModConfig.create("resources.json", 1);
+        config.define("general.enabled", true, ValueCodec.BOOLEAN);
+        return Optional.of(config.onReload(() -> loaded++));
+    }
+
+    @Override
+    public void onInitialize() {
+        if (loaded != 1 || !ModResourceManager.getNamespaces().contains("test_assets")) {
+            throw new AssertionError("New config hook or automatic namespace missing before main");
+        }
+        ModResourceManager.addResourcePackDomain("manual");
+    }
+
+    @Subscribe
+    public void reload(LanguageResourceReloadEvent event) {
+        events.add(event.languageKey());
+    }
+
+    public static final class Target {
+        public static void main(String[] args) throws Exception {
+            ModEntrypoints.initializeClient();
+            var domains = ModResourceManager.getNamespaces();
+            if (!domains.containsAll(List.of("minecraft", "fishloader", "test_assets", "manual"))
+                    || domains.contains("fishmodloader") || domains.contains("test_alias")
+                    || !FishLoader.hasMod("fishmodloader")) throw new AssertionError(domains);
+            var listener = new ResourceProbe();
+            MITEEvents.MITE_EVENT_BUS.register(listener);
+            var serializer = new MetadataSerializer();
+            serializer.registerMetadataSectionType(new TextureMetadataSectionSerializer(), TextureMetadataSection.class);
+            var manager = new SimpleReloadableResourceManager(serializer);
+            var defaults = new DefaultResourcePack(Files.createDirectories(Path.of("assets")).toFile());
+            var clear = manager.getClass().getDeclaredMethod("clearResources");
+            clear.setAccessible(true);
+            Locale locale = new Locale();
+            for (int i = 0; i < 2; i++) {
+                clear.invoke(manager);
+                manager.reloadResourcePack(defaults);
+                checkSingle(manager, "fishloader", "lang/en_US.lang");
+                checkSingle(manager, "test_assets", "lang/en_US.json");
+                checkSingle(manager, "manual", "lang/en_US.json");
+                checkShared(manager);
+                var player = new PlayerPack();
+                manager.reloadResourcePack(player);
+                if (((LanguageLoader.PackSource) manager).fishloader$getPacks().size() != 5) {
+                    throw new AssertionError("Stale pack sources");
+                }
+                locale.loadLocaleDataFiles(manager, List.of("en_US", "zh_CN"));
+                check(locale, "test.fallback", "English");
+                check(locale, "test.title", "本地翻译");
+                check(locale, "test.both", "新翻译");
+                check(locale, "test.format", "数值=%1$s");
+                check(locale, "test.pack", "player");
+                check(locale, "enchantment.slaying", "杀害");
+                check(locale, "test.manual", "Manual domain");
+                locale.loadLocaleDataFiles(manager, List.of("en_US"));
+                check(locale, "test.title", "JSON default");
+                check(locale, "enchantment.slaying", "Slaying");
+                if (i == 1) {
+                    player.invalidJson = true;
+                    locale.loadLocaleDataFiles(manager, List.of("en_US"));
+                    check(locale, "test.pack", "player");
+                }
+                if (player.open != 0) throw new AssertionError("Language streams leaked");
+            }
+            if (!listener.events.equals(List.of("en_US", "zh_CN", "en_US", "en_US", "zh_CN", "en_US", "en_US"))) {
+                throw new AssertionError(listener.events);
+            }
+        }
+
+        private static void checkShared(SimpleReloadableResourceManager manager) throws Exception {
+            var texture = new ResourceLocation("test_assets", "textures/example.txt", false);
+            if (!texture.exists()) throw new AssertionError("MITE cannot verify the mod asset");
+            var packs = ((LanguageLoader.PackSource) manager).fishloader$getPacks();
+            var names = packs.stream().map(net.minecraft.ResourcePack::getPackName)
+                    .filter(name -> name.startsWith("test_")).toList();
+            var expected = ModResourceManager.resourceSources().stream().map(mod -> mod.getMetadata().getId())
+                    .filter(name -> name.startsWith("test_")).toList();
+            if (!names.equals(expected) || names.size() != 2) throw new AssertionError(names);
+            var resources = manager.getAllResources(texture);
+            if (resources.size() != 2) throw new AssertionError("Expected two mod resources");
+            for (int index = 0; index < resources.size(); index++) {
+                Resource resource = (Resource) resources.get(index);
+                try (var stream = resource.getInputStream()) {
+                    String actual = new String(stream.readAllBytes(), StandardCharsets.UTF_8).strip();
+                    if (!actual.equals(names.get(index)) || !resource.hasMetadata()) throw new AssertionError(actual);
+                    TextureMetadataSection meta = (TextureMetadataSection) resource.getMetadata("texture");
+                    if (meta.getTextureBlur() != actual.equals("test_assets")) throw new AssertionError("Wrong metadata " + actual);
+                }
+            }
+            try (var stream = manager.getResource(texture).getInputStream()) {
+                String override = new String(stream.readAllBytes(), StandardCharsets.UTF_8).strip();
+                if (!override.equals(names.getLast())) throw new AssertionError(override);
+            }
+        }
+
+        private static void checkSingle(SimpleReloadableResourceManager manager, String domain, String file) throws Exception {
+            var id = new ResourceLocation(domain, file, false);
+            var resources = manager.getAllResources(id);
+            if (resources.size() != 1) throw new AssertionError("Duplicate " + id);
+            try (var all = ((Resource) resources.getFirst()).getInputStream();
+                 var single = manager.getResource(id).getInputStream()) {
+                if (all.read() != single.read()) throw new AssertionError(id);
+            }
+        }
+
+        private static void check(Locale locale, String key, String expected) {
+            String actual = locale.translateKey(key);
+            if (!expected.equals(actual)) throw new AssertionError(key + " expected " + expected + ", got " + actual);
+        }
+    }
+
+    private static final class PlayerPack implements net.minecraft.ResourcePack {
+        int open;
+        boolean invalidJson;
+        public String getPackName() { return "player"; }
+        public Set<String> getResourceDomains() { return Set.of("test_assets"); }
+        public net.minecraft.MetadataSection getPackMetadata(MetadataSerializer metadata, String key) { return null; }
+        public java.awt.image.BufferedImage getPackImage() { return null; }
+        public boolean resourceExists(ResourceLocation id) {
+            return id.getResourcePath().equals("lang/en_US.lang")
+                    || (invalidJson && id.getResourcePath().equals("lang/en_US.json"));
+        }
+        public InputStream getInputStream(ResourceLocation id) {
+            open++;
+            String data = id.getResourcePath().endsWith(".json")
+                    ? "{\"test.pack\":\"partial\",\"invalid\":[]}" : "test.pack=player";
+            return new ByteArrayInputStream(data.getBytes(StandardCharsets.UTF_8)) {
+                @Override public void close() { open--; }
+            };
+        }
+    }
+}

@@ -1,27 +1,24 @@
 package net.xiaoyu233.fml.config.editor;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import net.xiaoyu233.fml.config.*;
 
 import javax.swing.*;
-import javax.swing.text.DefaultFormatterFactory;
-import javax.swing.text.NumberFormatter;
 import javax.swing.tree.*;
 import java.awt.*;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
 import java.awt.event.MouseEvent;
-import java.io.File;
 import java.io.IOException;
-import java.text.DecimalFormat;
-import java.text.NumberFormat;
-import java.util.ArrayList;
 import java.util.EventObject;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.Map;
+import java.util.function.Supplier;
 
 public class ConfigEditor extends JFrame {
     private static final Font TREE_FONT = new Font("Default", Font.PLAIN,16);
-    private final List<Runnable> saveRuns = new ArrayList<>();
+    private final Map<ConfigRegistry, List<ConfigTreeNode>> nodes = new LinkedHashMap<>();
     private final int width = 600,height = 550;
     public ConfigEditor(List<ConfigRegistry> registries) {
         DefaultMutableTreeNode root = new DefaultMutableTreeNode("所有配置");
@@ -29,6 +26,8 @@ public class ConfigEditor extends JFrame {
             DefaultMutableTreeNode defaultMutableTreeNode = new DefaultMutableTreeNode("配置文件 " + registry.getPathToConfigFile().getName());
             root.add(defaultMutableTreeNode);
             this.addAllConfigs(registry.getRoot(),defaultMutableTreeNode);
+            nodes.put(registry, java.util.Collections.list(defaultMutableTreeNode.depthFirstEnumeration()).stream()
+                    .filter(ConfigTreeNode.class::isInstance).map(ConfigTreeNode.class::cast).toList());
         }
         TreeModel model = new DefaultTreeModel(root);
         JTree tree = new JTree(model);
@@ -38,7 +37,7 @@ public class ConfigEditor extends JFrame {
         tree.setCellRenderer(new DefaultTreeCellRenderer(){
             @Override
             public Component getTreeCellRendererComponent(JTree tree, Object value, boolean sel, boolean expanded, boolean leaf, int row, boolean hasFocus) {
-                if (!leaf){
+                if (!(value instanceof ConfigTreeNode)){
                     return super.getTreeCellRendererComponent(tree, value, sel, expanded, leaf, row, hasFocus);
                 }else {
                     EditingUnit editingUnit = ((ConfigTreeNode) value).editingUnit;
@@ -47,22 +46,9 @@ public class ConfigEditor extends JFrame {
                 }
             }
         });
-        tree.addFocusListener(new FocusAdapter() {
-            @Override
-            public void focusLost(FocusEvent e) {
-                super.focusLost(e);
-                Object lastSelectedPathComponent = tree.getLastSelectedPathComponent();
-                if (lastSelectedPathComponent instanceof ConfigTreeNode){
-                    Runnable saveChange = ((ConfigTreeNode) lastSelectedPathComponent).editingUnit.saveChange;
-                    if (!saveRuns.contains(saveChange)){
-                        saveRuns.add(saveChange);
-                    }
-                }
-            }
-        });
         JScrollPane scrollPane = new JScrollPane(tree);
         this.setLayout(new BorderLayout());
-        this.add(scrollPane,BorderLayout.NORTH);
+        this.add(scrollPane, BorderLayout.CENTER);
         this.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         Box optBox = Box.createHorizontalBox();
         JButton cancel = new JButton("取消");
@@ -74,7 +60,7 @@ public class ConfigEditor extends JFrame {
             Object lastSelectedPathComponent = tree.getLastSelectedPathComponent();
             if (lastSelectedPathComponent instanceof ConfigTreeNode){
                 ConfigTreeNode node = (ConfigTreeNode) lastSelectedPathComponent;
-                node.editingUnit.reloadValue.accept(node.getConfigEntry().getDefaultValue());
+                node.editingUnit.reset.run();
                 node.editingUnit.repaint();
                 tree.repaint();
             }
@@ -83,20 +69,37 @@ public class ConfigEditor extends JFrame {
         optBox.add(Box.createHorizontalGlue());
         JButton save = new JButton("保存并退出");
         save.addActionListener(e -> {
-            for (Runnable saveRun : this.saveRuns) {
-                saveRun.run();
-            }
+            if (tree.isEditing() && !tree.stopEditing()) return;
+            boolean restart = false;
+            Map<ConfigRegistry, Map<ConfigEntry<?>, JsonElement>> pending = new LinkedHashMap<>();
             for (ConfigRegistry registry : registries) {
                 try {
-                    registry.saveConfig();
+                    Map<ConfigEntry<?>, JsonElement> edits = new LinkedHashMap<>();
+                    for (ConfigTreeNode node : nodes.get(registry)) {
+                        EditingUnit unit = node.editingUnit;
+                        JsonElement value = unit.read.get();
+                        if (!value.toString().equals(unit.initial.toString())) edits.put(node.getConfigEntry(), value);
+                    }
+                    if (!edits.isEmpty()) pending.put(registry, edits);
+                } catch (RuntimeException ex) {
+                    JOptionPane.showMessageDialog(this, "输入无效 " + registry.getPathToConfigFile() + "\n" + ex.getMessage(),
+                            "保存失败", JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+            }
+            for (var registry : pending.keySet()) {
+                try {
+                    restart |= registry.saveEdits(pending.get(registry)).restartRequired();
+                    for (var node : nodes.get(registry)) {
+                        node.editingUnit.initial = node.editingUnit.read.get();
+                    }
                 } catch (IOException | RuntimeException ex) {
                     JOptionPane.showMessageDialog(this, "无法保存 " + registry.getPathToConfigFile() + "\n" + ex.getMessage(),
                             "保存失败", JOptionPane.ERROR_MESSAGE);
                     return;
                 }
-                registry.reloadConfig();
             }
-            JOptionPane.showMessageDialog(this,"保存成功,更改已生效!");
+            JOptionPane.showMessageDialog(this, restart ? "保存成功，部分更改将在重启后生效" : "保存成功");
             ConfigEditor.this.dispose();
         });
         optBox.add(save);
@@ -105,17 +108,8 @@ public class ConfigEditor extends JFrame {
         tree.setCellEditor(new DefaultCellEditor(new JTextField()){
 
             @Override
-            public void cancelCellEditing() {
-                super.cancelCellEditing();
-                Runnable saveChange = ((ConfigTreeNode) tree.getLastSelectedPathComponent()).editingUnit.saveChange;
-                if (!saveRuns.contains(saveChange)){
-                    saveRuns.add(saveChange);
-                }
-            }
-
-            @Override
             public Component getTreeCellEditorComponent(JTree tree, Object value, boolean isSelected, boolean expanded, boolean leaf, int row) {
-                if (!leaf){
+                if (!(value instanceof ConfigTreeNode)){
                     if (!expanded){
                         tree.expandPath(tree.getSelectionPath());
                     }else {
@@ -134,9 +128,7 @@ public class ConfigEditor extends JFrame {
                             ((MouseEvent)anEvent).getY());
                     if (path!=null) {
                         Object value = path.getLastPathComponent();
-                        TreeModel treeModel = tree.getModel();
-                        boolean leaf = treeModel.isLeaf(value);
-                        if (!leaf){
+                        if (!(value instanceof ConfigTreeNode)){
                             if ( ((MouseEvent) anEvent).getClickCount() >= 1) {
                                 if (tree.isExpanded(path)) {
                                     tree.collapsePath(path);
@@ -153,14 +145,6 @@ public class ConfigEditor extends JFrame {
                 return true;
             }
 
-            @Override
-            public boolean stopCellEditing() {
-                Runnable saveChange = ((ConfigTreeNode) tree.getLastSelectedPathComponent()).editingUnit.saveChange;
-                if (!saveRuns.contains(saveChange)){
-                    saveRuns.add(saveChange);
-                }
-                return super.stopCellEditing();
-            }
         });
         DisplayMode displayMode = this.getGraphicsConfiguration().getDevice().getDisplayMode();
         this.setBounds((displayMode.getWidth() - this.width) / 2,(displayMode.getHeight() - this.height) / 2,this.width,this.height);
@@ -197,94 +181,46 @@ public class ConfigEditor extends JFrame {
 
         @Override
         public String toString() {
-            return configEntry.getComment();
+            return configEntry.getComment() == null ? configEntry.getName() : configEntry.getComment();
         }
     }
 
 
 
     static class EditingUnit extends Box{
-        private Consumer<Object> reloadValue = (t) -> {};
-        private Runnable saveChange = () -> {};
+        private JsonElement initial;
+        private final Supplier<JsonElement> read;
+        private final Runnable reset;
 
-        private EditingUnit(ConfigTreeNode value) {
+        private EditingUnit(ConfigTreeNode node) {
             super(BoxLayout.X_AXIS);
-            ConfigEntry<?> configEntry = value.getConfigEntry();
-            JLabel comp1 = new JLabel(configEntry.getComment());
-            comp1.setFont(TREE_FONT);
-            this.add(comp1);
-            this.add(Box.createHorizontalGlue());
-            JComponent comp = getSuitableEditComponent(configEntry);
-            comp.setFont(TREE_FONT);
-            this.add(comp);
+            ConfigEntry<?> entry = node.getConfigEntry();
+            JLabel label = new JLabel(node + (entry.requiresRestart() ? "（重启生效）" : ""));
+            label.setFont(TREE_FONT);
+            add(label);
+            add(Box.createHorizontalGlue());
+            initial = unwrap(entry.write());
+            JsonElement fallback = unwrap(entry.writeDefault());
+            JComponent input;
+            if (initial.isJsonPrimitive() && initial.getAsJsonPrimitive().isBoolean()) {
+                JCheckBox box = new JCheckBox();
+                box.setSelected(initial.getAsBoolean());
+                read = () -> new JsonPrimitive(box.isSelected());
+                reset = () -> box.setSelected(fallback.getAsBoolean());
+                input = box;
+            } else {
+                boolean string = initial.isJsonPrimitive() && initial.getAsJsonPrimitive().isString();
+                JTextField field = new JTextField(string ? initial.getAsString() : initial.toString(), 16);
+                read = () -> string ? new JsonPrimitive(field.getText()) : JsonParser.parseString(field.getText());
+                reset = () -> field.setText(string ? fallback.getAsString() : fallback.toString());
+                input = field;
+            }
+            input.setFont(TREE_FONT);
+            add(input);
         }
 
-        @SuppressWarnings("unchecked")
-        private JComponent getSuitableEditComponent(ConfigEntry<?> configEntry){
-            Codec<?> codec = configEntry.getCodec();
-            if (codec == Codec.BOOLEAN) {
-                ConfigEntry<Boolean> newEntry = (ConfigEntry<Boolean>) configEntry;
-                JCheckBox jCheckBox = new JCheckBox();
-                jCheckBox.setBorderPaintedFlat(true);
-                jCheckBox.setSelected((Boolean) configEntry.getCurrentValue());
-                jCheckBox.setPreferredSize(new Dimension(20,jCheckBox.getHeight()));
-                jCheckBox.setBackground(new Color(253, 253, 254, 255));
-                saveChange = () -> newEntry.setCurrentValue(jCheckBox.isSelected());
-                reloadValue = (value) -> jCheckBox.setSelected((Boolean) value);
-                return jCheckBox;
-            }
-            if (codec == Codec.DOUBLE || codec == Codec.FLOAT){
-                JFormattedTextField jFormattedTextField = new JFormattedTextField(configEntry.getCurrentValue());
-                DefaultFormatterFactory defaultFormatterFactory = new DefaultFormatterFactory();
-                NumberFormat numberInstance = DecimalFormat.getNumberInstance();
-                numberInstance.setGroupingUsed(false);
-                NumberFormatter atf = new NumberFormatter(numberInstance);
-                atf.setAllowsInvalid(false);
-                atf.setCommitsOnValidEdit(true);
-                defaultFormatterFactory.setDefaultFormatter(atf);
-                jFormattedTextField.setFormatterFactory(defaultFormatterFactory);
-                Dimension preferredSize = jFormattedTextField.getPreferredSize();
-                preferredSize.setSize(preferredSize.getWidth() + 40,preferredSize.getHeight());
-                jFormattedTextField.setPreferredSize(preferredSize);
-                if (codec == Codec.DOUBLE){
-                    saveChange = () -> ((ConfigEntry<Double>) configEntry).setCurrentValue(((Number) jFormattedTextField.getValue()).doubleValue());
-                }else {
-                    saveChange = () -> ((ConfigEntry<Float>) configEntry).setCurrentValue((((Number) jFormattedTextField.getValue())).floatValue());
-                }
-                reloadValue = jFormattedTextField::setValue;
-                return jFormattedTextField;
-            }
-            if (codec == Codec.INTEGER){
-                JFormattedTextField jFormattedTextField = new JFormattedTextField(configEntry.getCurrentValue());
-                DefaultFormatterFactory defaultFormatterFactory = new DefaultFormatterFactory();
-                NumberFormat integerInstance = DecimalFormat.getIntegerInstance();
-                integerInstance.setGroupingUsed(false);
-                NumberFormatter atf = new NumberFormatter(integerInstance);
-                atf.setAllowsInvalid(false);
-                atf.setCommitsOnValidEdit(true);
-                defaultFormatterFactory.setDefaultFormatter(atf);
-                jFormattedTextField.setFormatterFactory(defaultFormatterFactory);
-                Dimension preferredSize = jFormattedTextField.getPreferredSize();
-                preferredSize.setSize(preferredSize.getWidth() + 40,preferredSize.getHeight());
-                jFormattedTextField.setPreferredSize(preferredSize);
-                saveChange = () -> ((ConfigEntry<Integer>) configEntry).setCurrentValue(((Number) jFormattedTextField.getValue()).intValue());
-                reloadValue = jFormattedTextField::setValue;
-                return jFormattedTextField;
-            }
-            if (codec == Codec.STRING || codec == Codec.FILE) {
-                JTextField jTextField = new JTextField(configEntry.getCurrentValue().toString());
-                Dimension preferredSize = jTextField.getPreferredSize();
-                preferredSize.setSize(preferredSize.getWidth() + 40,preferredSize.getHeight());
-                jTextField.setPreferredSize(preferredSize);
-                if (codec == Codec.STRING){
-                    saveChange = () -> ((ConfigEntry<String>) configEntry).setCurrentValue(jTextField.getText());
-                }else {
-                    saveChange = () -> ((ConfigEntry<File>) configEntry).setCurrentValue(new File(jTextField.getText()));
-                }
-                reloadValue = (value) -> jTextField.setText(value.toString());
-                return jTextField;
-            }
-            throw new IllegalArgumentException("Unsupported codec: " + codec);
+        private static JsonElement unwrap(JsonElement json) {
+            return json.isJsonObject() ? json.getAsJsonObject().get("value") : json;
         }
 
         @Override

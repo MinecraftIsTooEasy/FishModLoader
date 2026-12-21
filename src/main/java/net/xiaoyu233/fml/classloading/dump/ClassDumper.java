@@ -1,7 +1,7 @@
 package net.xiaoyu233.fml.classloading.dump;
 
 import net.xiaoyu233.fml.FishLoader;
-import net.xiaoyu233.fml.config.Configs;
+import net.xiaoyu233.fml.config.LoaderConfig;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.tree.ClassNode;
 
@@ -13,8 +13,8 @@ import java.nio.file.StandardOpenOption;
 public class ClassDumper {
 
     private static boolean shouldDump(String className, DumpStage stage) {
-        return Configs.Debug.DEBUG.get() && stage.shouldDump()
-                && className.startsWith(Configs.Debug.DumpClass.DUMP_PREFIX.get());
+        return LoaderConfig.DEBUG.get() && stage.shouldDump()
+                && className.startsWith(LoaderConfig.DUMP_PREFIX.get());
     }
 
     public static void dumpClassStaged(ClassNode classNode, String className, DumpStage stage) {
@@ -30,7 +30,7 @@ public class ClassDumper {
 
     private static void writeClass(byte[] bytes, String className, DumpStage stage) {
         className = className.replace(".","/");
-        Path dumpPath = Configs.Debug.DumpClass.DUMP_PATH.get().toPath().resolve(stage.name().toLowerCase()).resolve(className + ".class");
+        Path dumpPath = LoaderConfig.DUMP_PATH.get().toPath().resolve(stage.name().toLowerCase()).resolve(className + ".class");
         try {
             ensureDumpDir(dumpPath.getParent());
             Files.write(dumpPath, bytes, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);

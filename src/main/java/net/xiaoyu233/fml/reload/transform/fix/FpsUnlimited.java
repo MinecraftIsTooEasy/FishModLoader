@@ -1,7 +1,7 @@
 package net.xiaoyu233.fml.reload.transform.fix;
 
 import net.minecraft.Minecraft;
-import net.xiaoyu233.fml.config.Configs;
+import net.xiaoyu233.fml.config.LoaderConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 
@@ -9,6 +9,6 @@ import org.spongepowered.asm.mixin.Overwrite;
 public class FpsUnlimited {
    @Overwrite
    private int getLimitFramerate() {
-      return Configs.Client.FPS_LIMIT.get();
+      return LoaderConfig.FPS_LIMIT.get();
    }
 }

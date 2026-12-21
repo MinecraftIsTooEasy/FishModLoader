@@ -97,6 +97,8 @@ dependencies {
     natives 'org.lwjgl.lwjgl:lwjgl-platform:2.9.0:natives-osx'
 
     //---------------------------------//
+    // MITE's SimpleResource closes metadata readers through Commons IO.
+    launchLibs 'commons-io:commons-io:2.22.0'
     launchLibs 'net.sf.jopt-simple:jopt-simple:5.0.4'
     launchLibs 'org.lwjgl.lwjgl:lwjgl:2.9.0'
     launchLibs 'org.lwjgl.lwjgl:lwjgl_util:2.9.0'

@@ -17,6 +17,7 @@
 package net.fabricmc.api;
 
 import net.xiaoyu233.fml.config.ConfigRegistry;
+import net.xiaoyu233.fml.config.ModConfig;
 
 import java.util.Optional;
 
@@ -36,6 +37,13 @@ public interface ModInitializer {
 	 */
 	void onInitialize();
 
+	/** Called before onInitialize. Leave empty to use the legacy configuration hook. */
+	default Optional<ModConfig> createModConfig() {
+		return Optional.empty();
+	}
+
+	/** @deprecated Override {@link #createModConfig()} instead. */
+	@Deprecated(since = "4.0.0")
 	default Optional<ConfigRegistry> createConfig() {
 		return Optional.empty();
 	}

@@ -5,6 +5,7 @@ import org.apache.commons.lang3.Range;
 
 import java.util.Objects;
 
+@Deprecated(since = "4.0.0")
 public class RangedConfigEntry<T extends Comparable<T>> extends ConfigEntry<T> {
     private final Range<T> valueRange;
     RangedConfigEntry(String name, Codec<T> codec, T defaultValue, FieldReference<T> configRef, Range<T> valueRange) {
@@ -24,7 +25,7 @@ public class RangedConfigEntry<T extends Comparable<T>> extends ConfigEntry<T> {
 
     @Override
     public void setCurrentValue(T value) {
-        super.setCurrentValue(fit(value));
+        super.setCurrentValue(normalize(value));
     }
 
     @Override
@@ -32,7 +33,8 @@ public class RangedConfigEntry<T extends Comparable<T>> extends ConfigEntry<T> {
         return super.withComment(comment + "∈" + this.valueRange.toString());
     }
 
-    private T fit(T element) {
+    @Override
+    T normalize(T element) {
         Objects.requireNonNull(element, "element");
         if (valueRange.isAfter(element)) {
             return valueRange.getMinimum();

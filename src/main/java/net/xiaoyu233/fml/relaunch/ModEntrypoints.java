@@ -74,10 +74,10 @@ public final class ModEntrypoints {
 
     private static void initializeCommon() {
         FishLoader.invokeEntrypoints("main", ModInitializer.class, mod -> {
-            mod.createConfig().ifPresent(config -> {
+            mod.createModConfig().ifPresentOrElse(config -> config.register(), () -> mod.createConfig().ifPresent(config -> {
                 FishLoader.addConfigRegistry(config);
                 config.reloadConfig();
-            });
+            }));
             mod.onInitialize();
         });
     }

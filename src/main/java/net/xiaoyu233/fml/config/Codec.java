@@ -1,95 +1,48 @@
 package net.xiaoyu233.fml.config;
 
 import com.google.gson.JsonElement;
-import com.google.gson.JsonPrimitive;
 
 import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
 
+/** @deprecated Use {@link ValueCodec}. */
+@Deprecated(since = "4.0.0")
 public abstract class Codec<T> {
-    private static final Map<Class<?>,Codec<?>> types = new HashMap<>();
-    public static final Codec<Boolean> BOOLEAN = new Codec<Boolean>(Boolean.class) {
-        @Override
-        public Boolean read(JsonElement json) {
-            return json.getAsBoolean();
-        }
+    private static final Map<Class<?>, Codec<?>> types = new HashMap<>();
+    public static final Codec<Boolean> BOOLEAN = register(Boolean.class, ValueCodec.BOOLEAN);
+    public static final Codec<Double> DOUBLE = register(Double.class, ValueCodec.DOUBLE);
+    public static final Codec<Float> FLOAT = register(Float.class, ValueCodec.FLOAT);
+    public static final Codec<File> FILE = register(File.class, ValueCodec.FILE);
+    public static final Codec<Integer> INTEGER = register(Integer.class, ValueCodec.INT);
+    public static final Codec<String> STRING = register(String.class, ValueCodec.STRING);
 
-        @Override
-        public JsonElement write(Boolean value) {
-            return new JsonPrimitive(value);
-        }
-    };
-    public static final Codec<Double> DOUBLE = new Codec<Double>(Double.class) {
-        @Override
-        public Double read(JsonElement json) {
-            return json.getAsDouble();
-        }
-
-        @Override
-        public JsonElement write(Double value) {
-            return new JsonPrimitive(value);
-        }
-    };
-    public static final Codec<Float> FLOAT = new Codec<Float>(Float.class) {
-        @Override
-        public Float read(JsonElement json) {
-            return json.getAsFloat();
-        }
-
-        @Override
-        public JsonElement write(Float value) {
-            return new JsonPrimitive(value);
-        }
-    };
-    public static final Codec<File> FILE = new Codec<File>(File.class) {
-        @Override
-        public File read(JsonElement json) {
-            return new File(json.getAsString());
-        }
-
-        @Override
-        public JsonElement write(File value) {
-            return new JsonPrimitive(value.toString());
-        }
-    };
-    public static final Codec<Integer> INTEGER = new Codec<Integer>(Integer.class) {
-        @Override
-        public Integer read(JsonElement json) {
-            return json.getAsInt();
-        }
-
-        @Override
-        public JsonElement write(Integer value) {
-            return new JsonPrimitive(value);
-        }
-    };
-    public static final Codec<String> STRING = new Codec<String>(String.class) {
-        @Override
-        public String read(JsonElement json) {
-            return json.getAsString();
-        }
-
-        @Override
-        public JsonElement write(String value) {
-            return new JsonPrimitive(value);
-        }
-    };
     private final Class<T> typeClass;
-    private Codec(Class<T> typeClass){
-        types.put(typeClass,this);
+
+    private Codec(Class<T> typeClass) {
         this.typeClass = typeClass;
     }
 
-    public Class<T> getTypeClass() {
-        return typeClass;
+    private static <T> Codec<T> register(Class<T> type, ValueCodec<T> codec) {
+        Codec<T> result = adapt(type, codec);
+        types.put(type, result);
+        return result;
     }
 
-    public static <T> Codec<T> getFromClass(Class<T> clazz){
+    static <T> Codec<T> adapt(Class<T> type, ValueCodec<T> codec) {
+        return new Codec<>(type) {
+            public T read(JsonElement json) { return codec.decode(json); }
+            public JsonElement write(T value) { return codec.encode(value); }
+        };
+    }
+
+    public Class<T> getTypeClass() { return typeClass; }
+
+    @SuppressWarnings("unchecked")
+    public static <T> Codec<T> getFromClass(Class<T> clazz) {
         return (Codec<T>) types.get(clazz);
     }
 
     public abstract T read(JsonElement json);
-
     public abstract JsonElement write(T value);
 }
