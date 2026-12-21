@@ -1,39 +1,34 @@
 package net.xiaoyu233.fml.reload.transform.id_extend;
 
-import net.minecraft.Chunk;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import net.minecraft.Packet97MultiBlockChange;
-import net.minecraft.PacketComponentBytes;
-import net.minecraft.World;
-import net.xiaoyu233.fml.util.ReflectHelper;
+import net.xiaoyu233.fml.reload.utils.MultiBlockChanges;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 @Mixin(Packet97MultiBlockChange.class)
 public class PacketMultiBlockChangeMixin {
-    @Shadow private PacketComponentBytes bytes;
+    @Shadow public int num_blocks;
 
-    @Inject(method = "<init>(II[SILnet/minecraft/World;)V", at = @At("RETURN"))
-    public void injectHead(int chunk_x, int chunk_z, short[] local_coords, int num_blocks, World world) {
-        Chunk chunk = world.getChunkFromChunkCoords(chunk_x, chunk_z);
-        byte[] bytes = new byte[num_blocks * 6];
-        for (int i = 0; i < num_blocks; ++i)
-        {
-            int offset = i * 6;
-            int x = local_coords[i] >> 12 & 15;
-            int y = local_coords[i] & 255;
-            int z = local_coords[i] >> 8 & 15;
-            int block_id = chunk.getBlockID(x, y, z) >> 8;
-            int id_extra = (chunk.getBlockID(x, y, z) - block_id * 256);
-            int metadata = chunk.getBlockMetadata(x, y, z);
-            bytes[offset] = (byte)x;
-            bytes[offset + 1] = (byte)y;
-            bytes[offset + 2] = (byte)z;
-            bytes[offset + 3] = (byte)block_id;
-            bytes[offset + 4] = (byte)id_extra;
-            bytes[offset + 5] = (byte)metadata;
+    // Keep the original chunk read and only allocate high bytes on the first extended ID.
+    @ModifyExpressionValue(method = "<init>(II[SILnet/minecraft/World;)V", require = 1,
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/Chunk;getBlockID(III)I"))
+    private int captureBlockId(int id, @Local(index = 8) int index, @Share("highBytes") LocalRef<byte[]> highBytes) {
+        if (id > 255) {
+            if (highBytes.get() == null) highBytes.set(new byte[num_blocks]);
+            highBytes.get()[index] = (byte) (id >>> 8);
         }
-        this.bytes = new PacketComponentBytes(bytes, ReflectHelper.dyCast(Packet97MultiBlockChange.class,this));
+        return id;
+    }
+
+    @ModifyArg(method = "<init>(II[SILnet/minecraft/World;)V", index = 0, require = 1,
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/PacketComponentBytes;<init>([BLnet/minecraft/Packet;)V"))
+    private byte[] encodeBlockIds(byte[] bytes, @Share("highBytes") LocalRef<byte[]> highBytes) {
+        return MultiBlockChanges.encode(bytes, highBytes.get());
     }
 }

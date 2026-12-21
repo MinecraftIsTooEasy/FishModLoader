@@ -1,0 +1,77 @@
+package smoke;
+
+import com.chocohead.mm.AsmTransformer;
+import com.chocohead.mm.api.ClassTinkerers;
+import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
+import net.xiaoyu233.fml.FishLoader;
+import net.xiaoyu233.fml.mixin.service.MixinService;
+import net.xiaoyu233.fml.relaunch.Launch;
+import net.xiaoyu233.fml.reload.event.MITEEvents;
+import net.xiaoyu233.fml.reload.utils.LoginPayload;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.FieldNode;
+import org.spongepowered.asm.mixin.MixinEnvironment;
+
+public final class LoaderProbe implements PreLaunchEntrypoint {
+    private static final String TARGET = "net.xiaoyu233.fmladdon.TransformTarget";
+    private static final String PACKET = "net.minecraft.Packet97MultiBlockChange";
+    private static boolean started;
+
+    @Override
+    public void onPreLaunch() {
+        MixinEnvironment env = MixinEnvironment.getCurrentEnvironment();
+        if (started || env.getPhase() != MixinEnvironment.Phase.DEFAULT || env.getSide() != FishLoader.getSide()
+                || !(org.spongepowered.asm.service.MixinService.getService() instanceof MixinService)
+                || MixinService.getTransformer() == null || env.getActiveTransformer() != MixinService.getTransformer()) {
+            throw new AssertionError("Inconsistent Mixin environment at preLaunch");
+        }
+        started = true;
+        ClassTinkerers.addTransformation(PACKET, node -> {
+            var bytes = node.fields.stream().filter(field -> field.name.equals("bytes")).findFirst().orElseThrow();
+            if ((bytes.access & Opcodes.ACC_PUBLIC) == 0) throw new AssertionError("Access widener ran too late");
+            node.fields.add(new FieldNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_FINAL, "marker", "I", null, 97));
+        });
+    }
+
+    static void verify() throws Exception {
+        var knot = Launch.knotLoader;
+        ClassLoader game = knot.getClassLoader();
+        ClassLoader parent = FishLoader.class.getClassLoader();
+        if (!started || game == parent || Thread.currentThread().getContextClassLoader() != game) {
+            throw new AssertionError("Incorrect launch context");
+        }
+        checkLoader(parent, Launch.class, MixinService.class, MixinEnvironment.class, ClassTinkerers.class,
+                PreLaunchEntrypoint.class, FieldNode.class);
+        checkLoader(game, LoaderProbe.class, LoginPayload.class, MITEEvents.class, net.xiaoyu233.fml.api.block.IBlock.class);
+
+        var provider = org.spongepowered.asm.service.MixinService.getService().getBytecodeProvider();
+        var raw = provider.getClassNode(PACKET, false);
+        var transformed = provider.getClassNode(PACKET.replace('.', '/'), true);
+        if (raw.fields.stream().noneMatch(f -> f.name.equals("bytes") && (f.access & Opcodes.ACC_PRIVATE) != 0)
+                || transformed.fields.stream().noneMatch(f -> f.name.equals("marker"))) {
+            throw new AssertionError("Raw and pre-Mixin bytecode stages are not isolated");
+        }
+        Class<?> packet = game.loadClass(PACKET);
+        checkLoader(game, packet, game.loadClass(TARGET));
+        if (packet.getField("marker").getInt(null) != 97 || knot.loadIntoTarget(PACKET) != packet) {
+            throw new AssertionError("Knot did not reuse the transformed class");
+        }
+        if (knot.getRawClassBytes("smoke.NonexistentClass") != null) {
+            throw new AssertionError("Unexpected bytes for missing class");
+        }
+        try {
+            knot.initializeTransformers(new AsmTransformer());
+            throw new AssertionError("Knot allowed transformer reinitialization");
+        } catch (IllegalStateException expected) {
+            if (!expected.getMessage().contains("twice")) throw expected;
+        }
+    }
+
+    private static void checkLoader(ClassLoader expected, Class<?>... classes) {
+        for (Class<?> type : classes) {
+            if (type.getClassLoader() != expected) {
+                throw new AssertionError(type + " loaded by " + type.getClassLoader() + ", expected " + expected);
+            }
+        }
+    }
+}

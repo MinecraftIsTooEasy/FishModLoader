@@ -2,7 +2,10 @@
   "schemaVersion": 1,
   "id": "fishloader_lifecycle_probe",
   "version": "1.0.0",
+  "accessWidener": "smoke.accesswidener",
+  "mixins": ["smoke.mixins.json"],
   "entrypoints": {
+    "preLaunch": ["smoke.LoaderProbe"],
     "main": ["smoke.LifecycleProbe"],
     "client": ["smoke.LifecycleProbe"],
     "server": ["smoke.LifecycleProbe"]

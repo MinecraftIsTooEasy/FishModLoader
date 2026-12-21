@@ -62,11 +62,14 @@ public final class LaunchProbe {
             if (!FishLoader.isServer()) {
                 load("net.minecraft.client.main.Main");
                 load("net.minecraft.FontRenderer");
+                load("net.minecraft.NetClientHandler");
             }
 
             if (FishLoader.hasMod("fishloader_lifecycle_probe")) {
+                LoaderProbe.verify();
                 LifecycleProbe.verify(side);
                 RegistrationProbe.verify();
+                MultiBlockProbe.verify();
                 if (FishLoader.isServer()) RecipeProbe.verify();
             } else {
                 if (!FishLoader.hasMod("rusted_iron_core") || !FishLoader.hasEntrypoints("registry")) {

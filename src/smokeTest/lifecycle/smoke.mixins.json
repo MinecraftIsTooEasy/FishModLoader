@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "smoke.mixin",
+  "mixins": ["PacketFixture"],
+  "injectors": { "defaultRequire": 1 }
+}

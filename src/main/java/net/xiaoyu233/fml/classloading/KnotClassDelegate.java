@@ -17,7 +17,6 @@
 package net.xiaoyu233.fml.classloading;
 
 import com.chocohead.mm.AsmTransformer;
-import com.google.common.collect.Sets;
 import net.fabricmc.loader.impl.util.SystemProperties;
 import net.xiaoyu233.fml.classloading.dump.DumpClassExtension;
 import net.xiaoyu233.fml.mixin.service.MixinService;
@@ -33,7 +32,6 @@ import org.spongepowered.asm.mixin.transformer.ext.Extensions;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.reflect.Constructor;
 import java.net.JarURLConnection;
 import java.net.MalformedURLException;
 import java.net.URL;
@@ -47,9 +45,11 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.jar.Manifest;
 
 public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.ClassLoaderAccess> implements KnotClassLoaderInterface {
@@ -61,24 +61,23 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 	private final Map<Path, Metadata> metadataCache = new ConcurrentHashMap<>();
 	private final T classLoader;
 	private final ClassLoader parentClassLoader;
-	private final Set<String> blockedClassPrefix = Sets.newHashSet();
-	private final Set<String> whitelistClassPrefix = Sets.newHashSet();
+	private final Set<String> blockedClassPrefix = new CopyOnWriteArraySet<>();
+	private final Set<String> whitelistClassPrefix = new CopyOnWriteArraySet<>();
 	private final Map<Path, String[]> allowedPrefixes = new ConcurrentHashMap<>();
 	private final Set<String> parentSourcedClasses = Collections.newSetFromMap(new ConcurrentHashMap<>());
-	private IMixinTransformer mixinTransformer;
-	private boolean transformInitialized = false;
+	// Publish the transformer only after both transformation stages are ready.
+	private volatile IMixinTransformer mixinTransformer;
 	private volatile Set<Path> codeSources = Collections.emptySet();
 	private volatile Set<Path> validParentCodeSources = Collections.emptySet();
-	private AsmTransformer asmTransformer;
+	private volatile AsmTransformer asmTransformer;
+
 	KnotClassDelegate(T classLoader, ClassLoader parentClassLoader) {
 		this.classLoader = classLoader;
 		this.parentClassLoader = parentClassLoader;
 	}
 
-	private static boolean canTransformClass(String name) {
-		name = name.replace('/', '.');
-		// Blocking Fabric Loader classes is no longer necessary here as they don't exist on the modding class loader
-		return /* !"net.fabricmc.api.EnvType".equals(name) && !name.startsWith("net.fabricmc.loader.") && */ !name.startsWith("org.apache.logging.log4j");
+	private IMixinTransformer transformerFor(String name) {
+		return name.startsWith("org.apache.logging.log4j.") ? null : mixinTransformer;
 	}
 
 	static boolean hasRegularCodeSource(URL url) {
@@ -99,50 +98,24 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 	}
 
 	@Override
-	public void initializeTransformers(AsmTransformer asmTransformer) {
-		if (transformInitialized) throw new IllegalStateException("Cannot initialize KnotClassDelegate twice!");
+	public synchronized void initializeTransformers(AsmTransformer asmTransformer) {
+		if (mixinTransformer != null) throw new IllegalStateException("Cannot initialize KnotClassDelegate twice!");
 
-		mixinTransformer = MixinService.getTransformer();
-		setAsmPlugin(asmTransformer);
-		if (mixinTransformer == null) {
-			try { // reflective instantiation for older mixin versions
-				@SuppressWarnings("unchecked")
-				Constructor<IMixinTransformer> ctor = (Constructor<IMixinTransformer>) Class.forName("org.spongepowered.asm.mixin.transformer.MixinTransformer").getConstructor();
-				ctor.setAccessible(true);
-				mixinTransformer = ctor.newInstance();
-			} catch (ReflectiveOperationException e) {
-				Log.debug( "Can't create Mixin transformer through reflection (only applicable for 0.8-0.8.2): %s", e);
-
-//				 both lookups failed (not received through IMixinService.offer and not found through reflection)
-				throw new IllegalStateException("mixin transformer unavailable?");
-			}
+		IMixinTransformer transformer = MixinService.getTransformer();
+		if (transformer == null) {
+			throw new IllegalStateException("Mixin did not offer a transformer to the FishLoader service before Knot initialization");
 		}
-
-		if (mixinTransformer.getExtensions() instanceof Extensions extensions) {
+		setAsmPlugin(asmTransformer);
+		if (transformer.getExtensions() instanceof Extensions extensions) {
 			extensions.add(new DumpClassExtension());
 		}
-		transformInitialized = true;
-	}
-
-	private IMixinTransformer getMixinTransformer() {
-		assert mixinTransformer != null;
-		return mixinTransformer;
+		mixinTransformer = transformer;
 	}
 
 	@Override
-	public void addCodeSource(Path path) {
+	public synchronized void addCodeSource(Path path) {
 		path = LoaderUtil.normalizeExistingPath(path);
-
-		synchronized (this) {
-			Set<Path> codeSources = this.codeSources;
-			if (codeSources.contains(path)) return;
-
-			Set<Path> newCodeSources = new HashSet<>(codeSources.size() + 1, 1);
-			newCodeSources.addAll(codeSources);
-			newCodeSources.add(path);
-
-			this.codeSources = newCodeSources;
-		}
+		if (codeSources.contains(path)) return;
 
 		try {
 			classLoader.addUrlFwd(UrlUtil.asUrl(path));
@@ -150,7 +123,10 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 			throw new RuntimeException(e);
 		}
 
-		if (LOG_CLASS_LOAD_ERRORS) Log.info( "added code source %s", path);
+		Set<Path> updated = new HashSet<>(codeSources);
+		updated.add(path);
+		codeSources = Set.copyOf(updated);
+		if (LOG_CLASS_LOAD_ERRORS) Log.info("added code source {}", path);
 	}
 
 	@Override
@@ -165,7 +141,7 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 		if (prefixes.length == 0) {
 			allowedPrefixes.remove(codeSource);
 		} else {
-			allowedPrefixes.put(codeSource, prefixes);
+			allowedPrefixes.put(codeSource, prefixes.clone());
 		}
 	}
 
@@ -218,7 +194,7 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 				if (c == null) {
 					throw new ClassNotFoundException("can't find class "+name);
 				} else if (LOG_CLASS_LOAD) {
-					Log.info( "loaded class %s into target", name);
+					Log.info("loaded class {} into target", name);
 				}
 			}
 
@@ -245,9 +221,9 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 						if (url == null) { // no .class file
 							try {
 								c = PLATFORM_CLASS_LOADER.loadClass(name);
-								if (LOG_CLASS_LOAD) Log.info( "loaded resources-less class %s from platform class loader");
+								if (LOG_CLASS_LOAD) Log.info("loaded resource-less class {} from platform class loader", name);
 							} catch (ClassNotFoundException e) {
-								if (LOG_CLASS_LOAD_ERRORS) Log.warn( "can't find class %s", name);
+								if (LOG_CLASS_LOAD_ERRORS) Log.warn("can't find class {}", name);
 								throw e;
 							}
 						} else if (!isValidParentUrl(url, fileName)) { // available, but restricted
@@ -260,11 +236,11 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 							if (LOG_CLASS_LOAD_ERRORS) Log.warn( msg);
 							throw new ClassNotFoundException(msg);
 						} else { // load from system cl
-							if (LOG_CLASS_LOAD) Log.info( "loading class %s using the parent class loader", name);
+							if (LOG_CLASS_LOAD) Log.info("loading class {} using the parent class loader", name);
 							c = parentClassLoader.loadClass(name);
 						}
 					} else if (LOG_CLASS_LOAD) {
-						Log.info( "loaded class %s", name);
+						Log.info("loaded class {}", name);
 					}
 				}
 			}
@@ -297,8 +273,15 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 		}
 	}
 
+	private static boolean matchesPrefix(String name, Set<String> prefixes) {
+		for (String prefix : prefixes) {
+			if (name.startsWith(prefix)) return true;
+		}
+		return false;
+	}
+
 	Class<?> tryLoadClass(String name, boolean allowFromParent) throws ClassNotFoundException {
-		if ((name.startsWith("java.") || ((blockedClassPrefix.stream().anyMatch(name::startsWith)) && (whitelistClassPrefix.stream().noneMatch(name::startsWith))))) {
+		if (name.startsWith("java.") || (matchesPrefix(name, blockedClassPrefix) && !matchesPrefix(name, whitelistClassPrefix))) {
 			return null;
 		}
 
@@ -430,14 +413,13 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 	}
 
 	private byte[] getPostMixinClassByteArray(String name, boolean allowFromParent) {
-		byte[] transformedClassArray = getPreMixinClassByteArray(name, allowFromParent);
-
-		if (!transformInitialized || !canTransformClass(name)) {
-			return transformedClassArray;
-		}
+		IMixinTransformer transformer = transformerFor(name);
+		byte[] input = getPreMixinClassByteArray(name, allowFromParent, transformer != null);
+		if (transformer == null) return input;
 
 		try {
-			return getMixinTransformer().transformClassBytes(name, name, transformedClassArray);
+			// Mixin can generate synthetic classes even when no input file exists.
+			return transformer.transformClassBytes(name, name, input);
 		} catch (Throwable t) {
 			String msg = String.format("Mixin transformation of %s failed", name);
 			if (LOG_TRANSFORM_ERRORS) Log.warn( msg, t);
@@ -448,7 +430,8 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 
 	@Override
 	public byte[] getPreMixinClassBytes(String name) {
-		return getPreMixinClassByteArray(name, true);
+		name = name.replace('/', '.');
+		return getPreMixinClassByteArray(name, true, transformerFor(name) != null);
 	}
 
 	@Override
@@ -464,32 +447,15 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 	/**
 	 * Runs all the class transformers except mixin.
 	 */
-	private byte[] getPreMixinClassByteArray(String name, boolean allowFromParent) {
-		// some of the transformers rely on dot notation
-		name = name.replace('/', '.');
-
-		if (!transformInitialized || !canTransformClass(name)) {
-			try {
-				return getRawClassByteArray(name, allowFromParent);
-			} catch (IOException e) {
-				throw new RuntimeException("Failed to load class file for '" + name + "'!", e);
-			}
-		}
-
-		byte[] input;
-
-        try {
-            input = getRawClassByteArray(name, allowFromParent);
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to load class file for '" + name + "'!", e);
-        }
-
-		if (input != null) {
+	private byte[] getPreMixinClassByteArray(String name, boolean allowFromParent, boolean transform) {
+		try {
+			byte[] input = getRawClassByteArray(name, allowFromParent);
+			if (!transform || input == null) return input;
 			return FMLClassTransformer.transform(name, input, asmTransformer);
+		} catch (IOException e) {
+			throw new RuntimeException("Failed to load class file for '" + name + "'!", e);
 		}
-
-        return null;
-    }
+	}
 
 	@Override
 	public byte[] getRawClassBytes(String name) throws IOException {
@@ -504,9 +470,10 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 			if (!allowFromParent) return null;
 
 			url = parentClassLoader.getResource(name);
+			if (url == null) return null;
 
 			if (!isValidParentUrl(url, name)) {
-				if (LOG_CLASS_LOAD) Log.info( "refusing to load class %s at %s from parent class loader", name, getCodeSource(url, name));
+				if (LOG_CLASS_LOAD) Log.info("refusing to load class {} at {} from parent class loader", name, getCodeSource(url, name));
 
 				return null;
 			}
@@ -532,7 +499,7 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 	}
 
     public void setAsmPlugin(AsmTransformer asmTransformer) {
-        this.asmTransformer = asmTransformer;
+        this.asmTransformer = Objects.requireNonNull(asmTransformer, "asmTransformer");
     }
 
     public interface ClassLoaderAccess {

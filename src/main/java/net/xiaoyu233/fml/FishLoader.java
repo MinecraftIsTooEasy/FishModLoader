@@ -18,7 +18,6 @@ import net.xiaoyu233.fml.relaunch.Launch;
 import net.xiaoyu233.fml.util.Constants;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.spongepowered.asm.launch.MixinBootstrap;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 
 import javax.swing.UIManager;
@@ -181,7 +180,7 @@ public final class FishLoader {
          ModDiscovery.extractIfNested(candidate, modDir);
          mods.add(candidate);
       }
-      MixinBootstrap.init();
+      MixinBootstrapper.prepare();
    }
 
    public static boolean isDevelopmentEnvironment() {

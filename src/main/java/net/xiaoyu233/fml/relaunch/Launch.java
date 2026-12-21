@@ -17,7 +17,6 @@ import net.xiaoyu233.fml.mapping.CachedMappedJar;
 import net.xiaoyu233.fml.util.EnumExtends;
 import net.xiaoyu233.fml.util.LogProxy;
 import org.spongepowered.asm.launch.MixinBootstrap;
-import org.spongepowered.asm.launch.platform.MixinPlatformManager;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 
 import java.io.*;
@@ -70,10 +69,9 @@ public class Launch {
    }
 
    private static void initializeTransformers(KnotClassLoaderInterface loader) {
-      MixinPlatformManager platform = MixinBootstrap.getPlatform();
-      platform.init();
       FishLoader.LOGGER.info("Starting Minecraft");
-      platform.inject();
+      // MixinBootstrap.init() already initialized and prepared the platform.
+      MixinBootstrap.getPlatform().inject();
       AsmTransformer asmTransformer = new AsmTransformer();
       loader.initializeTransformers(asmTransformer);
       MixinExtrasBootstrap.init();

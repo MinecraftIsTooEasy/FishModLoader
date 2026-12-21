@@ -12,21 +12,28 @@ import java.nio.file.StandardOpenOption;
 
 public class ClassDumper {
 
-    public static void dumpClassStaged(ClassNode classNode, String className, DumpStage stage){
-        ClassWriter writer = new ClassWriter(0);
-        classNode.accept(writer);
-        dumpClassStaged(writer.toByteArray(), className, stage);
+    private static boolean shouldDump(String className, DumpStage stage) {
+        return Configs.Debug.DEBUG.get() && stage.shouldDump()
+                && className.startsWith(Configs.Debug.DumpClass.DUMP_PREFIX.get());
     }
 
-    public static void dumpClassStaged(byte[] classNode, String className, DumpStage stage){
-        if (!Configs.Debug.DEBUG.get()) return;
-        if (!stage.shouldDump()) return;
-        if (!className.startsWith(Configs.Debug.DumpClass.DUMP_PREFIX.get())) return;
+    public static void dumpClassStaged(ClassNode classNode, String className, DumpStage stage) {
+        if (!shouldDump(className, stage)) return;
+        ClassWriter writer = new ClassWriter(0);
+        classNode.accept(writer);
+        writeClass(writer.toByteArray(), className, stage);
+    }
+
+    public static void dumpClassStaged(byte[] bytes, String className, DumpStage stage) {
+        if (shouldDump(className, stage)) writeClass(bytes, className, stage);
+    }
+
+    private static void writeClass(byte[] bytes, String className, DumpStage stage) {
         className = className.replace(".","/");
         Path dumpPath = Configs.Debug.DumpClass.DUMP_PATH.get().toPath().resolve(stage.name().toLowerCase()).resolve(className + ".class");
         try {
             ensureDumpDir(dumpPath.getParent());
-            Files.write(dumpPath, classNode, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+            Files.write(dumpPath, bytes, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
         } catch (IOException e) {
             FishLoader.LOGGER.error("Cannot dump class {} to {}", className, dumpPath, e);
         }

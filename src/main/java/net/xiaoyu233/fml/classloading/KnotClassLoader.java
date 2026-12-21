@@ -121,7 +121,7 @@ final class KnotClassLoader extends SecureClassLoader implements KnotClassDelega
 
 	@Override
 	public Package getPackageFwd(String name) {
-		return super.getPackage(name);
+		return getDefinedPackage(name);
 	}
 
 	@Override

@@ -16,18 +16,16 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
 import org.spongepowered.asm.mixin.MixinEnvironment;
-import org.spongepowered.asm.mixin.transformer.ext.Extensions;
+import org.spongepowered.asm.mixin.transformer.IMixinTransformer;
 import org.spongepowered.asm.mixin.transformer.ext.extensions.ExtensionClassExporter;
 
 import java.io.IOException;
 import java.io.Serial;
-import java.lang.reflect.Field;
 import java.net.URL;
 import java.util.*;
 import java.util.Map.Entry;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 
 public final class AsmTransformer {
 	private static final int ACCESSES = ~(Opcodes.ACC_PUBLIC | Opcodes.ACC_PROTECTED | Opcodes.ACC_PRIVATE);
@@ -200,28 +198,10 @@ public final class AsmTransformer {
 
 		//System.out.println("Loaded initially with: " + classModifiers);
 
-		Object transformer = MixinEnvironment.getCurrentEnvironment().getActiveTransformer();
-		if (transformer == null) throw new IllegalStateException("Not running with a transformer?");
-
-		Extensions extensions = null;
-		try {
-			for (Field f : transformer.getClass().getDeclaredFields()) {
-				if (f.getType() == Extensions.class) {
-					f.setAccessible(true); //Knock knock, we need this
-					extensions = (Extensions) f.get(transformer);
-					break;
-				}
-			}
-
-			if (extensions == null) {
-				String foundFields = Arrays.stream(transformer.getClass().getDeclaredFields()).map(f -> f.getType() + " " + f.getName()).collect(Collectors.joining(", "));
-				throw new NoSuchFieldError("Unable to find extensions field, only found " + foundFields);
-			}
-		} catch (ReflectiveOperationException e) {
-			throw new IllegalStateException("Running with a transformer that doesn't have extensions?", e);
+		if (!(MixinEnvironment.getCurrentEnvironment().getActiveTransformer() instanceof IMixinTransformer transformer)) {
+			throw new IllegalStateException("ClassTinkerers requires an active Mixin transformer");
 		}
-
-		ExtensionClassExporter exporter = extensions.getExtension(ExtensionClassExporter.class);
+		ExtensionClassExporter exporter = transformer.getExtensions().getExtension(ExtensionClassExporter.class);
 		CasualStreamHandler.dumper = (name, bytes) -> {
 			ClassNode node = new ClassNode(); //Read the bytes in as per TreeTransformer#readClass(byte[])
 			new ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES);

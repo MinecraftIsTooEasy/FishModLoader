@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.Mixins;
 import org.spongepowered.asm.service.MixinService;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.List;
@@ -19,11 +20,15 @@ import java.util.Map;
 final class MixinBootstrapper {
    private MixinBootstrapper() {}
 
-   static void initialize(List<ModContainerImpl> mods, EnvType environment) {
+   // MixinBootstrap selects its service during class initialization, before init() runs.
+   static void prepare() {
       System.setProperty("mixin.bootstrapService", net.xiaoyu233.fml.mixin.service.MixinServiceBootstrap.class.getName());
       System.setProperty("mixin.service", net.xiaoyu233.fml.mixin.service.MixinService.class.getName());
 
       MixinBootstrap.init();
+   }
+
+   static void initialize(List<ModContainerImpl> mods, EnvType environment) {
       registerModloaderMixin(Launch.knotLoader.getClassLoader());
       Map<String, ModContainerImpl> configToModMap = new HashMap<>();
 
@@ -55,8 +60,10 @@ final class MixinBootstrapper {
          m.setAccessible(true);
          m.invoke(null, MixinEnvironment.Phase.INIT);
          m.invoke(null, MixinEnvironment.Phase.DEFAULT);
-      } catch (Exception e) {
-         throw new RuntimeException(e);
+      } catch (InvocationTargetException e) {
+         throw new IllegalStateException("Failed to advance Mixin from " + MixinEnvironment.getCurrentEnvironment().getPhase(), e.getCause());
+      } catch (ReflectiveOperationException e) {
+         throw new IllegalStateException("Cannot access MixinEnvironment.gotoPhase", e);
       }
    }
 }

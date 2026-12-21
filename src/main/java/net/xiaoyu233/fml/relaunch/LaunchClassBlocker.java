@@ -3,18 +3,22 @@ package net.xiaoyu233.fml.relaunch;
 import net.xiaoyu233.fml.classloading.KnotClassLoaderInterface;
 
 public class LaunchClassBlocker {
-    public static void blockClass(KnotClassLoaderInterface classLoaderInterface){
-        classLoaderInterface.blockClassPrefix("net.xiaoyu233.fml");
-        classLoaderInterface.blockClassPrefix("org.apache.logging");
-        classLoaderInterface.blockClassPrefix("com.google.common");
-        classLoaderInterface.blockClassPrefix("org.spongepowered.asm");
-        classLoaderInterface.blockClassPrefix("org.objectweb.asm");
-        classLoaderInterface.blockClassPrefix("com.google.gson");
-        classLoaderInterface.blockClassPrefix("net.fabricmc.loader");
-        classLoaderInterface.blockClassPrefix("net.fabricmc.api");
-        classLoaderInterface.blockClassPrefix("com.chocohead.mm");
-        classLoaderInterface.whitelistClassPrefix("net.xiaoyu233.fml.reload.util");
-        classLoaderInterface.whitelistClassPrefix("net.xiaoyu233.fml.reload.event");
-        classLoaderInterface.whitelistClassPrefix("net.xiaoyu233.fml.api");
+    public static void blockClass(KnotClassLoaderInterface loader) {
+        // Match whole packages so mods with names like net.xiaoyu233.fmladdon stay in Knot.
+        loader.blockClassPrefix("net.xiaoyu233.fml.");
+        loader.blockClassPrefix("org.apache.logging.");
+        loader.blockClassPrefix("com.google.common.");
+        loader.blockClassPrefix("org.spongepowered.asm.");
+        loader.blockClassPrefix("org.objectweb.asm.");
+        loader.blockClassPrefix("com.google.gson.");
+        loader.blockClassPrefix("net.fabricmc.loader.");
+        loader.blockClassPrefix("net.fabricmc.api.");
+        loader.blockClassPrefix("com.chocohead.mm.");
+
+        // These types reference transformed game classes and must share their loader.
+        loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.util.");
+        loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.utils.");
+        loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.event.");
+        loader.whitelistClassPrefix("net.xiaoyu233.fml.api.");
     }
 }

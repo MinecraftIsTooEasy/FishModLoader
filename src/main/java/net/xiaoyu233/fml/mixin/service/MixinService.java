@@ -30,7 +30,7 @@ import java.util.Collection;
 import java.util.Collections;
 
 public class MixinService implements IMixinService, IClassProvider, IClassBytecodeProvider, ITransformerProvider, IClassTracker {
-   static IMixinTransformer transformer;
+   private static volatile IMixinTransformer transformer;
 
    private final ReEntranceLock lock;
 
@@ -57,12 +57,12 @@ public class MixinService implements IMixinService, IClassProvider, IClassByteco
    }
 
    public byte[] getClassBytes(String name, boolean runTransformers) throws ClassNotFoundException {
-      byte[] classBytes = Launch.knotLoader.getPreMixinClassBytes(name);
-
-      if (classBytes != null) {
-         return classBytes;
-      } else {
-         throw new ClassNotFoundException(name);
+      try {
+         byte[] bytes = runTransformers ? Launch.knotLoader.getPreMixinClassBytes(name) : Launch.knotLoader.getRawClassBytes(name);
+         if (bytes == null) throw new ClassNotFoundException(name);
+         return bytes;
+      } catch (IOException e) {
+         throw new ClassNotFoundException(name, e);
       }
    }
 

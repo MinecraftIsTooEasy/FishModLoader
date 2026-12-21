@@ -10,52 +10,37 @@ import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.tree.ClassNode;
 
-import java.util.Optional;
-import java.util.function.Consumer;
-
 import static org.objectweb.asm.Opcodes.ASM9;
 
 public class FMLClassTransformer {
 
     public static byte[] transform(String name, byte[] bytes, AsmTransformer asmTransformer) {
         boolean isMinecraftClass = name.startsWith("net.minecraft.") || name.startsWith("com.mojang.blaze3d.") || name.indexOf('.') < 0;
-        Optional<Consumer<ClassNode>> classModifier = asmTransformer.getClassModifier(name);
-        boolean hasTransformation = classModifier.isPresent();
-        boolean applyAccessWidener = isMinecraftClass && FishLoader.getAccessWidener().getTargets().contains(name) ;
+        var classModifier = asmTransformer.getClassModifier(name);
+        boolean applyAccessWidener = isMinecraftClass && FishLoader.getAccessWidener().getTargets().contains(name);
 
-        if (!applyAccessWidener && !hasTransformation) {
+        if (!applyAccessWidener && classModifier.isEmpty()) {
             return bytes;
         }
 
         ClassReader classReader = new ClassReader(bytes);
         ClassWriter classWriter = new ClassWriter(classReader, 0);
-        ClassNode classNode = new ClassNode();
-        // If we have the transformations, we need the class info goto the nodes so we can use it, else just let it go to writer to write
-        ClassVisitor visitor = hasTransformation ? classNode : classWriter;
-
+        // Access wideners run first. Only ClassTinkerers needs a mutable tree.
+        ClassNode node = classModifier.isPresent() ? new ClassNode() : null;
+        ClassVisitor visitor = node != null ? node : classWriter;
         if (applyAccessWidener) {
             visitor = AccessWidenerClassVisitor.createClassVisitor(ASM9, visitor, FishLoader.getAccessWidener());
-            FishLoader.LOGGER.info("[AW] Widened class: " + name);
+            FishLoader.LOGGER.info("[AW] Widened class: {}", name);
         }
         classReader.accept(visitor, 0);
-        if (hasTransformation){
-            if (applyAccessWidener){
-                //Dump before CT
-                ClassDumper.dumpClassStaged(classNode,name, DumpStage.ACCESS_WIDENER);
-            }
-            classModifier.ifPresent(modifier -> modifier.accept(classNode));
-            //Write the modified class data to the writer
-            classNode.accept(classWriter);
+        if (node != null) {
+            if (applyAccessWidener) ClassDumper.dumpClassStaged(node, name, DumpStage.ACCESS_WIDENER);
+            classModifier.orElseThrow().accept(node);
+            node.accept(classWriter);
         }
 
-        byte[] byteArray = classWriter.toByteArray();
-        if (hasTransformation){
-            //Final stage for has class tinkers and has both CT and AW
-            ClassDumper.dumpClassStaged(byteArray, name, DumpStage.CLASS_TINKER);
-        }else{
-            //Final stage for only AW
-            ClassDumper.dumpClassStaged(byteArray, name, DumpStage.ACCESS_WIDENER);
-        }
-        return byteArray;
+        byte[] result = classWriter.toByteArray();
+        ClassDumper.dumpClassStaged(result, name, node == null ? DumpStage.ACCESS_WIDENER : DumpStage.CLASS_TINKER);
+        return result;
     }
 }
