@@ -61,7 +61,7 @@ For IDE publishing, set `moddedMiteUsername` and `moddedMitePassword` in your pe
 
 Run `bash gradlew -PmiteAutoDownload=true checkReproducibility` to compile two fresh copies of the current build inputs with Gradle build caching disabled. Both copies import the same verified R196 game and run mapping and access widening independently. The task compares the thin JAR, bundled JAR, Java sources JAR and POM byte for byte. See `build/reports/reproducibility/` for hashes and differing archive entries. The two private work directories under `build/reproducibility/` contain game files and must stay local.
 
-CI records the Maven checksums for Linux, Windows and macOS. Linux also runs both isolated builds and compares them with the original CI build. Cross-platform checksum differences are informational.
+The Actions summary compares SHA-256 values for the thin JAR, Maven bundle, sources JAR and POM across Linux, Windows and macOS. The comparison job receives only digests through matrix job outputs. Expand **Full SHA-256 values** to inspect the complete hashes. Cross-platform differences produce warnings. Missing or malformed results fail the comparison. Linux also runs both isolated builds and requires byte-for-byte agreement with the original CI build.
 
 ## Manual Maven publication with GitHub Actions
 

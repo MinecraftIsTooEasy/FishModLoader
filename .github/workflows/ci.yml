@@ -28,6 +28,11 @@ jobs:
         os: [ubuntu-24.04, windows-2025, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
+    # Each matrix runner sets only its own output. No artifacts are needed for comparison.
+    outputs:
+      linux: ${{ steps.hashes.outputs.Linux }}
+      windows: ${{ steps.hashes.outputs.Windows }}
+      macos: ${{ steps.hashes.outputs.macOS }}
     defaults:
       run:
         shell: bash
@@ -76,8 +81,22 @@ jobs:
             exit 1
           fi
           echo "jar=${jars[0]}" >> "$GITHUB_OUTPUT"
-          echo "### Maven SHA-256 ($RUNNER_OS / $RUNNER_ARCH)" >> "$GITHUB_STEP_SUMMARY"
-          sed 's/^/    /' build/distributions/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record platform checksums
+        id: hashes
+        env:
+          BUNDLE: ${{ steps.build.outputs.jar }}
+        run: |
+          sha=(sha256sum)
+          if [[ "$RUNNER_OS" == macOS ]]; then sha=(shasum -a 256); fi
+          base=${BUNDLE##*/}
+          base=${base%-all.jar}
+          (cd build/distributions && "${sha[@]}" -c SHA256SUMS)
+          cmp "$BUNDLE" "build/distributions/$base.jar"
+          # Fixed order shared with the comparison job below.
+          hashes=$("${sha[@]}" "build/libs/$base.jar" "build/distributions/$base"{.jar,-sources.jar,.pom} |
+            awk '{printf "%s%s", (NR == 1 ? "" : " "), $1}')
+          echo "$RUNNER_OS=$hashes" >> "$GITHUB_OUTPUT"
 
       - name: Compile and launch the example mod against the local Maven publication
         run: bash gradlew --no-daemon --stacktrace --continue -p integration-test/example-mod -PmiteAutoDownload=true check
@@ -144,3 +163,54 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 7
+
+  compare:
+    name: Compare platform SHA-256 values
+    needs: verify
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Summarize platform differences
+        env:
+          LINUX: ${{ needs.verify.outputs.linux }}
+          WINDOWS: ${{ needs.verify.outputs.windows }}
+          MACOS: ${{ needs.verify.outputs.macos }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+
+          artifacts = ("Thin JAR", "Maven bundle", "Sources JAR", "POM")
+          platforms = ("Linux", "Windows", "macOS")
+          hashes = {}
+          for platform in platforms:
+              values = os.environ[platform.upper()].split()
+              if len(values) == len(artifacts) and all(re.fullmatch("[a-f0-9]{64}", v) for v in values):
+                  hashes[platform] = values
+
+          missing = [p for p in platforms if p not in hashes]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as report:
+              print("## Cross-platform SHA-256 comparison", file=report)
+              print("| Artifact | Linux | Windows | macOS | Result |", file=report)
+              print("| --- | --- | --- | --- | --- |", file=report)
+              for index, artifact in enumerate(artifacts):
+                  values = {p: row[index] for p, row in hashes.items()}
+                  cells = [f"`{values[p][:12]}`" if p in values else "Missing" for p in platforms]
+                  if len(set(values.values())) > 1:
+                      result = "Different"
+                      print(f"::warning::{artifact} SHA-256 differs across platforms")
+                  else:
+                      result = "Incomplete" if missing else "Identical"
+                  print("|", " | ".join([artifact, *cells, result]), "|", file=report)
+
+              print("\n<details><summary>Full SHA-256 values</summary>\n", file=report)
+              for platform, row in hashes.items():
+                  for artifact, value in zip(artifacts, row):
+                      print(f"    {value}  {platform} / {artifact}", file=report)
+              print("\n</details>", file=report)
+
+          if missing:
+              raise SystemExit("Missing or malformed checksum results for " + ", ".join(missing))
+          PY
