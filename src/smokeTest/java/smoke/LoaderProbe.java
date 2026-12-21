@@ -4,6 +4,7 @@ import com.chocohead.mm.AsmTransformer;
 import com.chocohead.mm.api.ClassTinkerers;
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
 import net.xiaoyu233.fml.FishLoader;
+import net.xiaoyu233.fml.LifecyclePhase;
 import net.xiaoyu233.fml.mixin.service.MixinService;
 import net.xiaoyu233.fml.relaunch.Launch;
 import net.xiaoyu233.fml.reload.event.MITEEvents;
@@ -19,6 +20,7 @@ public final class LoaderProbe implements PreLaunchEntrypoint {
 
     @Override
     public void onPreLaunch() {
+        LifecycleProbe.checkPhase(LifecyclePhase.PRE_LAUNCH);
         MixinEnvironment env = MixinEnvironment.getCurrentEnvironment();
         if (started || env.getPhase() != MixinEnvironment.Phase.DEFAULT || env.getSide() != FishLoader.getSide()
                 || !(org.spongepowered.asm.service.MixinService.getService() instanceof MixinService)

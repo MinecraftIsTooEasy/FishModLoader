@@ -23,9 +23,19 @@ Only the selected file is parsed. The two fallbacks log a migration warning. An 
 
 Nested dependencies are cached in `.fml/nestedMods/` after resolution. FishLoader leaves existing JARs in `mods/` untouched, including any extracted by earlier versions.
 
+## Initialization and registration
+
+`FishLoader.getLifecyclePhase()` returns a read-only `LifecyclePhase`. A successful launch progresses through `NEW → DISCOVERED → PRE_LAUNCH → READY → MAIN → CLIENT/SERVER → INITIALIZED`. Each main initializer's configuration is registered and reloaded before its `onInitialize()` call. A failed built-in entrypoint stage sets `FAILED`. FishLoader rejects re-entry, retries and calls for the wrong side. Custom entrypoints such as RIC's `registry` remain under the caller's control.
+
+`INITIALIZED` means the mod entrypoints have completed. Game classes can trigger registration earlier or later. Register Guava `@Subscribe` listeners on `MITEEvents.MITE_EVENT_BUS` before accessing the corresponding game classes. FishLoader does not replay events for late subscribers.
+
+For registration events posted by FishLoader, ordinary subscriber exceptions are collected until the outer post finishes. The resulting exception lists each failure as a suppressed exception, including the handler, phase and mod ID when identifiable. Runtime events such as language reloads keep logging subscriber exceptions and continue delivery. Direct Guava posts and replay on third-party buses keep their existing error handling.
+
 ## Checking startup
 
 Run `bash gradlew smokeDiscovery` to check metadata priority, aliases, environment filtering, dependency errors and nested JAR cache recovery.
+
+Run `bash gradlew smokeRegistration` to exercise early registration, custom entrypoints, duplicate mappings and failed initialization with two test mods. The probe deliberately logs one language reload error to verify that runtime exceptions remain nonfatal.
 
 Run `bash gradlew smokeClient smokeServer` to check both sides without opening a window or starting a world.
 Without RIC, a test mod checks config loading and the common and side-specific entrypoints.

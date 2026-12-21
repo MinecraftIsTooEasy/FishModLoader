@@ -2,7 +2,7 @@ package net.xiaoyu233.fml.reload.transform.registry;
 
 import net.minecraft.Enchantment;
 import net.xiaoyu233.fml.reload.event.EnchantmentRegistryEvent;
-import net.xiaoyu233.fml.reload.event.MITEEvents;
+import net.xiaoyu233.fml.reload.event.RegistrationDispatcher;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.gen.Accessor;
@@ -24,7 +24,7 @@ public class EnchantmentRegisterMixin {
     @Inject(method = "<clinit>", at = @At("RETURN"))
     private static void injectRegister(CallbackInfo callbackInfo) {
         EnchantmentRegistryEvent event = new EnchantmentRegistryEvent();
-        MITEEvents.MITE_EVENT_BUS.post(event);
+        RegistrationDispatcher.post(event);
         if (!event.getEnchantmentList().isEmpty()) {
             fishloader$setEnchantmentsBookList(Arrays.stream(Enchantment.enchantmentsList)
                     .filter(Objects::nonNull).toArray(Enchantment[]::new));

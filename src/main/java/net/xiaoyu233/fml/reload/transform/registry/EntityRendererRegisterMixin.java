@@ -4,7 +4,7 @@ import net.minecraft.Entity;
 import net.minecraft.Render;
 import net.minecraft.RenderManager;
 import net.xiaoyu233.fml.reload.event.EntityRendererRegistryEvent;
-import net.xiaoyu233.fml.reload.event.MITEEvents;
+import net.xiaoyu233.fml.reload.event.RegistrationDispatcher;
 import net.xiaoyu233.fml.util.ReflectHelper;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -21,7 +21,7 @@ public class EntityRendererRegisterMixin {
     @Inject(method = "<init>", at = @At("RETURN"))
     private void injectInit(CallbackInfo callbackInfo){
         EntityRendererRegistryEvent entityRendererRegistryEvent = new EntityRendererRegistryEvent();
-        MITEEvents.MITE_EVENT_BUS.post(entityRendererRegistryEvent);
+        RegistrationDispatcher.post(entityRendererRegistryEvent);
         this.entityRenderMap.putAll(entityRendererRegistryEvent.getRendererMap());
         for(Render o : this.entityRenderMap.values()) {
             o.setRenderManager(ReflectHelper.dyCast(RenderManager.class, this));

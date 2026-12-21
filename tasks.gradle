@@ -303,3 +303,25 @@ tasks.register('smokeDiscovery', JavaExec) {
     systemProperty 'minecraft.path', runConfig.localJar.absolutePath
     doFirst { workingDir.mkdirs() }
 }
+
+// Keep the deliberately failed startup and early game initialization in their own JVM.
+tasks.register('smokeRegistration', JavaExec) {
+    group = 'verification'
+    dependsOn shadowJar, smokeTestClasses
+    workingDir = layout.buildDirectory.dir('smoke/registration').get().asFile
+    def probe = new File(workingDir, 'probe')
+    def classes = sourceSets.smokeTest.output.classesDirs.singleFile
+    def metadata = file('src/smokeTest/registration')
+    classpath = files(shadowJar.archiveFile, probe, sourceSets.smokeTest.output, runConfig.localJar, configurations.launchLibs)
+    mainClass = 'smoke.RegistrationSmoke'
+    systemProperty 'java.awt.headless', 'true'
+    systemProperty 'minecraft.path', runConfig.localJar.absolutePath
+    systemProperty 'fabric.addMods', files(probe, 'src/smokeTest/lifecycle').asPath
+    doFirst {
+        copy {
+            from(classes) { include 'smoke/RegistrationSmoke*.class' }
+            from metadata
+            into probe
+        }
+    }
+}

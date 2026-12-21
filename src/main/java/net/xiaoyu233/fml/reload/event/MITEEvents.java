@@ -4,10 +4,7 @@ import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.SubscriberExceptionHandler;
 
 public class MITEEvents {
-   public static final SubscriberExceptionHandler handler = (exception, context) -> {
-      System.err.println("Error handling event:" + context.getEvent().getClass().getSimpleName() + " for handler: " + context.getSubscriber().getClass().getName() + "." + context.getSubscriberMethod().getName());
-      exception.printStackTrace();
-   };
+   public static final SubscriberExceptionHandler handler = RegistrationDispatcher::handleException;
    public static final EventBus MITE_EVENT_BUS;
 
    static {

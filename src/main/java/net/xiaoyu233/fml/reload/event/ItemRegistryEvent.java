@@ -6,37 +6,28 @@ import net.xiaoyu233.fml.api.item.IItem;
 
 public class ItemRegistryEvent {
     public Item register(String namespace, String resourceLocation, String unlocalizedName, Item item, CreativeTabs tab) {
-        ((IItem) item).setItemTextureName(((IItem) item).getTexturePrefix() + resourceLocation);
+        setTexture(item, resourceLocation);
         item.setUnlocalizedName(unlocalizedName);
-        ((IItem) item).setNamespace(namespace);
-        item.setCreativeTab(tab);
-        return item;
+        return register(namespace, item, tab);
     }
 
     public Item register(String namespace, String resourceLocation, Item item, CreativeTabs tab) {
-        ((IItem) item).setItemTextureName(((IItem) item).getTexturePrefix() + resourceLocation);
-        item.setUnlocalizedName(resourceLocation);
-        ((IItem) item).setNamespace(namespace);
-        item.setCreativeTab(tab);
-        return item;
+        return register(namespace, resourceLocation, resourceLocation, item, tab);
     }
 
     public Item register(String namespace, Item item, CreativeTabs tab) {
-        ((IItem) item).setNamespace(namespace);
+        register(namespace, item);
         item.setCreativeTab(tab);
         return item;
     }
 
     public Item register(String namespace, String resourceLocation, Item item) {
-        ((IItem) item).setItemTextureName(((IItem) item).getTexturePrefix() + resourceLocation);
-        ((IItem) item).setNamespace(namespace);
-        item.setUnlocalizedName(resourceLocation);
-        return item;
+        return register(namespace, resourceLocation, resourceLocation, item);
     }
 
     public Item register(String namespace, String resourceLocation, String unlocalizedName, Item item) {
-        ((IItem) item).setItemTextureName(((IItem) item).getTexturePrefix() + resourceLocation);
-        ((IItem) item).setNamespace(namespace);
+        setTexture(item, resourceLocation);
+        register(namespace, item);
         item.setUnlocalizedName(unlocalizedName);
         return item;
     }
@@ -46,64 +37,51 @@ public class ItemRegistryEvent {
         return item;
     }
 
+    private static void setTexture(Item item, String location) {
+        IItem extension = (IItem) item;
+        extension.setItemTextureName(extension.getTexturePrefix() + location);
+    }
+
     public void registerAnvil(String namespace, String resourceLocation, String unlocalizedName, BlockAnvil blockAnvil) {
-        blockAnvil.setUnlocalizedName(unlocalizedName);
-        if (!((IBlock) blockAnvil).hasNamespaceSet()) {
-            ((IBlock) blockAnvil).setNamespace(namespace);
-        }
-        ((IBlock) blockAnvil).setBlockTextureName(resourceLocation);
-        Item item = new ItemAnvilBlock(blockAnvil).setUnlocalizedName(unlocalizedName);
-        ((IItem) item).setNamespace(namespace);
-        item.setMaxStackSize(blockAnvil.getItemStackLimit());
+        prepareBlock(namespace, resourceLocation, unlocalizedName, blockAnvil);
+        finishBlockItem(namespace, blockAnvil, new ItemAnvilBlock(blockAnvil).setUnlocalizedName(unlocalizedName));
     }
 
     public void registerAnvil(String namespace, String resourceLocation, BlockAnvil blockAnvil) {
-        blockAnvil.setUnlocalizedName(resourceLocation);
-        if (!((IBlock) blockAnvil).hasNamespaceSet()) {
-            ((IBlock) blockAnvil).setNamespace(namespace);
-        }
-        ((IBlock) blockAnvil).setBlockTextureName(resourceLocation);
-        Item item = new ItemAnvilBlock(blockAnvil).setUnlocalizedName(resourceLocation);
-        ((IItem) item).setNamespace(namespace);
-        item.setMaxStackSize(blockAnvil.getItemStackLimit());
+        registerAnvil(namespace, resourceLocation, resourceLocation, blockAnvil);
     }
 
     public void registerAnvil(String namespace, BlockAnvil blockAnvil) {
-        if (!((IBlock) blockAnvil).hasNamespaceSet()) {
-            ((IBlock) blockAnvil).setNamespace(namespace);
-        }
-        Item item = new ItemAnvilBlock(blockAnvil);
-        ((IItem) item).setNamespace(namespace);
-        item.setMaxStackSize(blockAnvil.getItemStackLimit());
+        ensureNamespace(namespace, blockAnvil);
+        finishBlockItem(namespace, blockAnvil, new ItemAnvilBlock(blockAnvil));
     }
 
     public void registerItemBlock(String namespace, String resourceLocation, String unlocalizedName, Block block) {
-        block.setUnlocalizedName(unlocalizedName);
-        if (!((IBlock) block).hasNamespaceSet()) {
-            ((IBlock) block).setNamespace(namespace);
-        }
-        ((IBlock) block).setBlockTextureName(resourceLocation);
-        Item item = new ItemBlock(block).setUnlocalizedName(unlocalizedName);
-        ((IItem) item).setNamespace(namespace);
-        item.setMaxStackSize(block.getItemStackLimit());
+        prepareBlock(namespace, resourceLocation, unlocalizedName, block);
+        finishBlockItem(namespace, block, new ItemBlock(block).setUnlocalizedName(unlocalizedName));
     }
 
     public void registerItemBlock(String namespace, String resourceLocation, Block block) {
-        block.setUnlocalizedName(resourceLocation);
-        if (!((IBlock) block).hasNamespaceSet()) {
-            ((IBlock) block).setNamespace(namespace);
-        }
-        ((IBlock) block).setBlockTextureName(resourceLocation);
-        Item item = new ItemBlock(block).setUnlocalizedName(resourceLocation);
-        ((IItem) item).setNamespace(namespace);
-        item.setMaxStackSize(block.getItemStackLimit());
+        registerItemBlock(namespace, resourceLocation, resourceLocation, block);
     }
 
     public void registerItemBlock(String namespace, Block block) {
-        if (!((IBlock) block).hasNamespaceSet()) {
-            ((IBlock) block).setNamespace(namespace);
-        }
-        Item item = new ItemBlock(block);
+        ensureNamespace(namespace, block);
+        finishBlockItem(namespace, block, new ItemBlock(block));
+    }
+
+    private static void prepareBlock(String namespace, String location, String name, Block block) {
+        block.setUnlocalizedName(name);
+        ensureNamespace(namespace, block);
+        ((IBlock) block).setBlockTextureName(location);
+    }
+
+    private static void ensureNamespace(String namespace, Block block) {
+        IBlock extension = (IBlock) block;
+        if (!extension.hasNamespaceSet()) extension.setNamespace(namespace);
+    }
+
+    private static void finishBlockItem(String namespace, Block block, Item item) {
         ((IItem) item).setNamespace(namespace);
         item.setMaxStackSize(block.getItemStackLimit());
     }

@@ -2,6 +2,7 @@ package smoke;
 
 import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.Subscribe;
+import net.xiaoyu233.fml.reload.event.AchievementRegistryEvent;
 import net.xiaoyu233.fml.reload.event.BlockRegistryEvent;
 import net.xiaoyu233.fml.reload.event.EntityRegisterEvent;
 import net.xiaoyu233.fml.reload.event.ItemRegistryEvent;
@@ -39,6 +40,11 @@ public final class RegistrationProbe {
     }
 
     @Subscribe
+    public void onAchievements(AchievementRegistryEvent event) {
+        received.add("achievements");
+    }
+
+    @Subscribe
     public void onRecipes(RecipeRegistryEvent event) {
         received.add("recipes");
     }
@@ -49,7 +55,7 @@ public final class RegistrationProbe {
     }
 
     void checkGameEvents(boolean initialized) {
-        var expected = initialized ? List.of("items", "blocks", "recipes", "modifiers") : List.of();
+        var expected = initialized ? List.of("items", "blocks", "achievements", "recipes", "modifiers") : List.of();
         if (!received.equals(expected)) {
             throw new AssertionError("Expected " + expected + ", received " + received);
         }

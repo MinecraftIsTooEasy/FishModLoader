@@ -2,7 +2,6 @@ package net.xiaoyu233.fml.relaunch;
 
 import com.chocohead.mm.AsmTransformer;
 import com.llamalad7.mixinextras.MixinExtrasBootstrap;
-import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
 import net.fabricmc.loader.impl.FormattedException;
 import net.fabricmc.loader.impl.discovery.ModResolutionException;
 import net.fabricmc.loader.impl.gui.FabricGuiEntry;
@@ -50,6 +49,7 @@ public class Launch {
       ClassLoader gameLoader = knotInterface.getClassLoader();
       Thread.currentThread().setContextClassLoader(gameLoader);
       FishLoader.setup(mappedJar);
+      ModEntrypoints.discovered();
       onEnvironmentChanged();
       FishLoader.freeze();
       FishLoader.loadAccessWideners();
@@ -77,9 +77,10 @@ public class Launch {
       MixinExtrasBootstrap.init();
       onEnvironmentChanged();
       try {
-         FishLoader.invokeEntrypoints("preLaunch", PreLaunchEntrypoint.class, PreLaunchEntrypoint::onPreLaunch);
-         EnumExtends.buildEnumExtending();
-         asmTransformer.buildAndInitializeTransformer(loader::addUrl);
+         ModEntrypoints.preLaunch(() -> {
+            EnumExtends.buildEnumExtending();
+            asmTransformer.buildAndInitializeTransformer(loader::addUrl);
+         });
       } catch (RuntimeException e) {
          throw FormattedException.ofLocalized("exception.initializerFailure", e);
       }

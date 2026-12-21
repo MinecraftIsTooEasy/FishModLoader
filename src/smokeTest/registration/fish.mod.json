@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "fishloader_registration_probe",
+  "version": "1.0.0",
+  "depends": { "fishloader_lifecycle_probe": "*" },
+  "entrypoints": {
+    "main": ["smoke.RegistrationSmoke"],
+    "registry": ["smoke.RegistrationSmoke"]
+  }
+}

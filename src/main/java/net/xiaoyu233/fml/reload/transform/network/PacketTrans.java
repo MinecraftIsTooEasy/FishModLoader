@@ -3,8 +3,8 @@ package net.xiaoyu233.fml.reload.transform.network;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
 import net.minecraft.Packet;
-import net.xiaoyu233.fml.reload.event.MITEEvents;
 import net.xiaoyu233.fml.reload.event.PacketRegisterEvent;
+import net.xiaoyu233.fml.reload.event.RegistrationDispatcher;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,7 +20,13 @@ public class PacketTrans {
     static void addIdClassMapping(int par0, boolean par1, boolean par2, Class par3Class){}
     @Inject(method = "<clinit>", at = @At("RETURN"))
     private static void injectRegisterPacket(CallbackInfo callback){
-        MITEEvents.MITE_EVENT_BUS.post(new PacketRegisterEvent(PacketTrans::addIdClassMapping));
+        RegistrationDispatcher.post(new PacketRegisterEvent((id, client, server, type) -> {
+            try {
+                addIdClassMapping(id, client, server, type);
+            } catch (IllegalArgumentException conflict) {
+                throw new IllegalArgumentException("Cannot register packet " + type.getName() + " with ID " + id, conflict);
+            }
+        }));
     }
 
     @Inject(method = "readString", at = @At("HEAD"), require = 1)

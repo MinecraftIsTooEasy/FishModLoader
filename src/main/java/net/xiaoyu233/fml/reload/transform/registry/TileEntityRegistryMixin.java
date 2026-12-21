@@ -1,7 +1,7 @@
 package net.xiaoyu233.fml.reload.transform.registry;
 
 import net.minecraft.TileEntity;
-import net.xiaoyu233.fml.reload.event.MITEEvents;
+import net.xiaoyu233.fml.reload.event.RegistrationDispatcher;
 import net.xiaoyu233.fml.reload.event.TileEntityRegisterEvent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -18,6 +18,6 @@ public abstract class TileEntityRegistryMixin {
 
     @Inject(method = "<clinit>", at = @At("RETURN"))
     private static void injectRegister(CallbackInfo callbackInfo){
-        MITEEvents.MITE_EVENT_BUS.post(new TileEntityRegisterEvent(TileEntityRegistryMixin::addMapping));
+        RegistrationDispatcher.post(new TileEntityRegisterEvent(TileEntityRegistryMixin::addMapping));
     }
 }

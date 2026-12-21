@@ -15,6 +15,7 @@ import net.fabricmc.loader.impl.util.SystemProperties;
 import net.xiaoyu233.fml.config.ConfigRegistry;
 import net.xiaoyu233.fml.config.Configs;
 import net.xiaoyu233.fml.relaunch.Launch;
+import net.xiaoyu233.fml.relaunch.ModEntrypoints;
 import net.xiaoyu233.fml.util.Constants;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -72,6 +73,11 @@ public final class FishLoader {
 
    public static EnvType getEnvironmentType() {
       return isServer ? EnvType.SERVER : EnvType.CLIENT;
+   }
+
+   /** Read-only progress of the built-in entrypoints, independent of custom entrypoint keys. */
+   public static LifecyclePhase getLifecyclePhase() {
+      return ModEntrypoints.getPhase();
    }
 
    private FishLoader() {}

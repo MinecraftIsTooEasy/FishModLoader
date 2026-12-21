@@ -1,6 +1,9 @@
 # FishLoader
 
 ### v4.0.0
+* 新增 `FishLoader.getLifecyclePhase()`，可查询内置入口的初始化进度。重复调用、重入和错误端的初始化会被拒绝。
+* FishLoader 分发注册事件时会汇总监听器异常，在本轮分发结束后抛出。语言重载等运行时事件仍记录异常并继续分发。
+* 修复 `BlockRegistryEvent.registerBlock` 忽略自定义名称的问题，补充实体和数据包注册冲突的诊断信息。
 * 项目和主类更名为 `FishLoader`，旧入口 `FishModLoader` 已弃用。保留原有模组 ID、配置文件名和联机协议。
 * 加入了`IdAllocator`类
   + 可运用于方块、物品、实体、附魔、状态效果、成就、生物群系、维度、世界类型、数据包、村民职业
