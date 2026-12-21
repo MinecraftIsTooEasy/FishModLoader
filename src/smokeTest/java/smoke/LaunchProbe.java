@@ -19,7 +19,7 @@ public final class LaunchProbe {
         }
         checkMixinDiscovery();
         Bootstrap.launch("smoke.LaunchProbe$Target", args, "server".equals(side));
-        // Launch logs reflective main failures, so require an explicit success signal.
+        // Require the target to have run to completion inside Knot.
         if (!side.equals(Launch.blackboard.get("probe.completed"))) {
             throw new AssertionError("Launch probe did not complete on " + side);
         }
@@ -52,12 +52,20 @@ public final class LaunchProbe {
                 throw new AssertionError("Login checks need independent mod maps");
             }
 
+            Path rawJar = Path.of(System.getProperty("minecraft.path")).toRealPath();
+            if (Launch.knotLoader.getCodeSource().contains(rawJar)) {
+                throw new AssertionError("Unmapped game JAR leaked onto Knot's classpath");
+            }
             checkMixin("net.minecraft.Block", "net.xiaoyu233.fml.api.block.IBlock");
             checkMixin("net.minecraft.Item", "net.xiaoyu233.fml.api.item.IItem");
             load("net.minecraft.server.MinecraftServer");
-            if (!FishLoader.isServer()) load("net.minecraft.FontRenderer");
+            if (!FishLoader.isServer()) {
+                load("net.minecraft.client.main.Main");
+                load("net.minecraft.FontRenderer");
+            }
 
-            if (System.getProperty("fabric.addMods") != null) {
+            boolean ric = !FishLoader.hasMod("fishloader_lifecycle_probe");
+            if (ric) {
                 if (!FishLoader.hasMod("rusted_iron_core") || !FishLoader.hasEntrypoints("registry")
                         || load("huix.glacier.api.registry.sync.RegistryHelperImpl").getField("registriesGetter").get(null) == null) {
                     throw new AssertionError("RIC discovery or preLaunch failed");
@@ -67,7 +75,10 @@ public final class LaunchProbe {
                 if (!FishLoader.isServer()) {
                     checkMixin("net.minecraft.EntityClientPlayerMP", "moddedmite.rustedironcore.api.player.ClientPlayerAPI");
                 }
+            } else {
+                LifecycleProbe.verify(side);
             }
+            RegistrationProbe.verify(ric);
 
             System.out.println("Launch probe passed on " + side + " " + FishLoader.getModsJson());
             Launch.blackboard.put("probe.completed", side);

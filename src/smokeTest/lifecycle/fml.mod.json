@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "fishloader_lifecycle_probe",
+  "version": "1.0.0",
+  "entrypoints": {
+    "main": ["smoke.LifecycleProbe"],
+    "client": ["smoke.LifecycleProbe"],
+    "server": ["smoke.LifecycleProbe"]
+  }
+}

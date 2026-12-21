@@ -57,7 +57,7 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 	private static final boolean LOG_CLASS_LOAD_ERRORS = LOG_CLASS_LOAD || System.getProperty(SystemProperties.DEBUG_LOG_CLASS_LOAD_ERRORS) != null;
 	private static final boolean LOG_TRANSFORM_ERRORS = System.getProperty(SystemProperties.DEBUG_LOG_TRANSFORM_ERRORS) != null;
 	private static final boolean DISABLE_ISOLATION = System.getProperty(SystemProperties.DEBUG_DISABLE_CLASS_PATH_ISOLATION) != null;
-	private static final ClassLoader PLATFORM_CLASS_LOADER = getPlatformClassLoader();
+	private static final ClassLoader PLATFORM_CLASS_LOADER = ClassLoader.getPlatformClassLoader();
 	private final Map<Path, Metadata> metadataCache = new ConcurrentHashMap<>();
 	private final T classLoader;
 	private final ClassLoader parentClassLoader;
@@ -89,16 +89,6 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 		try {
 			return LoaderUtil.normalizeExistingPath(UrlUtil.getCodeSource(url, fileName));
 		} catch (UrlConversionException e) {
-			throw new RuntimeException(e);
-		}
-	}
-
-	private static ClassLoader getPlatformClassLoader() {
-		try {
-			return (ClassLoader) ClassLoader.class.getMethod("getPlatformClassLoader").invoke(null); // Java 9+ only
-		} catch (NoSuchMethodException e) {
-			return new ClassLoader(null) { }; // fall back to boot cl
-		} catch (ReflectiveOperationException e) {
 			throw new RuntimeException(e);
 		}
 	}

@@ -25,6 +25,10 @@ import java.util.jar.Manifest;
 
 import static net.xiaoyu233.fml.classloading.KnotClassDelegate.hasRegularCodeSource;
 
+/**
+ * @deprecated Retained for legacy integrations. FishLoader launches games through Knot.
+ */
+@Deprecated(since = "4.0.0", forRemoval = false)
 public class LaunchClassLoader extends URLClassLoader {
    public static final int BUFFER_SIZE = 4096;
    private final List<URL> sources;

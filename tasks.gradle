@@ -220,17 +220,52 @@ sourceSets {
         classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, configurations.launchLibs)
         mainClass = 'net.xiaoyu233.fml.relaunch.DevLaunchInjector'
         systemProperty 'java.awt.headless', 'true'
-        systemProperty 'minecraft.path', runConfig.localJar.absolutePath
+        // Deliberately mix a relative property with the absolute classpath entry.
+        systemProperty 'minecraft.path', workingDir.toPath().relativize(runConfig.localJar.toPath()).toString()
         systemProperty 'fml.dli.main', 'smoke.LaunchProbe'
         systemProperty 'fml.dli.env', side
         systemProperty 'fml.dli.config', file('src/smokeTest/launch.cfg').absolutePath
         systemProperty 'probe.classes', sourceSets.main.output.classesDirs.singleFile.absolutePath
         if (project.hasProperty('ricJar')) {
             systemProperty 'fabric.addMods', file(project.property('ricJar')).absolutePath
+        } else {
+            systemProperty 'fabric.addMods', file('src/smokeTest/lifecycle').absolutePath
         }
         args 'cli'
         doFirst {
             workingDir.mkdirs()
         }
+    }
+}
+
+tasks.register('smokeJarServer', JavaExec) {
+    group = 'verification'
+    dependsOn shadowJar, smokeTestClasses
+    workingDir = layout.buildDirectory.dir('smoke/standalone').get().asFile
+    classpath = files(shadowJar.archiveFile)
+    mainClass = 'net.xiaoyu233.fml.relaunch.server.JarMain'
+    def probe = new File(workingDir, 'mods/probe')
+    def marker = new File(workingDir, 'preLaunch.json')
+    def gameJar = runConfig.localJar
+    def probeClasses = sourceSets.smokeTest.output.classesDirs.singleFile
+    def metadata = file('src/smokeTest/server/fml.mod.json')
+    systemProperty 'java.awt.headless', 'true'
+    systemProperty 'probe.server.marker', marker.absolutePath
+    systemProperty 'fabric.addMods', probe.absolutePath
+    doFirst {
+        marker.delete()
+        copy {
+            from gameJar
+            into workingDir
+        }
+        copy {
+            from probeClasses
+            from metadata
+            into probe
+        }
+    }
+    doLast {
+        if (!marker.isFile()) throw new GradleException('Standalone server did not run the preLaunch probe')
+        logger.lifecycle("Standalone server probe passed ${marker.text}")
     }
 }

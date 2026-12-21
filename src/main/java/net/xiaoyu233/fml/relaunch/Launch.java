@@ -22,6 +22,7 @@ import org.spongepowered.asm.mixin.MixinEnvironment;
 
 import java.io.*;
 import java.lang.reflect.InvocationTargetException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
@@ -33,54 +34,71 @@ public class Launch {
    public static KnotClassLoaderInterface knotLoader;
    public static Arguments arguments;
 
-   //All these things are happened in AppClassLoader, REMEMBER THIS!
-   public static void launch(KnotClassLoaderInterface knotInterface, String mainClass, String[] args, boolean server, Path gameJarPath) throws IOException, ClassNotFoundException, NoSuchMethodException, ModResolutionException {
+   public static void launch(KnotClassLoaderInterface knotInterface, String mainClass, String[] args,
+                             boolean server, Path gameJarPath)
+           throws IOException, ClassNotFoundException, NoSuchMethodException, ModResolutionException {
       setupUncaughtExceptionHandler();
       knotLoader = knotInterface;
       arguments = new Arguments();
       arguments.parse(args);
       FishLoader.setIsServer(server);
-      seekGameDir(args);
-      //Use parent to prevent preloading
-      Path remappedGameJarPath;
-      try {
-         IMappingProvider tinyMappingProvider = TinyUtils.createTinyMappingProvider(new BufferedReader(new InputStreamReader(Objects.requireNonNull(Launch.class.getResourceAsStream("/mappings.tiny")))), "official", "named");
-         CachedMappedJar cachedMappedJar = new CachedMappedJar(gameJarPath, tinyMappingProvider, new File(minecraftHome));
-         remappedGameJarPath = cachedMappedJar.ensureJarMapped();
-         knotInterface.addCodeSource(remappedGameJarPath);
-      }catch (Exception e){
-         throw new RuntimeException("Cannot remap minecraft jar", e);
-      }
+      String gameDir = arguments.get("gameDir");
+      if (gameDir != null && !gameDir.isEmpty()) System.setProperty("user.dir", gameDir);
+      minecraftHome = System.getProperty("user.dir");
 
-      ClassLoader knotLoader = knotInterface.getClassLoader();
-      Thread.currentThread().setContextClassLoader(knotLoader);
-      FishLoader.setup(remappedGameJarPath);
+      Path mappedJar = remapGame(gameJarPath);
+      knotInterface.addCodeSource(mappedJar);
+      ClassLoader gameLoader = knotInterface.getClassLoader();
+      Thread.currentThread().setContextClassLoader(gameLoader);
+      FishLoader.setup(mappedJar);
       onEnvironmentChanged();
       FishLoader.freeze();
       FishLoader.loadAccessWideners();
       FishLoader.initModMixin();
       LogProxy.proxySysout();
-      try {
-         MixinPlatformManager platform = MixinBootstrap.getPlatform();
-         platform.init();
-         FishLoader.LOGGER.info("Starting Minecraft");
-         platform.inject();
-         AsmTransformer asmTransformer = new AsmTransformer();
-         knotInterface.initializeTransformers(asmTransformer);
-         MixinExtrasBootstrap.init();
-         onEnvironmentChanged();
-         try {
-            FishLoader.invokeEntrypoints("preLaunch", PreLaunchEntrypoint.class, PreLaunchEntrypoint::onPreLaunch);
-            EnumExtends.buildEnumExtending();
-            asmTransformer.buildAndInitializeTransformer(knotInterface::addUrl);
-         } catch (RuntimeException e) {
-            throw FormattedException.ofLocalized("exception.initializerFailure", e);
-         }
-         knotLoader.loadClass(mainClass).getMethod("main", String[].class).invoke(null, (Object) args);
-      } catch (IllegalAccessException | InvocationTargetException | NoSuchMethodException | ClassNotFoundException e) {
-         FishLoader.LOGGER.error("Cannot launch minecraft", e);
-      }
+      initializeTransformers(knotInterface);
+      invokeMain(gameLoader, mainClass, args);
+   }
 
+   private static Path remapGame(Path gameJarPath) throws IOException {
+      InputStream mappings = Objects.requireNonNull(Launch.class.getResourceAsStream("/mappings.tiny"),
+              "FishLoader is missing mappings.tiny");
+      try (var reader = new BufferedReader(new InputStreamReader(mappings, StandardCharsets.UTF_8))) {
+         IMappingProvider provider = TinyUtils.createTinyMappingProvider(reader, "official", "named");
+         return new CachedMappedJar(gameJarPath, provider, new File(minecraftHome)).ensureJarMapped();
+      }
+   }
+
+   private static void initializeTransformers(KnotClassLoaderInterface loader) {
+      MixinPlatformManager platform = MixinBootstrap.getPlatform();
+      platform.init();
+      FishLoader.LOGGER.info("Starting Minecraft");
+      platform.inject();
+      AsmTransformer asmTransformer = new AsmTransformer();
+      loader.initializeTransformers(asmTransformer);
+      MixinExtrasBootstrap.init();
+      onEnvironmentChanged();
+      try {
+         FishLoader.invokeEntrypoints("preLaunch", PreLaunchEntrypoint.class, PreLaunchEntrypoint::onPreLaunch);
+         EnumExtends.buildEnumExtending();
+         asmTransformer.buildAndInitializeTransformer(loader::addUrl);
+      } catch (RuntimeException e) {
+         throw FormattedException.ofLocalized("exception.initializerFailure", e);
+      }
+   }
+
+   private static void invokeMain(ClassLoader gameLoader, String mainClass, String[] args)
+           throws ClassNotFoundException, NoSuchMethodException {
+      try {
+         gameLoader.loadClass(mainClass).getMethod("main", String[].class).invoke(null, (Object) args);
+      } catch (IllegalAccessException e) {
+         throw new IllegalStateException("Cannot access " + mainClass + ".main", e);
+      } catch (InvocationTargetException e) {
+         Throwable cause = e.getCause();
+         if (cause instanceof Error error) throw error;
+         if (cause instanceof RuntimeException runtime) throw runtime;
+         throw new RuntimeException("Cannot launch " + mainClass, cause);
+      }
    }
 
    protected static void handleFormattedException(FormattedException exc) {
@@ -122,19 +140,4 @@ public class Launch {
       currentEnvironment.setSide(FishLoader.getSide());
       currentEnvironment.setOption(MixinEnvironment.Option.DEBUG_VERBOSE,true);
    }
-
-   private static void seekGameDir(String[] args){
-      for(int i = 0; i < args.length; ++i) {
-         String arg = args[i];
-         if (arg.contains("gameDir")) {
-            String gamePath = args[i + 1];
-            System.setProperty("user.dir", gamePath);
-            minecraftHome = gamePath;
-         }
-      }
-      if (minecraftHome == null){
-         minecraftHome = System.getProperty("user.dir");
-      }
-   }
-
 }

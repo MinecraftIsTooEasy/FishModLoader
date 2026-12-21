@@ -14,4 +14,6 @@ Use `net.xiaoyu233.fml.FishLoader` for new code. The deprecated `FishModLoader` 
 ## Checking startup
 
 Run `bash gradlew smokeClient smokeServer` to check both sides without opening a window or starting a world.
-To include RustedIronCore, build its JAR first and pass `-PricJar=/path/to/ric.jar` to the same tasks. The probes check discovery, pre-launch registration and selected Mixin interfaces. They use separate working directories under `build/smoke`.
+To include RustedIronCore, build its JAR first and pass `-PricJar=/path/to/ric.jar` to the same tasks. Without RIC, a test mod checks config loading and the common and side-specific entrypoints. With RIC, the probes check pre-launch registration, selected Mixin interfaces and event replay for late listeners.
+
+Run `bash gradlew smokeJarServer` to exercise the standalone `JarMain` path using a copy of the local game JAR. A test mod stops that JVM at pre-launch. All probes use separate directories under `build/smoke`.
