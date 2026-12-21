@@ -4,6 +4,7 @@ import com.google.common.base.Objects;
 import net.xiaoyu233.fml.FishLoader;
 
 import java.io.File;
+import java.io.IOException;
 
 public class ConfigRegistry {
     private final File pathToConfigFile;
@@ -41,6 +42,10 @@ public class ConfigRegistry {
     @Override
     public int hashCode() {
         return Objects.hashCode(root);
+    }
+
+    public void saveConfig() throws IOException {
+        ConfigFile.save(pathToConfigFile.toPath(), root.write());
     }
 
     public void reloadConfig(){

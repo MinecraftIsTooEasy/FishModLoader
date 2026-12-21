@@ -11,7 +11,6 @@ import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.MouseEvent;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
@@ -19,8 +18,6 @@ import java.util.ArrayList;
 import java.util.EventObject;
 import java.util.List;
 import java.util.function.Consumer;
-
-import static net.xiaoyu233.fml.config.Config.GSON;
 
 public class ConfigEditor extends JFrame {
     private static final Font TREE_FONT = new Font("Default", Font.PLAIN,16);
@@ -90,10 +87,12 @@ public class ConfigEditor extends JFrame {
                 saveRun.run();
             }
             for (ConfigRegistry registry : registries) {
-                try (FileWriter writer = new FileWriter(registry.getPathToConfigFile())){
-                    GSON.toJson(registry.getRoot().write(),writer);
-                } catch (IOException ex) {
-                    ex.printStackTrace();
+                try {
+                    registry.saveConfig();
+                } catch (IOException | RuntimeException ex) {
+                    JOptionPane.showMessageDialog(this, "无法保存 " + registry.getPathToConfigFile() + "\n" + ex.getMessage(),
+                            "保存失败", JOptionPane.ERROR_MESSAGE);
+                    return;
                 }
                 registry.reloadConfig();
             }

@@ -2,7 +2,7 @@ package net.xiaoyu233.fml.config;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.xiaoyu233.fml.FishLoader;
+import com.google.gson.JsonPrimitive;
 
 import javax.annotation.Nonnull;
 import java.util.ArrayList;
@@ -39,41 +39,21 @@ public class ConfigCategory extends Config {
     @Nonnull
     @Override
     public ReadResult read(JsonElement json) {
-        try {
-            if (json.isJsonObject()){
-                JsonObject obj = ((JsonObject) json);
-                boolean oneChanged = false;
-                if (this.comment != null && !this.comment.isEmpty()){
-                    boolean hasComment = obj.has("_comment");
-                    if (hasComment && !obj.get("_comment").getAsString().equals(this.comment)){
-                        obj.remove("_comment");
-                        obj.addProperty("_comment", this.comment);
-                        oneChanged = true;
-                    }else if (!hasComment){
-                        obj.addProperty("_comment", this.comment);
-                        oneChanged = true;
-                    }
-                }
-                for (Config config : this.child) {
-                    String name = config.getName();
-                    ReadResult result = config.read(obj.get(name));
-                    if (result.isDirty()){
-                        oneChanged = true;
-                        if (obj.has(name)){
-                            obj.remove(name);
-                        }
-                        obj.add(name,result.getChanged());
-                    }
-                }
-                if (oneChanged){
-                    return ReadResult.ofChanged(obj);
-                }
-            }
-            return ReadResult.NO_CHANGE;
-        }catch (Throwable t) {
-            FishLoader.LOGGER.error("Cannot read config: " + this.getName(),t);
-            return ReadResult.ofChanged(this.writeDefault());
+        boolean changed = json == null || !json.isJsonObject();
+        JsonObject object = changed ? new JsonObject() : json.getAsJsonObject();
+        if (comment != null && !comment.isEmpty() && !new JsonPrimitive(comment).equals(object.get("_comment"))) {
+            object.addProperty("_comment", comment);
+            changed = true;
         }
+        for (Config entry : child) {
+            String key = entry.getName();
+            ReadResult result = entry.read(object.get(key));
+            if (result.isDirty()) {
+                object.add(key, result.getChanged());
+                changed = true;
+            }
+        }
+        return changed ? ReadResult.ofChanged(object) : ReadResult.NO_CHANGE;
     }
 
     @Override

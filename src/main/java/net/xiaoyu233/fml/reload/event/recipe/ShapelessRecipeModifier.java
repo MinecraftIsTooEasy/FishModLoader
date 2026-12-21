@@ -31,12 +31,7 @@ public class ShapelessRecipeModifier implements RecipeModifier{
     }
 
     public Object[] toObjArgs() {
-        Object[] result = new Object[ingredients.size()];
-        int currentIndex = 0;
-        for (; currentIndex < ingredients.size(); currentIndex++) {
-            result[currentIndex] = ingredients.get(currentIndex);
-        }
-        return result;
+        return ingredients.toArray();
     }
 
     @Override
@@ -46,7 +41,7 @@ public class ShapelessRecipeModifier implements RecipeModifier{
 
     @Override
     public RecipeType getType() {
-        return RecipeType.SHAPED;
+        return RecipeType.SHAPELESS;
     }
 
     public static class Builder{

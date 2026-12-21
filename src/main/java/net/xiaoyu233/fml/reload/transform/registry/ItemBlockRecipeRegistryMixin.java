@@ -7,12 +7,15 @@ import net.xiaoyu233.fml.reload.event.recipe.RecipeModifier;
 import net.xiaoyu233.fml.reload.transform.util.CraftingManagerInvoker;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @Mixin(CraftingManager.class)
 public abstract class ItemBlockRecipeRegistryMixin {
@@ -49,28 +52,43 @@ public abstract class ItemBlockRecipeRegistryMixin {
     private void injectApplyModifier(List<IRecipe> list, Comparator<IRecipe> comparator){
         RecipeModifyEvent event = new RecipeModifyEvent();
         MITEEvents.MITE_EVENT_BUS.post(event);
-        for (IRecipe iRecipe : list) {
-            ItemStack recipeOutput = iRecipe.getRecipeOutput();
-            if (recipeOutput == null) continue;
-            RecipeModifier recipeModifier = event.getModifiers().get(new RecipeModifyEvent.ItemInfo(recipeOutput.getItem(), recipeOutput.stackSize, recipeOutput.getItemSubtype()));
-            if (recipeModifier != null){
-                list.remove(iRecipe);
-                switch (recipeModifier.getType()){
-                    case SHAPED:
-                        ShapedRecipes shapedRecipes = addRecipe(recipeModifier.getOutput(), recipeModifier.isIncludeInLowestCraftingDifficultyDetermination(), recipeModifier.toObjArgs());
-                        recipeModifier.getCraftingDifficulty().ifPresent(shapedRecipes::setDifficulty);
-                        break;
-                    case SHAPELESS:
-                        ShapelessRecipes shapelessRecipes = addShapelessRecipe(recipeModifier.getOutput(), recipeModifier.isIncludeInLowestCraftingDifficultyDetermination(), recipeModifier.toObjArgs());
-                        recipeModifier.getCraftingDifficulty().ifPresent(shapelessRecipes::setDifficulty);
-                        break;
-                    case REMOVE:
-                        break;
-                }
+        // addRecipe appends to this same list. Finish removing originals before adding replacements.
+        Set<RecipeModifier> replacements = new LinkedHashSet<>();
+        if (!event.getModifiers().isEmpty()) {
+            for (var iterator = list.iterator(); iterator.hasNext();) {
+                IRecipe recipe = iterator.next();
+                ItemStack output = recipe.getRecipeOutput();
+                if (output == null) continue;
+                Item item = output.getItem();
+                var key = new RecipeModifyEvent.ItemInfo(item, output.stackSize, output.getItemSubtype());
+                RecipeModifier modifier = event.getModifiers().get(key);
+                if (modifier == null) continue;
+
+                iterator.remove();
+                fishloader$unlinkRecipe(item, recipe);
+                replacements.add(modifier);
             }
+        }
+
+        for (RecipeModifier modifier : replacements) {
+            IRecipe replacement = switch (modifier.getType()) {
+                case SHAPED -> addRecipe(modifier.getOutput(), modifier.isIncludeInLowestCraftingDifficultyDetermination(), modifier.toObjArgs());
+                case SHAPELESS -> addShapelessRecipe(modifier.getOutput(), modifier.isIncludeInLowestCraftingDifficultyDetermination(), modifier.toObjArgs());
+                case REMOVE -> null;
+            };
+            if (replacement != null) modifier.getCraftingDifficulty().ifPresent(replacement::setDifficulty);
         }
         Collections.sort(list, comparator);
     }
 
-
+    @Unique
+    private static void fishloader$unlinkRecipe(Item item, IRecipe recipe) {
+        // MITE's RecipeHelper also records each recipe on the output item.
+        for (int index = 0; index < item.num_recipes; index++) {
+            if (item.recipes[index] != recipe) continue;
+            System.arraycopy(item.recipes, index + 1, item.recipes, index, item.num_recipes - index - 1);
+            item.recipes[--item.num_recipes] = null;
+            return;
+        }
+    }
 }

@@ -1,11 +1,8 @@
 package net.xiaoyu233.fml.config;
 
-import com.google.gson.JsonElement;
-import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.util.FieldReference;
 import org.apache.commons.lang3.Range;
 
-import javax.annotation.Nonnull;
 import java.util.Objects;
 
 public class RangedConfigEntry<T extends Comparable<T>> extends ConfigEntry<T> {
@@ -28,38 +25,6 @@ public class RangedConfigEntry<T extends Comparable<T>> extends ConfigEntry<T> {
     @Override
     public void setCurrentValue(T value) {
         super.setCurrentValue(fit(value));
-    }
-
-    @Nonnull
-    @Override
-    public ReadResult read(JsonElement json) {
-        try {
-            if (json != null){
-                if (json.isJsonObject()){
-                    T read = this.codec.read(json.getAsJsonObject().get("value"));
-                    T clamped = fit(read);
-                    this.configRef.set(clamped);
-                    if (!json.getAsJsonObject().get("_comment").getAsString().equals(this.comment) || read != clamped) {
-                        return Config.ReadResult.ofChanged(this.writeWithValue(this.configRef.get()));
-                    }
-                }else {
-                    T read = this.codec.read(json);
-                    T clamped = fit(read);
-                    this.configRef.set(clamped);
-                    if (this.comment != null && !this.comment.isEmpty() || read != clamped){
-                        return Config.ReadResult.ofChanged(this.writeWithValue(this.configRef.get()));
-                    }
-                }
-                return Config.ReadResult.NO_CHANGE;
-            }else {
-                this.configRef.set(this.defaultValue);
-                return Config.ReadResult.ofChanged(this.writeDefault());
-            }
-        }catch (Throwable t) {
-            FishLoader.LOGGER.error("Cannot read config: " + this.getName(),t);
-            this.configRef.set(this.defaultValue);
-            return Config.ReadResult.ofChanged(this.writeDefault());
-        }
     }
 
     @Override

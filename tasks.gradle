@@ -269,3 +269,13 @@ tasks.register('smokeJarServer', JavaExec) {
         logger.lifecycle("Standalone server probe passed ${marker.text}")
     }
 }
+
+tasks.register('smokeStorage', JavaExec) {
+    group = 'verification'
+    dependsOn shadowJar, smokeTestClasses
+    workingDir = layout.buildDirectory.dir('smoke/storage').get().asFile
+    classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output)
+    mainClass = 'smoke.StorageProbe'
+    systemProperty 'java.awt.headless', 'true'
+    doFirst { workingDir.mkdirs() }
+}

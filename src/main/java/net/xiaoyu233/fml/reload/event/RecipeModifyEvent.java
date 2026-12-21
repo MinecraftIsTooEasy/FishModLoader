@@ -11,7 +11,7 @@ import java.util.Objects;
 public class RecipeModifyEvent {
     private final Map<ItemInfo, RecipeModifier> modifiers = new HashMap<>();
     public void addModifier(RecipeModifier modifier){
-        ItemStack output = modifier.getOutput();
+        ItemStack output = Objects.requireNonNull(modifier.getOutput(), "A modifier registered via addModifier needs a target output");
         this.modifiers.put(new ItemInfo(output.getItem(), output.stackSize, output.getItemSubtype()), modifier);
     }
 

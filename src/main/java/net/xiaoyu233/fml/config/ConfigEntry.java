@@ -7,6 +7,7 @@ import net.xiaoyu233.fml.util.FieldReference;
 import org.apache.commons.lang3.Range;
 
 import javax.annotation.Nonnull;
+import java.util.Objects;
 
 public class ConfigEntry<T> extends Config {
     protected final Codec<T> codec;
@@ -70,29 +71,33 @@ public class ConfigEntry<T> extends Config {
     @Nonnull
     @Override
     public Config.ReadResult read(JsonElement json) {
-        try {
-            if (json != null) {
-                if (json.isJsonObject()) {
-                    this.configRef.set(this.codec.read(json.getAsJsonObject().get("value")));
-                    if (!json.getAsJsonObject().get("_comment").getAsString().equals(this.comment)) {
-                        return Config.ReadResult.ofChanged(this.writeWithValue(this.configRef.get()));
-                    }
-                } else {
-                    this.configRef.set(this.codec.read(json));
-                    if (this.comment != null && !this.comment.isEmpty()) {
-                        return Config.ReadResult.ofChanged(this.writeWithValue(this.configRef.get()));
-                    }
-                }
-                return Config.ReadResult.NO_CHANGE;
-            } else {
-                this.configRef.set(this.defaultValue);
-                return Config.ReadResult.ofChanged(this.writeDefault());
-            }
-        } catch (Throwable t) {
-            FishLoader.LOGGER.error("Cannot read config: " + this.getName(), t);
-            this.configRef.set(this.defaultValue);
-            return Config.ReadResult.ofChanged(this.writeDefault());
+        if (json == null || json.isJsonNull()) {
+            setCurrentValue(defaultValue);
+            return ReadResult.ofChanged(writeDefault());
         }
+
+        JsonObject wrapper = json.isJsonObject() ? json.getAsJsonObject() : null;
+        T decoded;
+        try {
+            decoded = codec.read(wrapper == null ? json : wrapper.get("value"));
+            setCurrentValue(decoded);
+        } catch (RuntimeException e) {
+            FishLoader.LOGGER.error("Cannot read config entry " + getName(), e);
+            setCurrentValue(defaultValue);
+            return ReadResult.ofChanged(writeDefault());
+        }
+
+        boolean clamped = !Objects.equals(decoded, getCurrentValue());
+        if (wrapper != null && comment != null) {
+            JsonElement previous = wrapper.get("_comment");
+            if (!clamped && previous != null && previous.isJsonPrimitive() && comment.equals(previous.getAsString())) {
+                return ReadResult.NO_CHANGE;
+            }
+            wrapper.addProperty("_comment", comment);
+            if (clamped) wrapper.add("value", codec.write(getCurrentValue()));
+            return ReadResult.ofChanged(wrapper);
+        }
+        return clamped || wrapper != null || comment != null ? ReadResult.ofChanged(write()) : ReadResult.NO_CHANGE;
     }
 
     public ConfigEntry<T> withComment(String comment) {

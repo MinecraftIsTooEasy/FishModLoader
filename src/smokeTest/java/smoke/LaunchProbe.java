@@ -79,6 +79,7 @@ public final class LaunchProbe {
                 LifecycleProbe.verify(side);
             }
             RegistrationProbe.verify(ric);
+            if (FishLoader.isServer()) RecipeProbe.verify();
 
             System.out.println("Launch probe passed on " + side + " " + FishLoader.getModsJson());
             Launch.blackboard.put("probe.completed", side);

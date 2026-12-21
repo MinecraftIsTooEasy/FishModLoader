@@ -17,3 +17,5 @@ Run `bash gradlew smokeClient smokeServer` to check both sides without opening a
 To include RustedIronCore, build its JAR first and pass `-PricJar=/path/to/ric.jar` to the same tasks. Without RIC, a test mod checks config loading and the common and side-specific entrypoints. With RIC, the probes check pre-launch registration, selected Mixin interfaces and event replay for late listeners.
 
 Run `bash gradlew smokeJarServer` to exercise the standalone `JarMain` path using a copy of the local game JAR. A test mod stops that JVM at pre-launch. All probes use separate directories under `build/smoke`.
+
+The server probe also checks recipe removal, replacement and the per-item recipe index. Run `bash gradlew smokeStorage` to test configuration migration, editor saves and cache invalidation with isolated fixtures. This test deliberately truncates a test JAR to verify recovery.
