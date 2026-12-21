@@ -19,25 +19,40 @@ import java.util.Arrays;
 import java.util.List;
 
 public final class RecipeProbe {
+    private int registrations;
+    private int modifications;
+
     static void verify() {
         var listener = new RecipeProbe();
+        var enchantments = new EnchantmentProbe();
         MITEEvents.MITE_EVENT_BUS.register(listener);
+        MITEEvents.MITE_EVENT_BUS.register(enchantments);
         try {
             // Use the same static initialization order as the dedicated server.
             StatList.nopInit();
-            List<?> recipes = CraftingManager.getInstance().getRecipeList();
-            List<IRecipe> indexed = Arrays.asList(Item.feather.recipes).subList(0, Item.feather.num_recipes);
-            check(recipes, indexed, 11, ShapedRecipes.class, 4F);
-            check(recipes, indexed, 12, ShapelessRecipes.class, 5F);
-            check(recipes, indexed, 13, null, 0F);
-            check(recipes, indexed, 14, ShapelessRecipes.class, 6F);
+            enchantments.checkRegistered();
+            listener.checkRecipes();
         } finally {
+            MITEEvents.MITE_EVENT_BUS.unregister(enchantments);
             MITEEvents.MITE_EVENT_BUS.unregister(listener);
         }
     }
 
+    void checkRecipes() {
+        if (registrations != 1 || modifications != 1) {
+            throw new AssertionError("Recipe events: registrations=" + registrations + ", modifications=" + modifications);
+        }
+        List<?> recipes = CraftingManager.getInstance().getRecipeList();
+        List<IRecipe> indexed = Arrays.asList(Item.feather.recipes).subList(0, Item.feather.num_recipes);
+        check(recipes, indexed, 11, ShapedRecipes.class, 4F);
+        check(recipes, indexed, 12, ShapelessRecipes.class, 5F);
+        check(recipes, indexed, 13, null, 0F);
+        check(recipes, indexed, 14, ShapelessRecipes.class, 6F);
+    }
+
     @Subscribe
     public void register(RecipeRegistryEvent event) {
+        registrations++;
         event.registerShapelessRecipe(output(11), false, Item.stick);
         event.registerShapelessRecipe(output(11), false, Item.paper);
         event.registerShapedRecipe(output(12), false, "a", 'a', Item.paper);
@@ -47,6 +62,7 @@ public final class RecipeProbe {
 
     @Subscribe
     public void modify(RecipeModifyEvent event) {
+        modifications++;
         event.addModifier(ShapedRecipeModifier.Builder.of(output(11)).pattern("a").ingredient('a', Item.stick).difficulty(4).build());
         event.addModifier(ShapelessRecipeModifier.Builder.of(output(12)).ingredient(Item.stick).difficulty(5).build());
         event.addModifier(new RemoveRecipeModifier(output(13)));

@@ -216,7 +216,10 @@ sourceSets {
     tasks.register("smoke${side.capitalize()}", JavaExec) {
         group = 'verification'
         dependsOn shadowJar, smokeTestClasses
-        workingDir = layout.buildDirectory.dir("smoke/${side}").get().asFile
+        def ric = project.hasProperty('ricJar')
+        def preload = providers.gradleProperty('ricPreload').getOrElse('true').toBoolean()
+        def scenario = ric ? (preload ? 'ric' : 'ric-lazy') : 'loader'
+        workingDir = layout.buildDirectory.dir("smoke/${scenario}/${side}").get().asFile
         classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, configurations.launchLibs)
         mainClass = 'net.xiaoyu233.fml.relaunch.DevLaunchInjector'
         systemProperty 'java.awt.headless', 'true'
@@ -226,14 +229,20 @@ sourceSets {
         systemProperty 'fml.dli.env', side
         systemProperty 'fml.dli.config', file('src/smokeTest/launch.cfg').absolutePath
         systemProperty 'probe.classes', sourceSets.main.output.classesDirs.singleFile.absolutePath
-        if (project.hasProperty('ricJar')) {
+        if (ric) {
             systemProperty 'fabric.addMods', file(project.property('ricJar')).absolutePath
+            systemProperty 'probe.preload', preload
         } else {
             systemProperty 'fabric.addMods', file('src/smokeTest/lifecycle').absolutePath
         }
         args 'cli'
         doFirst {
             workingDir.mkdirs()
+            if (ric) {
+                def config = new File(workingDir, 'config/RustedIronCore.json')
+                config.parentFile.mkdirs()
+                config.text = groovy.json.JsonOutput.toJson([config_version: 1, PreLoadGameObjects: [value: preload]])
+            }
         }
     }
 }
