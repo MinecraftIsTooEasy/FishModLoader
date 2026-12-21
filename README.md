@@ -4,8 +4,43 @@ FishLoader is a Mixin-based mod loader for Minecraft 1.6.4-MITE R196. Version 4 
 
 ## Building
 
-Put the game JAR at `libs/1.6.4-MITE.jar` and run `bash gradlew build shadowJar`.
-The bundled loader is written to `build/libs/FishLoader-4.0.0-all.jar`.
+Use JDK 25. Gradle resolves the `dev.mite.patcher` plugin (1.1.0) and the R196 installer from the ModdedMITE releases repository. For a fresh checkout or CI runner, use this command to download the vanilla 1.6.4 client from Mojang, verify R196, build the loader and run both headless launch checks.
+
+```sh
+bash gradlew -PmiteAutoDownload=true verifyMite build shadowJar smokeClient smokeServer
+```
+
+If the vanilla client is in the launcher cache, omit `-PmiteAutoDownload=true`. For a build without launch checks, run `bash gradlew verifyMite build shadowJar` with the cached client. The bundled loader is written to `build/libs/FishLoader-4.0.0-all.jar`.
+
+Gradle downloads `org.moddedmite:mite-installer:1.6.4-R196@zip` directly without an installer POM. The plugin checks the complete Maven ZIP against SHA-256 `fb7ad265d05749e0cd1e54938f6c36ecbe9ea1d4d90d4a04c519615e1e0218c3`, then reads and verifies the 1,186 patch classes. It never runs the installer or adds it to the runtime classpath.
+
+Use `MITE_PATCH_DIR` or `-PmitePatchDir` for a local ZIP or class directory. Alternatively, use `-PmitePatchedJar=/path/to/r196.jar` to import an existing raw Patcher output. Both options skip installer resolution. For a specific vanilla client, use `-PvanillaJar=/path/to/1.6.4.jar`. To fetch the vanilla client from Mojang, use `-PmiteAutoDownload=true` without `--offline`.
+
+The plugin provides all four game preparation tasks. FishLoader supplies the Tiny mappings, access rules and tool dependencies.
+
+| Task | Output or check |
+| --- | --- |
+| `patchMite` | Assemble or import the original R196 JAR at `build/mite-patcher/1.6.4-MITE.jar`. |
+| `verifyMite` | Verify every class and resource in the raw game. |
+| `prepareMite` | Map the game into `build/generated/mite/1.6.4-MITE.jar` for development launches. |
+| `applyAccessWidener` | Prepare `build/generated/1.6.4-MITE-aw.jar` for compilation. |
+
+Keep patches, generated game files and working directories private. Only the loader archives in `build/libs/` are intended for distribution.
+
+## Continuous integration
+
+[FishLoader CI](.github/workflows/ci.yml) runs on pushes and pull requests to `master`, and on manual dispatch. To reproduce its checks on JDK 25, run the following command.
+
+```sh
+bash gradlew --no-daemon --stacktrace -PmiteAutoDownload=true \
+  verifyMite build shadowJar checkDistribution \
+  smokeClient smokeServer smokeJarServer smokeDiscovery \
+  smokeRegistration smokeResources smokeStorage smokeJavaCompatibility
+```
+
+`checkDistribution` inspects the bundled loader for nested archives, game classes and resources. It compares file contents with all three generated game JARs to catch renamed files. The smoke tests cover both headless launches and selected Mixin transformations. The Java compatibility check inspects bytecode on JDK 25. Legacy JVM probes require separately configured runtimes.
+
+CI uses a fresh Ubuntu runner without a shared Gradle cache. Pull requests run the checks without uploading artifacts. Successful pushes and manual runs retain only the verified `FishLoader-*-all.jar` for seven days.
 
 ## Upgrading from FishModLoader
 

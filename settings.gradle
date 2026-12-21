@@ -1,1 +1,14 @@
+pluginManagement {
+    repositories {
+        maven {
+            name = 'ModdedMITEPlugins'
+            url = 'https://maven.limingzxc.top/repository/maven-releases/'
+            content {
+                includeGroup 'dev.mite.patcher'
+                includeGroup 'dev.mite'
+            }
+        }
+    }
+}
+
 rootProject.name = 'FishLoader'

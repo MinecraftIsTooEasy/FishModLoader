@@ -1,26 +1,4 @@
-buildscript {
-    repositories {
-        mavenCentral()
-        maven {
-            name = 'fabric'
-            url = 'https://maven.fabricmc.net'
-        }
-    }
-    dependencies {
-        classpath 'net.fabricmc:access-widener:2.1.0'
-        classpath 'org.ow2.asm:asm:9.9.1'
-    }
-}
-
-import net.fabricmc.accesswidener.AccessWidener
-import net.fabricmc.accesswidener.AccessWidenerClassVisitor
-import net.fabricmc.accesswidener.AccessWidenerReader
-import org.objectweb.asm.ClassReader
-import org.objectweb.asm.ClassWriter
-import org.objectweb.asm.Opcodes
-import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
+def namedGame = tasks.named('prepareMite').flatMap { it.outputJar }.get().asFile
 
 ext {
     runDir = file("${projectDir}/run") as File
@@ -36,7 +14,7 @@ ext {
     }
 
     runConfig = [
-            localJar: file("libs/1.6.4-MITE.jar"),
+            localJar: namedGame,
             nativesDir: nativesDir,
             buildClasspath: buildClasspath,
 
@@ -47,7 +25,7 @@ ext {
                     "-XX:+UnlockExperimentalVMOptions",
                     "-XX:MaxGCPauseMillis=100",
                     "-XX:+DisableExplicitGC",
-                    "-Dminecraft.client.jar=libs/1.6.4-MITE.jar",
+                    "-Dminecraft.client.jar=${namedGame.absolutePath}",
                     "-Djava.library.path=${nativesDir.absolutePath}",
                     "-Dlog4j.configurationFile=log4j2.xml",
                     "-DLog4jContextSelector=org.apache.logging.log4j.core.selector.BasicContextSelector",
@@ -69,54 +47,12 @@ ext {
                     "--height", 480
             ],
 
-            customLibs: configurations.launchLibs.files,
+            customLibs: configurations.launchLibs,
 
             workingDir: runDir,
 
             debug: true
     ]
-}
-
-tasks.register('applyAccessWidener') {
-    group = 'fishloader'
-    def inputJar = file('libs/1.6.4-MITE.jar')
-    def awFile = file('src/main/resources/fishmodloader.accesswidener')
-    inputs.file(inputJar)
-    inputs.file(awFile)
-    outputs.file(widenedMinecraftJar)
-
-    doLast {
-        def accessWidener = new AccessWidener()
-        awFile.withReader('UTF-8') { reader ->
-            new AccessWidenerReader(accessWidener).read(reader)
-        }
-        def outFile = widenedMinecraftJar.get().asFile
-        outFile.parentFile.mkdirs()
-
-        new ZipFile(inputJar).withCloseable { zipIn ->
-            new ZipOutputStream(outFile.newOutputStream()).withCloseable { zipOut ->
-                zipIn.entries().each { entry ->
-                    def newEntry = new ZipEntry(entry.name)
-                    zipOut.putNextEntry(newEntry)
-                    if (!entry.directory) {
-                        byte[] bytes = zipIn.getInputStream(entry).bytes
-                        if (entry.name.endsWith('.class')) {
-                            String className = entry.name.substring(0, entry.name.length() - 6).replace('/', '.')
-                            if (accessWidener.targets.contains(className)) {
-                                def reader = new ClassReader(bytes)
-                                def writer = new ClassWriter(0)
-                                def visitor = AccessWidenerClassVisitor.createClassVisitor(Opcodes.ASM9, writer, accessWidener)
-                                reader.accept(visitor, 0)
-                                bytes = writer.toByteArray()
-                            }
-                        }
-                        zipOut.write(bytes)
-                    }
-                    zipOut.closeEntry()
-                }
-            }
-        }
-    }
 }
 
 tasks.register('cleanNatives', Delete) {
@@ -185,7 +121,7 @@ tasks.register('showLaunchParams') {
                 shadowJar.archiveFile.get().asFile,
                 runConfig.localJar
         ]
-        classpathFiles.addAll(runConfig.customLibs)
+        classpathFiles.addAll(runConfig.customLibs.files)
 
         classpathFiles.eachWithIndex { file, index ->
             println "  [${index + 1}] ${file.name} (${file.exists() ? 'exist' : 'doesNotExist'})"
@@ -350,6 +286,22 @@ tasks.register('benchmarkStartup', JavaExec) {
     args runConfig.localJar.absolutePath, file('src/smokeTest/lifecycle').absolutePath,
             providers.gradleProperty('benchmarkRuns').getOrElse('3')
     doFirst { workingDir.mkdirs() }
+}
+
+tasks.register('checkDistribution', JavaExec) {
+    group = 'verification'
+    description = 'Check the bundled loader for game files and nested archives.'
+    def bundle = tasks.named('shadowJar', Jar).flatMap { it.archiveFile }
+    def games = ['patchMite', 'prepareMite', 'applyAccessWidener'].collect { taskName ->
+        tasks.named(taskName).flatMap { it.outputJar }
+    }
+    inputs.files(bundle, games)
+    classpath = sourceSets.smokeTest.output
+    mainClass = 'smoke.DistributionProbe'
+    doFirst {
+        args bundle.get().asFile
+        args games.collect { it.get().asFile }
+    }
 }
 
 tasks.register('smokeJavaCompatibility', JavaExec) {

@@ -1,0 +1,56 @@
+name: FishLoader CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: Build and verify (Java 25)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      # Keep the game and installer on this runner. Do not cache Gradle User Home.
+      - name: Verify R196, build FishLoader and run smoke tests
+        id: build
+        run: |
+          bash gradlew --no-daemon --stacktrace -PmiteAutoDownload=true \
+            verifyMite build shadowJar checkDistribution \
+            smokeClient smokeServer smokeJarServer smokeDiscovery \
+            smokeRegistration smokeResources smokeStorage smokeJavaCompatibility
+          jars=(build/libs/FishLoader-*-all.jar)
+          if [[ ${#jars[@]} != 1 || ! -f ${jars[0]} || -L ${jars[0]} ]]; then
+            echo "::error::Expected exactly one bundled FishLoader JAR"
+            exit 1
+          fi
+          echo "jar=${jars[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload verified loader
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FishLoader-${{ github.sha }}
+          path: ${{ steps.build.outputs.jar }}
+          if-no-files-found: error
+          retention-days: 7
