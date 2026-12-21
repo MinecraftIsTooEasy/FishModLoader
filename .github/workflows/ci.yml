@@ -70,7 +70,7 @@ jobs:
           # Gradle on Windows expects a native drive path even under Git Bash.
           workspace="$PWD"
           if [[ "$RUNNER_OS" == Windows ]]; then workspace=$(pwd -W); fi
-          bash gradlew --no-daemon --stacktrace --continue -PmiteAutoDownload=true \
+          bash gradlew --no-daemon --stacktrace --continue \
             -Dmaven.repo.local="$workspace/build/test-maven" publishToMavenLocal \
             verifyMite build shadowJar checkPublication checkLaunchClasspath checkMixins \
             smokeClient smokeLwjgl3 smokeServer smokeJarServer smokeDiscovery \
@@ -103,12 +103,12 @@ jobs:
 
       - name: Verify locked dependencies and the legacy launch classpath
         if: runner.os == 'Linux'
-        run: bash gradlew --no-daemon --stacktrace -PmiteAutoDownload=true -PlegacyLaunchLibs=true resolveLockedDependencies checkLaunchClasspath
+        run: bash gradlew --no-daemon --stacktrace -PlegacyLaunchLibs=true resolveLockedDependencies checkLaunchClasspath
 
       - name: Compare independent builds
         if: runner.os == 'Linux'
         run: |
-          bash gradlew --no-daemon --stacktrace -PmiteAutoDownload=true checkReproducibility
+          bash gradlew --no-daemon --stacktrace checkReproducibility
           (cd build && sha256sum --check reports/reproducibility/checksums-a.txt)
           cat build/reports/reproducibility/summary.txt >> "$GITHUB_STEP_SUMMARY"
 

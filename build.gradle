@@ -110,6 +110,11 @@ tasks.register('resolveLockedDependencies') {
 }
 
 mitePatcher {
+    // Keep the plugin's explicit flag, offline mode and local JAR inputs intact.
+    if (!providers.gradleProperty('miteAutoDownload').isPresent() && !gradle.startParameter.offline
+            && !vanillaJar.isPresent() && !patchedJar.isPresent()) {
+        download.convention(true)
+    }
     mappings = file('src/main/resources/mappings.tiny')
     accessWidener = file('src/main/resources/fishmodloader.accesswidener')
     tools.from(configurations.miteTools)

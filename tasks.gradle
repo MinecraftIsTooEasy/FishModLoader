@@ -144,10 +144,12 @@ tasks.register('prepareLwjgl3Resources') {
     }
 }
 
+apply from: 'gradle/legacy-audio.gradle'
+
 tasks.register('runClientLwjgl3', JavaExec) {
     group = 'fishloader'
     description = 'Launch the experimental SDL3 client with LWJGL 3.'
-    dependsOn shadowJar, copyLogConfig, prepareLwjgl3Resources
+    dependsOn shadowJar, copyLogConfig, prepareLwjgl3Resources, 'prepareLegacyAudio'
     mainClass = 'net.xiaoyu233.fml.relaunch.client.Main'
     doFirst checkLegacySounds
     classpath = lwjgl3Files

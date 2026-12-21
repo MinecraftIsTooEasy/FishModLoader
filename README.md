@@ -7,14 +7,14 @@ FishLoader is a Mixin-based mod loader for Minecraft 1.6.4-MITE R196. Version 4 
 Use JDK 25. Gradle resolves the `dev.mite.patcher` plugin (1.1.0) and the R196 installer from the ModdedMITE releases repository. For a fresh checkout or CI runner, use this command to download the vanilla 1.6.4 client from Mojang, verify R196, build the loader and run both headless launch checks.
 
 ```sh
-bash gradlew -PmiteAutoDownload=true verifyMite build shadowJar smokeClient smokeServer
+bash gradlew verifyMite build shadowJar smokeClient smokeServer
 ```
 
-If the vanilla client is in the launcher cache, omit `-PmiteAutoDownload=true`. For a build without launch checks, run `bash gradlew verifyMite build shadowJar` with the cached client. The bundled loader is written to `build/libs/FishLoader-<version>-all.jar`.
+The main build downloads the vanilla client by default. Use `-PmiteAutoDownload=false` to use the local launcher cache. For a build without launch checks, run `bash gradlew verifyMite build shadowJar`. The bundled loader is written to `build/libs/FishLoader-<version>-all.jar`.
 
 Gradle downloads `org.moddedmite:mite-installer:1.6.4-R196@zip` directly without an installer POM. The plugin checks the complete Maven ZIP against SHA-256 `fb7ad265d05749e0cd1e54938f6c36ecbe9ea1d4d90d4a04c519615e1e0218c3`, then reads and verifies the 1,186 patch classes. It never runs the installer or adds it to the runtime classpath.
 
-Use `MITE_PATCH_DIR` or `-PmitePatchDir` for a local ZIP or class directory. Alternatively, use `-PmitePatchedJar=/path/to/r196.jar` to import an existing raw Patcher output. Both options skip installer resolution. For a specific vanilla client, use `-PvanillaJar=/path/to/1.6.4.jar`. To fetch the vanilla client from Mojang, use `-PmiteAutoDownload=true` without `--offline`.
+Use `MITE_PATCH_DIR` or `-PmitePatchDir` for a local ZIP or class directory. Alternatively, use `-PmitePatchedJar=/path/to/r196.jar` to import an existing raw Patcher output. Both options skip installer resolution. For a specific vanilla client, use `-PvanillaJar=/path/to/1.6.4.jar`. Specifying either JAR or running with `--offline` disables the default download. Offline builds need a local client or patched JAR and cached dependencies.
 
 The plugin provides all four game preparation tasks. FishLoader supplies the Tiny mappings, access rules and tool dependencies.
 
@@ -43,15 +43,15 @@ Review the lockfile and `gradle/verification-metadata.xml` changes against the i
 
 Set the loader version in `gradle.properties`. Gradle generates the compile-time value used by `Constants.VERSION`. Manage dependency and patcher plugin versions in `gradle/libs.versions.toml`.
 
-Run `bash gradlew -PmiteAutoDownload=true checkPublication` to verify the distribution, Maven coordinates, packaged version, POM and Java sources without uploading anything. To test publication in an isolated local repository, run
+Run `bash gradlew checkPublication` to verify the distribution, Maven coordinates, packaged version, POM and Java sources without uploading anything. To test publication in an isolated local repository, run
 
 ```sh
-bash gradlew -PmiteAutoDownload=true -Dmaven.repo.local="$PWD/build/test-maven" publishToMavenLocal
+bash gradlew -Dmaven.repo.local="$PWD/build/test-maven" publishToMavenLocal
 ```
 
 The main artifact at `org.moddedmite:FishLoader:<version>` contains the bundled loader without an `all` classifier. The `sources` artifact includes loader and bootstrap sources. The POM declares no transitive dependencies. Mod projects supply their own game and launch libraries.
 
-For an authorized release, set `MAVEN_USERNAME` and `MAVEN_PASSWORD` in the environment and run `bash gradlew -PmiteAutoDownload=true publish`. This uploads to the ModdedMITE releases repository. Both local and remote publication require `checkPublication`, which includes `checkDistribution`.
+For an authorized release, set `MAVEN_USERNAME` and `MAVEN_PASSWORD` in the environment and run `bash gradlew publish`. This uploads to the ModdedMITE releases repository. Both local and remote publication require `checkPublication`, which includes `checkDistribution`.
 
 For IDE publishing, set `moddedMiteUsername` and `moddedMitePassword` in your personal `~/.gradle/gradle.properties` and reload the Gradle project. Keep credentials out of the repository. The environment variables take precedence as a pair. Unset both to use the properties file. Local installation with `publishToMavenLocal` needs no credentials.
 
@@ -59,13 +59,13 @@ For IDE publishing, set `moddedMiteUsername` and `moddedMitePassword` in your pe
 
 `build`, `publishToMavenLocal` and `publish` run `generateChecksums` and `verifyChecksums`. The generated directory `build/distributions/` contains the Maven bundle, sources, POM, individual SHA-256 files and a combined `SHA256SUMS`. The unclassified JAR in this directory is the full loader. The similarly named JAR in `build/libs/` is the thin JAR. Use `(cd build/distributions && shasum -a 256 -c SHA256SUMS)` to verify existing files without regenerating them.
 
-Run `bash gradlew -PmiteAutoDownload=true checkReproducibility` to compile two fresh copies of the current build inputs with Gradle build caching disabled. Both copies import the same verified R196 game and run mapping and access widening independently. The task compares the thin JAR, bundled JAR, Java sources JAR and POM byte for byte. See `build/reports/reproducibility/` for hashes and differing archive entries. The two private work directories under `build/reproducibility/` contain game files and must stay local.
+Run `bash gradlew checkReproducibility` to compile two fresh copies of the current build inputs with Gradle build caching disabled. Both copies import the same verified R196 game and run mapping and access widening independently. The task compares the thin JAR, bundled JAR, Java sources JAR and POM byte for byte. See `build/reports/reproducibility/` for hashes and differing archive entries. The two private work directories under `build/reproducibility/` contain game files and must stay local.
 
 The Actions summary compares SHA-256 values for the thin JAR, Maven bundle, sources JAR and POM across Linux, Windows and macOS. The comparison job receives only digests through matrix job outputs. Expand **Full SHA-256 values** to inspect the complete hashes. Cross-platform differences produce warnings. Missing or malformed results fail the comparison. Linux also runs both isolated builds and requires byte-for-byte agreement with the original CI build.
 
 ## Manual Maven publication with GitHub Actions
 
-The [Maven workflow](.github/workflows/release.yml) runs only on manual dispatch. Pushing a branch or tag never starts Maven publication. Select a stable tag such as `v4.1.1`. The tag must match `version` in `gradle.properties` and point to a commit reachable from `master`. Use a fresh version for every release.
+The [Maven workflow](.github/workflows/release.yml) runs only on manual dispatch. Pushing a branch or tag never starts Maven publication. Select a stable tag such as `v4.0.0`. The tag must match `version` in `gradle.properties` and point to a commit reachable from `master`. Use a fresh version for every release.
 
 Before the first manual GitHub Actions deployment, configure the repository on GitHub.
 
@@ -73,7 +73,7 @@ Before the first manual GitHub Actions deployment, configure the repository on G
 2. Add `MAVEN_USERNAME` and `MAVEN_PASSWORD` as environment secrets with deployment access to the ModdedMITE releases repository.
 3. Restrict deployments to release tags matching `v*` and use a tag ruleset to limit who can create, move or delete release tags.
 
-After the release commit reaches `master`, push the matching tag. To start publication, manually dispatch **Publish FishLoader to Maven** on that tag. For example, run `gh workflow run release.yml --ref v4.1.1` from this repository. The workflow runs the full CI suite and tests the local Maven publication with the example mod. Review the commit and SHA-256 checksums in the run summary before approving the deployment. The candidate expires after seven days.
+After the release commit reaches `master`, push the matching tag. To start publication, manually dispatch **Publish FishLoader to Maven** on that tag. For example, run `gh workflow run release.yml --ref v4.0.0` from this repository. The workflow runs the full CI suite and tests the local Maven publication with the example mod. Review the commit and SHA-256 checksums in the run summary before approving the deployment. The candidate expires after seven days.
 
 After approval, Maven deploys the verified JAR, sources and POM without rebuilding. The workflow ends after Maven deployment. Use either this workflow or the manual Gradle command for each version. If Maven fails partway through, check the remote repository for partial uploads before retrying.
 
@@ -84,7 +84,7 @@ After approval, Maven deploys the verified JAR, sources and POM without rebuildi
 To reproduce the checks on JDK 25, run the following commands from the repository root. In Git Bash on Windows, replace `$PWD` with `$(pwd -W)` for the Maven directory.
 
 ```sh
-bash gradlew --no-daemon --stacktrace --continue -PmiteAutoDownload=true \
+bash gradlew --no-daemon --stacktrace --continue \
   -Dmaven.repo.local="$PWD/build/test-maven" publishToMavenLocal \
   verifyMite build shadowJar checkPublication checkLaunchClasspath checkMixins \
   smokeClient smokeServer smokeJarServer smokeDiscovery \
@@ -181,23 +181,25 @@ Run `bash gradlew smokeJavaCompatibility` to verify the packaged Java 8 launcher
 
 ## Mixin compatibility
 
-FishLoader 4.1.x bundles `io.github.llamalad7:mixinextras-common:0.5.5`. Knot defines generated local references using the bytecode supplied by MixinExtras. The vendored Mixin sources track `net.fabricmc:sponge-mixin:0.17.5+mixin.0.8.7`. Keep the public access to `MixinConfig`, `MixinConfig.onLoad` and `Mixins.registerConfiguration` when updating them. The method proxy generator also preserves the synthetic flag for same-signature instance invokers annotated with `@Intrinsic`.
+FishLoader bundles `io.github.llamalad7:mixinextras-common:0.5.5`. Knot defines generated local references using the bytecode supplied by MixinExtras. The vendored Mixin sources track `net.fabricmc:sponge-mixin:0.17.5+mixin.0.8.7`. Keep the public access to `MixinConfig`, `MixinConfig.onLoad` and `Mixins.registerConfiguration` when updating them. The method proxy generator also preserves the synthetic flag for same-signature instance invokers annotated with `@Intrinsic`.
 
 Tools that call `at()` or `slice()` on `@ModifyArg`, `@ModifyArgs`, `@ModifyVariable` or `@Redirect` must handle arrays and recompile against the new signatures.
 
 ## Optional development libraries
 
-Starting with 4.1.1, add `-PlegacyLaunchLibs=true` to Gradle launch or verification tasks if a mod or logging configuration needs Patchy, OSHI, Text2Speech, the Objective-C bridge, JNA or JNA Platform. For example, run `bash gradlew -PlegacyLaunchLibs=true checkLaunchClasspath runClient`. This option affects the Gradle launch classpath only. External launchers manage their own libraries.
+Add `-PlegacyLaunchLibs=true` to Gradle launch or verification tasks if a mod or logging configuration needs Patchy, OSHI, Text2Speech, the Objective-C bridge, JNA or JNA Platform. For example, run `bash gradlew -PlegacyLaunchLibs=true checkLaunchClasspath runClient`. This option affects the Gradle launch classpath only. External launchers manage their own libraries.
 
 ## Client native libraries
 
-Both client tasks read Minecraft 1.6.4 assets from `run/assets/virtual/legacy`. For sound effects, music and records, copy the `sound`, `music` and `records` directories from an existing legacy installation or pass `-PlegacyAssetsDir=/path/to/.minecraft/assets/virtual/legacy`. R196 reads `sound/dig/grass1.ogg` and other vanilla sounds separately from the MITE resource pack.
+Both client tasks read Minecraft 1.6.4 assets from `run/assets/virtual/legacy`. To use an existing installation instead, pass `-PlegacyAssetsDir=/path/to/.minecraft/assets/virtual/legacy`. This leaves the specified directory untouched. R196 uses the `sound`, `music` and `records` directories separately from the MITE resource pack.
 
 `runClient` runs `extractNatives` to refresh `run/natives` with LWJGL 2.9.3, OpenAL and JInput 2.0.10. On Apple Silicon this legacy client requires x86_64 Java 25 under Rosetta.
 
 ### Experimental LWJGL 3 client
 
 Run `bash gradlew runClientLwjgl3` with Java 25. Apple Silicon can use an arm64 JVM directly. The task uses the same `run/` game directory as `runClient`. It copies the R196 resource pack from the verified Maven installer only if neither the ZIP nor its unpacked directory exists in `run/resourcepacks/`.
+
+The LWJGL 3 task automatically runs `prepareLegacyAudio` to fetch about 40 MiB of original audio from Mojang. It verifies the pinned [1.6.4 asset index](https://launchermeta.mojang.com/v1/packages/770572e819335b6c0a053f8378ad88eda189fc14/legacy.json) and checks each file's size and SHA-1. Subsequent runs download only missing or mismatched files. Use `bash gradlew prepareLegacyAudio` to prefetch audio without starting the game. Use `-PdownloadLegacyAudio=false` to keep custom audio in the default directory. The download also skips automatically with `--offline` or `-PlegacyAssetsDir`.
 
 The task selects LWJGL 3.4.3 core, SDL3, OpenGL and OpenAL with matching x86_64 or arm64 native JARs for macOS, Windows or Linux. It adds `--enable-native-access=ALL-UNNAMED`. On macOS it also sets `-XstartOnFirstThread` and `-Djava.awt.headless=true` so SDL owns the Cocoa event loop. The game still requires legacy OpenGL features such as display lists.
 

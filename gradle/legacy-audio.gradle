@@ -1,0 +1,95 @@
+import groovy.json.JsonSlurper
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+
+// Pinned by Mojang's 1.6.4 version metadata. Never execute or package any downloaded files.
+class LegacyAudio {
+    static final String INDEX = '770572e819335b6c0a053f8378ad88eda189fc14'
+
+    static boolean matches(byte[] data, String hash) {
+        HexFormat.of().formatHex(MessageDigest.getInstance('SHA-1').digest(data)) == hash
+    }
+
+    static byte[] download(String url, String hash, int size) {
+        for (int attempt = 1; ; attempt++) {
+            HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection()
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 10000
+            connection.readTimeout = 20000
+            try {
+                byte[] data = connection.inputStream.withCloseable { it.readNBytes(size + 1) }
+                if (data.length != size || !matches(data, hash)) throw new IOException("Size or SHA-1 mismatch for $url")
+                return data
+            } catch (IOException failure) {
+                if (attempt >= 3) throw new IOException("Could not download $url", failure)
+                Thread.sleep(500L * attempt)
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+
+    static void install(Path path, byte[] data) {
+        Files.createDirectories(path.parent)
+        Path staged = Files.createTempFile(path.parent, '.audio-', '.part')
+        try {
+            Files.write(staged, data)
+            Files.move(staged, path, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(staged)
+        }
+    }
+
+    static boolean valid(Path path, String hash, int size) {
+        Files.isRegularFile(path) && Files.size(path) == size && matches(Files.readAllBytes(path), hash)
+    }
+
+    static void prepare(Path root, Path index, def logger) {
+        if (!valid(index, INDEX, 109634)) {
+            install(index, download("https://launchermeta.mojang.com/v1/packages/${INDEX}/legacy.json", INDEX, 109634))
+        }
+        // 1.6.4 indexes the singular sound/ directory. The later sounds/ tree is unused.
+        def audio = new JsonSlurper().parse(index.toFile(), 'UTF-8').objects.findAll { name, asset ->
+            name.startsWith('sound/') || name.startsWith('music/') || name.startsWith('records/')
+        }
+        def missing = audio.findAll { name, asset -> !valid(root.resolve(name), asset.hash, asset.size) }
+        if (missing.isEmpty()) {
+            logger.lifecycle("Verified ${audio.size()} cached Minecraft 1.6.4 audio files")
+            return
+        }
+
+        logger.lifecycle("Fetching ${missing.size()} Minecraft 1.6.4 audio files from Mojang")
+        def workers = Executors.newFixedThreadPool(8)
+        try {
+            def jobs = missing.groupBy { name, asset -> asset.hash }.collect { hash, entries ->
+                workers.submit({
+                    def url = "https://resources.download.minecraft.net/${hash.substring(0, 2)}/$hash"
+                    byte[] data = download(url, hash, entries.values().first().size)
+                    entries.keySet().each { name -> install(root.resolve(name), data) }
+                } as Callable)
+            }
+            jobs.each { it.get() }
+        } finally {
+            workers.shutdownNow()
+        }
+        logger.lifecycle("Verified ${audio.size()} Minecraft 1.6.4 audio files")
+    }
+}
+
+def legacyRoot = assetsDir.toPath()
+def indexFile = new File(runDir, "assets/indexes/legacy-${LegacyAudio.INDEX}.json").toPath()
+def enabled = !gradle.startParameter.offline && !providers.gradleProperty('legacyAssetsDir').isPresent() &&
+        providers.gradleProperty('downloadLegacyAudio').getOrElse('true').toBoolean()
+
+tasks.register('prepareLegacyAudio') {
+    group = 'fishloader'
+    description = 'Download and verify the original Minecraft 1.6.4 sounds, music and records from Mojang.'
+    onlyIf { enabled }
+    doLast {
+        LegacyAudio.prepare(legacyRoot, indexFile, logger)
+    }
+}
