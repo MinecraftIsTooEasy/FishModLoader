@@ -50,21 +50,21 @@ public final class Mouse {
         y = newY;
     }
 
-    public static void accept(SDL_Event event, float scaleX, float scaleY) {
+    public static void accept(SDL_Event event) {
         int button = -1, scroll = 0;
         boolean down = false;
         switch (event.type()) {
             case SDL_EVENT_MOUSE_MOTION -> {
                 var motion = event.motion();
-                x = (int) (motion.x() * scaleX);
-                y = Display.getHeight() - 1 - (int) (motion.y() * scaleY);
+                x = (int) motion.x();
+                y = Display.getHeight() - 1 - (int) motion.y();
                 dx += motion.xrel();
                 dy -= motion.yrel();
             }
             case SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP -> {
                 var click = event.button();
-                x = (int) (click.x() * scaleX);
-                y = Display.getHeight() - 1 - (int) (click.y() * scaleY);
+                x = (int) click.x();
+                y = Display.getHeight() - 1 - (int) click.y();
                 button = switch (click.button()) {
                     case SDL_BUTTON_RIGHT -> 1;
                     case SDL_BUTTON_MIDDLE -> 2;

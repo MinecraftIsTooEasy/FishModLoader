@@ -191,6 +191,8 @@ Starting with 4.1.1, add `-PlegacyLaunchLibs=true` to Gradle launch or verificat
 
 ## Client native libraries
 
+Both client tasks read Minecraft 1.6.4 assets from `run/assets/virtual/legacy`. For sound effects, music and records, copy the `sound`, `music` and `records` directories from an existing legacy installation or pass `-PlegacyAssetsDir=/path/to/.minecraft/assets/virtual/legacy`. R196 reads `sound/dig/grass1.ogg` and other vanilla sounds separately from the MITE resource pack.
+
 `runClient` runs `extractNatives` to refresh `run/natives` with LWJGL 2.9.3, OpenAL and JInput 2.0.10. On Apple Silicon this legacy client requires x86_64 Java 25 under Rosetta.
 
 ### Experimental LWJGL 3 client
@@ -198,6 +200,8 @@ Starting with 4.1.1, add `-PlegacyLaunchLibs=true` to Gradle launch or verificat
 Run `bash gradlew runClientLwjgl3` with Java 25. Apple Silicon can use an arm64 JVM directly. The task uses the same `run/` game directory as `runClient`. It copies the R196 resource pack from the verified Maven installer only if neither the ZIP nor its unpacked directory exists in `run/resourcepacks/`.
 
 The task selects LWJGL 3.4.3 core, SDL3, OpenGL and OpenAL with matching x86_64 or arm64 native JARs for macOS, Windows or Linux. It adds `--enable-native-access=ALL-UNNAMED`. On macOS it also sets `-XstartOnFirstThread` and `-Djava.awt.headless=true` so SDL owns the Cocoa event loop. The game still requires legacy OpenGL features such as display lists.
+
+On macOS the SDL3 client enables Retina rendering by default. GUI layout and mouse input use window coordinates. Rendering and screenshots use the framebuffer resolution, so an 854×480 window on a 2× screen produces a 1708×960 screenshot. Use `bash gradlew runClientLwjgl3 -Phidpi=false` to reduce GPU load. For a direct Java launch use `-Dfish.lwjgl3.hidpi=false`. F11 uses desktop fullscreen and restores the previous window size.
 
 `lwjgl3Jar` builds the separate `build/libs/FishLoader-<version>-lwjgl3.jar` adapter. The Gradle launch task supplies this JAR and sets `-Dfish.lwjgl3=true`. Knot then adapts Minecraft and Paulscode references after Mixin. This experimental path covers the R196 client and FishLoader's own injections. Third-party mods that call LWJGL 2 directly may fail. The default Maven publication and server classpath remain unchanged.
 

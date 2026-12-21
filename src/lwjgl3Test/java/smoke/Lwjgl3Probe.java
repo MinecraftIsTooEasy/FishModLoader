@@ -21,6 +21,7 @@ import static org.objectweb.asm.Opcodes.*;
 public final class Lwjgl3Probe {
     private static final ClassLoader LOADER = Lwjgl3Probe.class.getClassLoader();
     private static final Set<String> checked = new HashSet<>();
+    private static int panoramaCalls, windowCalls, screenshotWidths, screenshotHeights;
 
     public static void main(String[] args) throws Exception {
         if (LOADER.getResource("org/lwjgl/opengl/Display.class") != null
@@ -28,6 +29,10 @@ public final class Lwjgl3Probe {
             throw new AssertionError("LWJGL 2 leaked onto the client classpath");
         }
         verifyJar(new File(args[0]), "net/minecraft/");
+        if (panoramaCalls != 1 || windowCalls != 8 || screenshotWidths != 2 || screenshotHeights != 2) {
+            throw new AssertionError("Unexpected R196 viewport or screenshot call sites: "
+                    + panoramaCalls + "/" + windowCalls + "/" + screenshotWidths + "/" + screenshotHeights);
+        }
         var audio = Class.forName("paulscode.sound.libraries.LibraryLWJGLOpenAL", false, LOADER);
         verifyJar(new File(audio.getProtectionDomain().getCodeSource().getLocation().toURI()), "paulscode/");
         verifyProjection();
@@ -43,12 +48,29 @@ public final class Lwjgl3Probe {
                     byte[] bytes = Lwjgl3Transformer.transform(in.readAllBytes());
                     new ClassReader(bytes).accept(new ClassVisitor(ASM9) {
                         @Override
-                        public MethodVisitor visitMethod(int access, String name, String descriptor,
+                        public MethodVisitor visitMethod(int access, String method, String descriptor,
                                                          String signature, String[] exceptions) {
                             return new MethodVisitor(ASM9) {
                                 @Override
                                 public void visitMethodInsn(int op, String owner, String name, String desc, boolean itf) {
                                     check(op, owner, name, desc);
+                                    if (name.equals("glViewport")) {
+                                        if (owner.equals("org/lwjglx/opengl/GL11Compat")) {
+                                            if (method.equals("renderSkybox") && panoramaCalls == 0) {
+                                                throw new AssertionError("Scaled the fixed panorama texture");
+                                            }
+                                            windowCalls++;
+                                        } else if (owner.equals("org/lwjgl/opengl/GL11") && method.equals("renderSkybox")
+                                                && entry.getName().equals("net/minecraft/GuiMainMenu.class")) {
+                                            if (panoramaCalls != 0) throw new AssertionError("Unscaled skybox restore");
+                                            panoramaCalls++;
+                                        } else throw new AssertionError("Unscaled viewport in " + method);
+                                    }
+                                    if (owner.equals("org/lwjglx/opengl/Display")
+                                            && (method.equals("screenshotListener") || method.equals("takeScreenshot"))) {
+                                        if (name.equals("getFramebufferWidth")) screenshotWidths++;
+                                        if (name.equals("getFramebufferHeight")) screenshotHeights++;
+                                    }
                                 }
 
                                 @Override

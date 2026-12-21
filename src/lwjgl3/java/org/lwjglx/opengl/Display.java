@@ -5,6 +5,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.sdl.SDL_DisplayMode;
 import org.lwjgl.sdl.SDL_Event;
 import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.Platform;
 import org.lwjglx.LWJGLException;
 import org.lwjglx.input.Keyboard;
 import org.lwjglx.input.Mouse;
@@ -28,8 +29,8 @@ public final class Display {
     private static String title = "Minecraft";
     private static DisplayMode mode = new DisplayMode(854, 480);
     private static ByteBuffer[] icons;
-    private static int width, height;
-    private static float scaleX = 1, scaleY = 1;
+    // Minecraft and SDL input use window coordinates. OpenGL uses framebuffer pixels.
+    private static int width, height, framebufferWidth, framebufferHeight;
 
     private Display() {}
 
@@ -39,20 +40,26 @@ public final class Display {
         initialized = true;
     }
 
-    public static DisplayMode getDesktopDisplayMode() {
+    private static int currentDisplay() {
         initVideo();
-        var desktop = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+        int display = window == 0 ? 0 : SDL_GetDisplayForWindow(window);
+        return display != 0 ? display : SDL_GetPrimaryDisplay();
+    }
+
+    public static DisplayMode getDesktopDisplayMode() {
+        var desktop = SDL_GetDesktopDisplayMode(currentDisplay());
         if (desktop == null) throw new IllegalStateException(SDL_GetError());
         return new DisplayMode(desktop);
     }
 
     public static DisplayMode[] getAvailableDisplayModes() {
-        initVideo();
-        var modes = SDL_GetFullscreenDisplayModes(SDL_GetPrimaryDisplay());
+        var modes = SDL_GetFullscreenDisplayModes(currentDisplay());
         if (modes == null) return new DisplayMode[]{getDesktopDisplayMode()};
         try {
-            var result = new DisplayMode[modes.remaining()];
-            for (int i = 0; i < result.length; i++) result[i] = new DisplayMode(SDL_DisplayMode.create(modes.get(i)));
+            // SDL desktop fullscreen works even if the desktop is absent from the exclusive modes.
+            var result = new DisplayMode[modes.remaining() + 1];
+            for (int i = 0; i < modes.remaining(); i++) result[i] = new DisplayMode(SDL_DisplayMode.create(modes.get(i)));
+            result[result.length - 1] = getDesktopDisplayMode();
             return result;
         } finally {
             SDL_free(modes);
@@ -62,9 +69,16 @@ public final class Display {
     public static DisplayMode getDisplayMode() { return mode; }
     public static int getWidth() { return width; }
     public static int getHeight() { return height; }
+    public static int getFramebufferWidth() { return framebufferWidth; }
+    public static int getFramebufferHeight() { return framebufferHeight; }
     public static String getTitle() { return title; }
     public static boolean isCloseRequested() { return closeRequested; }
-    public static boolean wasResized() { return resized; }
+    public static boolean wasResized() {
+        // R196 may pump events several times during a fullscreen transition before checking.
+        boolean result = resized;
+        resized = false;
+        return result;
+    }
     public static boolean isActive() { return window != 0 && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0; }
 
     public static void setTitle(String value) {
@@ -110,6 +124,8 @@ public final class Display {
             if (!SDL_SetWindowFullscreen(window, enabled)) throw new LWJGLException(SDL_GetError());
             if (!enabled) SDL_SetWindowSize(window, mode.width(), mode.height());
             SDL_SyncWindow(window);
+            measure();
+            resized = true;
         }
         fullscreen = enabled;
     }
@@ -126,6 +142,9 @@ public final class Display {
             SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
             long flags = SDL_WINDOW_OPENGL | (resizable ? SDL_WINDOW_RESIZABLE : 0)
                     | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0);
+            if (Platform.get() == Platform.MACOSX && Boolean.parseBoolean(System.getProperty("fish.lwjgl3.hidpi", "true"))) {
+                flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+            }
             window = SDL_CreateWindow(title, mode.width(), mode.height(), flags);
             if (window == 0) throw new LWJGLException("SDL window: " + SDL_GetError());
             context = SDL_GL_CreateContext(window);
@@ -137,6 +156,10 @@ public final class Display {
             SDL_StartTextInput(window);
             closeRequested = false;
             measure();
+            if (width == 0 || height == 0) throw new LWJGLException("Invalid SDL window size: " + SDL_GetError());
+            resized = width != mode.width() || height != mode.height();
+            System.out.println("FishLoader SDL3 window " + width + "x" + height
+                    + " / framebuffer " + framebufferWidth + "x" + framebufferHeight);
         } catch (Throwable failure) {
             destroy();
             throw failure;
@@ -147,26 +170,26 @@ public final class Display {
         try (var stack = MemoryStack.stackPush()) {
             var w = stack.callocInt(1);
             var h = stack.callocInt(1);
+            if (!SDL_GetWindowSize(window, w, h) || w.get(0) <= 0 || h.get(0) <= 0) return;
+            int logicalWidth = w.get(0), logicalHeight = h.get(0);
             if (!SDL_GetWindowSizeInPixels(window, w, h) || w.get(0) <= 0 || h.get(0) <= 0) return;
-            width = w.get(0);
-            height = h.get(0);
-            if (SDL_GetWindowSize(window, w, h)) {
-                scaleX = (float) width / Math.max(1, w.get(0));
-                scaleY = (float) height / Math.max(1, h.get(0));
-            }
+            width = logicalWidth;
+            height = logicalHeight;
+            framebufferWidth = w.get(0);
+            framebufferHeight = h.get(0);
         }
     }
 
     public static void update() {
         if (window == 0) return;
         SDL_GL_SwapWindow(window);
-        resized = false;
         try (var stack = MemoryStack.stackPush()) {
             SDL_Event event = SDL_Event.malloc(stack);
             while (SDL_PollEvent(event)) {
                 switch (event.type()) {
                     case SDL_EVENT_QUIT, SDL_EVENT_WINDOW_CLOSE_REQUESTED -> closeRequested = true;
-                    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED, SDL_EVENT_WINDOW_RESIZED -> {
+                    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED, SDL_EVENT_WINDOW_RESIZED,
+                         SDL_EVENT_WINDOW_DISPLAY_CHANGED, SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED -> {
                         measure();
                         resized = true;
                     }
@@ -177,7 +200,7 @@ public final class Display {
                     case SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP -> Keyboard.key(event.key());
                     case SDL_EVENT_TEXT_INPUT -> Keyboard.text(event.text().textString());
                     case SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP,
-                         SDL_EVENT_MOUSE_WHEEL -> Mouse.accept(event, scaleX, scaleY);
+                         SDL_EVENT_MOUSE_WHEEL -> Mouse.accept(event);
                 }
             }
         }
@@ -188,7 +211,7 @@ public final class Display {
     }
 
     public static void warpMouse(int x, int y) {
-        if (window != 0) org.lwjgl.sdl.SDLMouse.SDL_WarpMouseInWindow(window, x / scaleX, (height - 1 - y) / scaleY);
+        if (window != 0) org.lwjgl.sdl.SDLMouse.SDL_WarpMouseInWindow(window, x, height - 1 - y);
     }
 
     public static void sync(int fps) {
@@ -205,6 +228,7 @@ public final class Display {
     }
 
     public static void destroy() {
+        width = height = framebufferWidth = framebufferHeight = 0;
         Keyboard.reset();
         Mouse.reset();
         if (context != 0) {

@@ -4,7 +4,7 @@ def namedGame = tasks.named('prepareMite').flatMap { it.outputJar }.get().asFile
 
 ext {
     runDir = file("${projectDir}/run") as File
-    assetsDir = file("${projectDir}/run/assets/virtual/legacy") as File
+    assetsDir = file(providers.gradleProperty('legacyAssetsDir').getOrElse('run/assets/virtual/legacy'))
     nativesDir = file("${projectDir}/run/natives") as File
 
     def buildClasspath = { ->
@@ -81,6 +81,14 @@ tasks.register('extractNatives', Copy) {
     exclude 'META-INF/**'
 }
 
+def checkLegacySounds = {
+    def soundDir = new File(assetsDir, 'sound')
+    if (!new File(soundDir, 'random/click.ogg').isFile() || !new File(soundDir, 'dig/grass1.ogg').isFile()) {
+        logger.warn("Missing Minecraft 1.6.4 sounds in ${soundDir}. Supply the legacy assets with " +
+                "-PlegacyAssetsDir=/path/to/.minecraft/assets/virtual/legacy. The MITE pack alone does not include them.")
+    }
+}
+
 tasks.register('runClient', JavaExec) {
     group = 'fishloader'
 
@@ -89,6 +97,7 @@ tasks.register('runClient', JavaExec) {
     dependsOn copyLogConfig
 
     mainClass = 'net.xiaoyu233.fml.relaunch.client.Main'
+    doFirst checkLegacySounds
     classpath = runConfig.buildClasspath.call()
     def jvmArgsList = new ArrayList(runConfig.jvmArgs as Collection)
     jvmArgsList.add("-Dlog.file.prefix=client")
@@ -140,6 +149,7 @@ tasks.register('runClientLwjgl3', JavaExec) {
     description = 'Launch the experimental SDL3 client with LWJGL 3.'
     dependsOn shadowJar, copyLogConfig, prepareLwjgl3Resources
     mainClass = 'net.xiaoyu233.fml.relaunch.client.Main'
+    doFirst checkLegacySounds
     classpath = lwjgl3Files
     jvmArgs(runConfig.jvmArgs.findAll { !it.startsWith('-Djava.library.path=') })
     jvmArgs '--enable-native-access=ALL-UNNAMED'
@@ -148,6 +158,7 @@ tasks.register('runClientLwjgl3', JavaExec) {
         jvmArgs '-XstartOnFirstThread', '-Djava.awt.headless=true'
     }
     systemProperty 'fish.lwjgl3', 'true'
+    systemProperty 'fish.lwjgl3.hidpi', providers.gradleProperty('hidpi').getOrElse('true')
     systemProperty 'log.file.prefix', 'client-lwjgl3'
     args(runConfig.gameArgs)
     workingDir = runConfig.workingDir
@@ -226,6 +237,7 @@ tasks.register('testLwjgl3Window', JavaExec) {
     dependsOn lwjgl3TestClasses
     classpath = files(sourceSets.lwjgl3Test.output, sourceSets.lwjgl3.runtimeClasspath, hostNatives)
     mainClass = 'smoke.WindowProbe'
+    systemProperty 'fish.lwjgl3.hidpi', providers.gradleProperty('hidpi').getOrElse('true')
     jvmArgs '--enable-native-access=ALL-UNNAMED'
     if (platform == 'macos') jvmArgs '-XstartOnFirstThread'
 }
