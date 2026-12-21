@@ -84,7 +84,26 @@ configurations {
     shaded.extendsFrom miteTools
     implementation.extendsFrom shaded
     launchLibs
+    legacyRuntime.extendsFrom launchLibs
     natives
+}
+
+// Keep both launch graphs independently locked, including optional development libraries.
+def lockedConfigurations = ['miteInstaller', 'miteTools', 'shaded', 'compileClasspath',
+                            'runtimeClasspath', 'launchLibs', 'legacyRuntime', 'natives'].collect {
+    configurations.getByName(it)
+}
+lockedConfigurations.each { it.resolutionStrategy.activateDependencyLocking() }
+dependencyLocking { lockMode = LockMode.STRICT }
+
+tasks.register('resolveLockedDependencies') {
+    group = 'verification'
+    description = 'Resolve all locked configurations, including classifiers and optional launch libraries.'
+    doLast {
+        lockedConfigurations.each { config ->
+            logger.lifecycle("${config.name}: ${config.resolve().size()} files")
+        }
+    }
 }
 
 mitePatcher {
@@ -155,16 +174,14 @@ dependencies {
     launchLibs libs.commonsCodec
 
     // Optional support for mods and logging configs that used the old development classpath.
-    if (providers.gradleProperty('legacyLaunchLibs').map { it.toBoolean() }.getOrElse(false)) {
-        launchLibs libs.patchy
-        launchLibs(libs.oshiCore) {
-            exclude group: 'net.java.dev.jna', module: 'platform'
-        }
-        launchLibs libs.jna
-        launchLibs libs.jnaPlatform
-        launchLibs(libs.text2speech) {
-            useBundledLibraries(it)
-        }
+    legacyRuntime libs.patchy
+    legacyRuntime(libs.oshiCore) {
+        exclude group: 'net.java.dev.jna', module: 'platform'
+    }
+    legacyRuntime libs.jna
+    legacyRuntime libs.jnaPlatform
+    legacyRuntime(libs.text2speech) {
+        useBundledLibraries(it)
     }
     launchLibs libs.soundsystem
     launchLibs libs.codecwav
@@ -193,10 +210,34 @@ tasks.named('jar', Jar) {
     from sourceSets.bootstrap.output
 }
 
+// Preserve dependency notices that would otherwise collide in the merged META-INF.
+def shadedNotices = tasks.register('collectShadedNotices') {
+    def libraries = configurations.shaded
+    def notices = layout.buildDirectory.file('generated/notices/THIRD-PARTY.txt')
+    inputs.files(libraries)
+    outputs.file(notices)
+    doLast {
+        notices.get().asFile.withWriter('UTF-8') { writer ->
+            libraries.files.sort { it.name }.each { file ->
+                new java.util.zip.ZipFile(file).withCloseable { archive ->
+                    archive.entries().findAll {
+                        !it.directory && it.name ==~ /META-INF\/(LICENSE|NOTICE)[^\/]*/
+                    }.sort { it.name }.each { entry ->
+                        writer.write("===== ${file.name} / ${entry.name} =====\n")
+                        writer.write(archive.getInputStream(entry).getText('UTF-8'))
+                        writer.write('\n')
+                    }
+                }
+            }
+        }
+    }
+}
+
 tasks.register('shadowJar', Jar) {
     group = 'fishloader'
 
     archiveClassifier = 'all'
+    from(shadedNotices) { into 'META-INF' }
     from sourceSets.main.output
     from sourceSets.bootstrap.output
 

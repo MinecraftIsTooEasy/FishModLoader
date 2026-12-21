@@ -53,7 +53,8 @@ def checkPublication = tasks.register('checkPublication') {
     def pomTask = tasks.named('generatePomFileForLoaderPublication')
     def expectedVersion = project.version.toString()
     def artifacts = project.publishing.publications.loader.artifacts
-    inputs.files(pomTask, bundle, loaderSources)
+    def javaTrees = [sourceSets.main.java, sourceSets.bootstrap.java]
+    inputs.files(pomTask, bundle, loaderSources, javaTrees)
     doLast {
         def pom = new XmlSlurper().parse(pomTask.get().destination)
         if (pom.groupId.text() != 'org.moddedmite' || pom.artifactId.text() != 'FishLoader' ||
@@ -82,10 +83,19 @@ def checkPublication = tasks.register('checkPublication') {
                     throw new GradleException("Unexpected source entry: $path")
                 }
             }
-            if (!names.containsAll(['net/xiaoyu233/fml/FishLoader.java', 'net/xiaoyu233/fml/util/BuildVersion.java',
-                                    'net/xiaoyu233/fml/relaunch/Bootstrap.java'])) {
-                throw new GradleException('Incomplete FishLoader sources')
+            javaTrees.each { tree ->
+                tree.visit { source ->
+                    if (source.directory) return
+                    def path = source.relativePath.pathString
+                    if (!names.remove(path)) throw new GradleException("Missing source: $path")
+                    archive.getInputStream(archive.getJarEntry(path)).withCloseable { stream ->
+                        if (!Arrays.equals(stream.bytes, source.file.bytes)) {
+                            throw new GradleException("Source content mismatch: $path")
+                        }
+                    }
+                }
             }
+            if (names) throw new GradleException("Unexpected sources: $names")
         }
         logger.lifecycle("Verified org.moddedmite:FishLoader:$expectedVersion and sources")
     }

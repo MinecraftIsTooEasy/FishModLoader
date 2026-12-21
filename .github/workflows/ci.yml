@@ -82,6 +82,10 @@ jobs:
       - name: Compile and launch the example mod against the local Maven publication
         run: bash gradlew --no-daemon --stacktrace --continue -p integration-test/example-mod -PmiteAutoDownload=true check
 
+      - name: Verify locked dependencies and the legacy launch classpath
+        if: runner.os == 'Linux'
+        run: bash gradlew --no-daemon --stacktrace -PmiteAutoDownload=true -PlegacyLaunchLibs=true resolveLockedDependencies checkLaunchClasspath
+
       - name: Compare independent builds
         if: runner.os == 'Linux'
         run: |

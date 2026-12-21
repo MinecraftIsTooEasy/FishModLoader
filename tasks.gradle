@@ -1,3 +1,5 @@
+def launchLibraries = providers.gradleProperty('legacyLaunchLibs').map { it.toBoolean() }.getOrElse(false)
+        ? configurations.legacyRuntime : configurations.launchLibs
 def namedGame = tasks.named('prepareMite').flatMap { it.outputJar }.get().asFile
 
 ext {
@@ -9,7 +11,7 @@ ext {
         def classpathFiles = []
         classpathFiles.add(shadowJar.archiveFile.get().asFile)
         classpathFiles.add(runConfig.localJar)
-        classpathFiles.addAll(configurations.launchLibs.files)
+        classpathFiles.addAll(launchLibraries.files)
         return files(classpathFiles)
     }
 
@@ -47,7 +49,7 @@ ext {
                     "--height", 480
             ],
 
-            customLibs: configurations.launchLibs,
+            customLibs: launchLibraries,
 
             workingDir: runDir,
 
@@ -144,7 +146,7 @@ tasks.register('copyLogConfig', Copy) {
 // Exercise the packaged loader in isolation without opening a window or starting a world.
 sourceSets {
     smokeTest {
-        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath + configurations.launchLibs
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath + launchLibraries
         if (project.hasProperty('ricJar')) {
             java.srcDir 'src/smokeTest/ric'
             compileClasspath += files(project.property('ricJar'))
@@ -160,7 +162,7 @@ sourceSets {
         def preload = providers.gradleProperty('ricPreload').getOrElse('true').toBoolean()
         def scenario = ric ? (preload ? 'ric' : 'ric-lazy') : 'loader'
         workingDir = layout.buildDirectory.dir("smoke/${scenario}/${side}").get().asFile
-        classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, configurations.launchLibs)
+        classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, launchLibraries)
         mainClass = 'net.xiaoyu233.fml.relaunch.DevLaunchInjector'
         systemProperty 'java.awt.headless', 'true'
         // Deliberately mix a relative property with the absolute classpath entry.
@@ -248,7 +250,7 @@ tasks.register('smokeRegistration', JavaExec) {
     def probe = new File(workingDir, 'probe')
     def classes = sourceSets.smokeTest.output.classesDirs.singleFile
     def metadata = file('src/smokeTest/registration')
-    classpath = files(shadowJar.archiveFile, probe, sourceSets.smokeTest.output, runConfig.localJar, configurations.launchLibs)
+    classpath = files(shadowJar.archiveFile, probe, sourceSets.smokeTest.output, runConfig.localJar, launchLibraries)
     mainClass = 'smoke.RegistrationSmoke'
     systemProperty 'java.awt.headless', 'true'
     systemProperty 'minecraft.path', runConfig.localJar.absolutePath
@@ -266,7 +268,7 @@ tasks.register('smokeResources', JavaExec) {
     group = 'verification'
     dependsOn shadowJar, smokeTestClasses
     workingDir = layout.buildDirectory.dir('smoke/resources').get().asFile
-    classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, configurations.launchLibs)
+    classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, launchLibraries)
     mainClass = 'smoke.ResourceProbe'
     systemProperty 'java.awt.headless', 'true'
     systemProperty 'minecraft.path', runConfig.localJar.absolutePath
@@ -280,7 +282,7 @@ tasks.register('benchmarkStartup', JavaExec) {
     description = 'Measure startup through mod initialization with empty and populated loader caches.'
     dependsOn shadowJar, smokeTestClasses
     workingDir = layout.buildDirectory.dir('benchmark/startup').get().asFile
-    classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, configurations.launchLibs)
+    classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, launchLibraries)
     mainClass = 'smoke.StartupBenchmark'
     systemProperty 'fishloader.profileStartup', providers.gradleProperty('profileStartup').getOrElse('false')
     args runConfig.localJar.absolutePath, file('src/smokeTest/lifecycle').absolutePath,
@@ -306,11 +308,13 @@ tasks.register('checkDistribution', JavaExec) {
     def games = ['patchMite', 'prepareMite', 'applyAccessWidener'].collect { taskName ->
         tasks.named(taskName).flatMap { it.outputJar }
     }
-    inputs.files(bundle, games)
+    def sources = tasks.named('loaderSourcesJar', Jar).flatMap { it.archiveFile }
+    def workspace = projectDir.absolutePath
+    inputs.files(bundle, sources, games)
     classpath = sourceSets.smokeTest.output
     mainClass = 'smoke.DistributionProbe'
     doFirst {
-        args bundle.get().asFile
+        args bundle.get().asFile, sources.get().asFile, workspace
         args games.collect { it.get().asFile }
     }
 }
@@ -333,7 +337,7 @@ def mixinChecks = ['client', 'server'].collect { side ->
         group = 'verification'
         dependsOn shadowJar, smokeTestClasses
         workingDir = layout.buildDirectory.dir("smoke/mixins/${side}").get().asFile
-        classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, configurations.launchLibs)
+        classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, launchLibraries)
         mainClass = 'smoke.MixinProbe'
         systemProperty 'java.awt.headless', 'true'
         systemProperty 'minecraft.path', runConfig.localJar.absolutePath

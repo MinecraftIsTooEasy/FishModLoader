@@ -27,6 +27,18 @@ The plugin provides all four game preparation tasks. FishLoader supplies the Tin
 
 Keep patches, generated game files and working directories private. Only the loader archives in `build/libs/` are intended for distribution.
 
+## Dependency updates
+
+The main build strictly locks the installer, transformation tools, shaded dependencies, compile and runtime classpaths, both launch modes and native libraries. `launchLibs` contains the default libraries. `legacyRuntime` extends that configuration for `-PlegacyLaunchLibs=true`. Run `bash gradlew resolveLockedDependencies` to check all eight configurations, including optional libraries and native classifiers. This task always resolves the Maven installer.
+
+After an intentional version change in `gradle/libs.versions.toml`, regenerate the locks and SHA-256 metadata with network access to include parent POMs and platform metadata.
+
+```sh
+bash gradlew --refresh-dependencies --write-locks --write-verification-metadata sha256 resolveLockedDependencies
+```
+
+Review the lockfile and `gradle/verification-metadata.xml` changes against the intended artifacts before committing. Investigate any new hash for an unchanged version. Test a fresh Gradle user home without the write flags. When updating the patcher or installer, update the corresponding entries in `integration-test/example-mod/gradle/verification-metadata.xml` too. The example trusts only the locally built FishLoader coordinate from its exclusive file repository and verifies the external plugin and installer.
+
 ## Maven publication
 
 Set the loader version in `gradle.properties`. Gradle generates the compile-time value used by `Constants.VERSION`. Manage dependency and patcher plugin versions in `gradle/libs.versions.toml`.
@@ -82,7 +94,7 @@ bash gradlew --no-daemon --stacktrace --continue -p integration-test/example-mod
 
 The [example mod](integration-test/example-mod) is a separate Gradle build. It shares the version catalog and loader version with this checkout. Only `build/test-maven` can supply FishLoader. The example extracts mappings and access rules from the published JAR and runs MITE Patcher in its own build directory. Its headless client and server load the packaged mod through `fish.mod.json`, check the legacy loader alias and execute a Mixin that redirects a resource lookup to a bundled asset. The client also checks automatic namespace registration. Run the local publication command again after changing the loader.
 
-`checkDistribution` inspects the bundled loader for nested archives, game classes and resources. It compares file contents with all three generated game JARs to catch renamed files. The smoke tests cover both headless launches and selected Mixin transformations. The Java compatibility check inspects bytecode on JDK 25. Legacy JVM probes require separately configured runtimes.
+`checkDistribution` inspects the bundle and sources for nested archives, game files, unexpected native libraries, IDE files, temporary files and paths to the current workspace or home directory. The bundle preserves dependency LICENSE and NOTICE files from META-INF in `META-INF/THIRD-PARTY.txt`. `checkPublication` compares the source archive with every main and bootstrap Java source. The distribution check also compares file contents with all three generated game JARs to catch renamed files. The smoke tests cover both headless launches and selected Mixin transformations. The Java compatibility check inspects bytecode on JDK 25. Legacy JVM probes require separately configured runtimes.
 
 `checkLaunchClasspath` rejects duplicate classes across the bundled loader, the named game and the libraries used by `runClient` and `runServer`. It also checks Authlib texture metadata decoding offline using the bundled Log4j and external Commons Codec.
 
