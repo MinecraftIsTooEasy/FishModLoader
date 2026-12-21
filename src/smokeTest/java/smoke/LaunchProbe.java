@@ -65,6 +65,8 @@ public final class LaunchProbe {
             }
             checkMixin("net.minecraft.Block", "net.xiaoyu233.fml.api.block.IBlock");
             checkMixin("net.minecraft.Item", "net.xiaoyu233.fml.api.item.IItem");
+            checkAccessor("net.minecraft.EntityLivestock", "EntityLivestockAccessor");
+            checkAccessor("net.minecraft.CraftingManager", "CraftingManagerInvoker");
             load("net.minecraft.server.MinecraftServer");
             if (!FishLoader.isServer()) {
                 load("net.minecraft.client.main.Main");
@@ -94,6 +96,18 @@ public final class LaunchProbe {
             LoginProbe.verify();
             System.out.println("Launch probe passed on " + side + " " + FishLoader.getModsJson());
             Launch.blackboard.put("probe.completed", side);
+        }
+
+        private static void checkAccessor(String target, String name) throws ReflectiveOperationException {
+            String api = "net.xiaoyu233.fml.reload.transform.util." + name;
+            checkMixin(target, api);
+            Class<?> type = load(target);
+            for (var method : load(api).getDeclaredMethods()) {
+                var implementation = type.getMethod(method.getName(), method.getParameterTypes());
+                if (implementation.getDeclaringClass() != type || implementation.getReturnType() != method.getReturnType()) {
+                    throw new AssertionError("Missing public target method for " + method);
+                }
+            }
         }
 
         private static void checkMixin(String target, String api) throws ClassNotFoundException {

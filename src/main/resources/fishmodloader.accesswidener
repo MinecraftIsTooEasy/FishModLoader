@@ -3,4 +3,6 @@ accessible method net/minecraft/Block setTextureName (Ljava/lang/String;)Lnet/mi
 accessible method net/minecraft/CraftingManager addShapelessRecipe (Lnet/minecraft/ItemStack;Z[Ljava/lang/Object;)Lnet/minecraft/ShapelessRecipes;
 accessible method net/minecraft/CraftingManager addShapelessRecipe (Lnet/minecraft/ItemStack;[Ljava/lang/Object;)Lnet/minecraft/ShapelessRecipes;
 accessible method net/minecraft/CraftingManager addRecipe (Lnet/minecraft/ItemStack;Z[Ljava/lang/Object;)Lnet/minecraft/ShapedRecipes;
+accessible method net/minecraft/EntityLivestock setFood (F)V
+accessible method net/minecraft/EntityLivestock setWater (F)V
 accessible class net/minecraft/LongHashMapEntry

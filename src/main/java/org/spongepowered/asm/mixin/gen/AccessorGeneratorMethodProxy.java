@@ -27,9 +27,10 @@ package org.spongepowered.asm.mixin.gen;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.InsnNode;
-import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
+import org.spongepowered.asm.mixin.Intrinsic;
+import org.spongepowered.asm.util.Annotations;
 import org.spongepowered.asm.util.Bytecode;
 
 /**
@@ -71,14 +72,17 @@ public class AccessorGeneratorMethodProxy extends AccessorGenerator {
     public MethodNode generate() {
         int size = Bytecode.getArgsSize(this.argTypes) + this.returnType.getSize() + (this.targetIsStatic ? 0 : 1);
         MethodNode method = this.createMethod(size, size);
+        // FishLoader's legacy @Intrinsic invokers share a signature with the widened game method.
+        // Retain their synthetic marker so mergeIntrinsic keeps the original implementation.
+        if (!this.targetIsStatic && method.name.equals(this.targetMethod.name) && method.desc.equals(this.targetMethod.desc)
+                && Annotations.getInvisible(this.info.getMethod(), Intrinsic.class) != null) {
+            method.access |= Opcodes.ACC_SYNTHETIC;
+        }
         if (!this.targetIsStatic) {
             method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
         }
         Bytecode.loadArgs(this.argTypes, method.instructions, this.info.isStatic ? 0 : 1);
-        boolean isInterface = Bytecode.hasFlag(this.info.getClassNode(), Opcodes.ACC_INTERFACE);
-        boolean isPrivate = Bytecode.hasFlag(this.targetMethod, Opcodes.ACC_PRIVATE);
-        int opcode = this.targetIsStatic ? Opcodes.INVOKESTATIC : isInterface ? Opcodes.INVOKEINTERFACE : (isPrivate ? Opcodes.INVOKESPECIAL : Opcodes.INVOKEVIRTUAL);
-        method.instructions.add(new MethodInsnNode(opcode, this.info.getClassNode().name, this.targetMethod.name, this.targetMethod.desc, isInterface));
+        method.instructions.add(Bytecode.invokeMethod(this.info.getTargetClassNode(), this.targetMethod, this.info.getMixin()));
         method.instructions.add(new InsnNode(this.returnType.getOpcode(Opcodes.IRETURN)));
         return method;
     }

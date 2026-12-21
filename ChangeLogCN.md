@@ -1,5 +1,11 @@
 # FishLoader
 
+### v4.1.0
+* 内置 Mixin 同步至 Fabric 0.17.5+mixin.0.8.7，保留 FishLoader 动态注册配置和旧版同名 `@Intrinsic` 调用器的兼容处理。
+* MixinExtras 更新至 0.5.5，改由 Maven 解析并打入完整 JAR。Knot 加载动态生成的 LocalRef 实现，确保与游戏端接口使用同一个类加载器。
+* 修复配方调用器的类加载冲突，开放牲畜食物和水量设置方法。客户端和服务端启动测试会检查这两组接口及其目标方法。
+* `@ModifyArg`、`@ModifyArgs`、`@ModifyVariable`、`@Redirect` 的 `at()` 和 `slice()` 改为返回数组。直接读取这些注解属性的工具需要适配并重新编译。
+
 ### v4.0.1
 * 开发环境更新 JNA 和 JNA Platform 至 5.19.1、Bouncy Castle 至 1.87、ICU4J 至 79.1，排除 OSHI 引入的旧版 platform。
 * 客户端和服务端启动检查新增游戏加密流与 Java 标准实现的互操作测试。

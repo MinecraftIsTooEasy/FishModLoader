@@ -19,6 +19,8 @@ public class LaunchClassBlocker {
         loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.util.");
         loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.utils.");
         loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.event.");
+        loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.transform.util.CraftingManagerInvoker");
+        loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.transform.util.EntityLivestockAccessor");
         loader.whitelistClassPrefix("net.xiaoyu233.fml.api.");
     }
 }

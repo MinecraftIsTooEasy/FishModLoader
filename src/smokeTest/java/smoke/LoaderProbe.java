@@ -12,6 +12,10 @@ import net.xiaoyu233.fml.reload.utils.LoginPayload;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.FieldNode;
 import org.spongepowered.asm.mixin.MixinEnvironment;
+import org.spongepowered.asm.mixin.Mixins;
+import org.spongepowered.asm.mixin.extensibility.IMixinConfig;
+import org.spongepowered.asm.mixin.extensibility.IMixinErrorHandler;
+import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 public final class LoaderProbe implements PreLaunchEntrypoint {
     private static final String TARGET = "net.xiaoyu233.fmladdon.TransformTarget";
@@ -28,11 +32,25 @@ public final class LoaderProbe implements PreLaunchEntrypoint {
             throw new AssertionError("Inconsistent Mixin environment at preLaunch");
         }
         started = true;
+        Mixins.registerErrorHandlerClass(StrictMixins.class.getName());
         ClassTinkerers.addTransformation(PACKET, node -> {
             var bytes = node.fields.stream().filter(field -> field.name.equals("bytes")).findFirst().orElseThrow();
             if ((bytes.access & Opcodes.ACC_PUBLIC) == 0) throw new AssertionError("Access widener ran too late");
             node.fields.add(new FieldNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_FINAL, "marker", "I", null, 97));
         });
+    }
+
+    // Optional mixins normally only log failures. Make them fatal in the launch probes.
+    public static final class StrictMixins implements IMixinErrorHandler {
+        @Override
+        public ErrorAction onPrepareError(IMixinConfig config, Throwable cause, IMixinInfo mixin, ErrorAction action) {
+            return ErrorAction.ERROR;
+        }
+
+        @Override
+        public ErrorAction onApplyError(String target, Throwable cause, IMixinInfo mixin, ErrorAction action) {
+            return ErrorAction.ERROR;
+        }
     }
 
     static void verify() throws Exception {
