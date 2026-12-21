@@ -92,8 +92,11 @@ dependencies {
     shaded 'org.apache.logging.log4j:log4j-core:2.25.6'
     shaded 'org.apache.commons:commons-lang3:3.22.0'
 
-    compileOnly 'org.lwjgl.lwjgl:lwjgl:2.9.0'
-    compileOnly 'org.lwjgl.lwjgl:lwjgl_util:2.9.0'
+    def lwjglVersion = '2.9.3'
+    def jinputVersion = '2.0.10'
+    compileOnly "org.lwjgl.lwjgl:lwjgl:$lwjglVersion"
+    compileOnly "org.lwjgl.lwjgl:lwjgl_util:$lwjglVersion"
+    compileOnly "net.java.jinput:jinput:$jinputVersion"
 
     def asmVersion = '9.11.1'
     miteTools "org.ow2.asm:asm:$asmVersion"
@@ -105,18 +108,18 @@ dependencies {
     shaded 'org.ow2.sat4j:org.ow2.sat4j.pb:2.3.6'
     shaded 'org.ow2.sat4j:org.ow2.sat4j.core:2.3.6'
 
-    natives 'org.lwjgl.lwjgl:lwjgl-platform:2.9.0:natives-windows'
-    natives 'org.lwjgl.lwjgl:lwjgl-platform:2.9.0:natives-linux'
-    natives 'org.lwjgl.lwjgl:lwjgl-platform:2.9.0:natives-osx'
+    natives "org.lwjgl.lwjgl:lwjgl-platform:$lwjglVersion:natives-windows"
+    natives "org.lwjgl.lwjgl:lwjgl-platform:$lwjglVersion:natives-linux"
+    natives "org.lwjgl.lwjgl:lwjgl-platform:$lwjglVersion:natives-osx"
+    natives "net.java.jinput:jinput:$jinputVersion:natives-all"
 
     //---------------------------------//
     // MITE's SimpleResource closes metadata readers through Commons IO.
     launchLibs 'commons-io:commons-io:2.22.0'
     launchLibs 'net.sf.jopt-simple:jopt-simple:5.0.4'
-    launchLibs 'org.lwjgl.lwjgl:lwjgl:2.9.0'
-    launchLibs 'org.lwjgl.lwjgl:lwjgl_util:2.9.0'
-    launchLibs 'org.lwjgl.lwjgl:lwjgl-platform:2.9.0'
-    launchLibs 'net.java.jinput:jinput:2.0.9'
+    launchLibs "org.lwjgl.lwjgl:lwjgl:$lwjglVersion"
+    launchLibs "org.lwjgl.lwjgl:lwjgl_util:$lwjglVersion"
+    launchLibs "net.java.jinput:jinput:$jinputVersion"
     launchLibs 'net.java.jutils:jutils:1.0.0'
     launchLibs 'com.ibm.icu:icu4j:51.1'
     launchLibs 'com.mojang:authlib:1.5.21'

@@ -121,6 +121,10 @@ Run `bash gradlew benchmarkStartup` for three cold/warm pairs per side. Use `-Pb
 
 Run `bash gradlew smokeJavaCompatibility` to verify the packaged Java 8 launcher bytecode and Java 25 implementation bytecode. Set `JAVA8_HOME`, `JAVA17_HOME` and `JAVA21_HOME` to additionally run the client, server, standalone server and manifest entry points on those JVMs. Each configured legacy JVM must print the Java 25 requirement and exit with code 1. Alternatively pass `-Pjava8Home=/path/to/java8`, `-Pjava17Home=...` or `-Pjava21Home=...`. A JRE is sufficient for these negative tests.
 
+## Client native libraries
+
+`runClient` runs `extractNatives` to refresh `run/natives` with LWJGL 2.9.3, OpenAL and JInput 2.0.10. These libraries are external to the bundled loader. On Apple Silicon, use an x86_64 Java 25 JVM under Rosetta for the graphical client. The macOS LWJGL and OpenAL binaries lack arm64 support. The headless launch checks can use arm64 Java 25.
+
 ## Checking startup
 
 Run `bash gradlew smokeResources` to check automatic and manual namespaces, loader assets, mixed language formats, repeated reloads, shared textures, metadata, MITE resource verification, pack priority and stream closure. A malformed translation fixture deliberately logs a warning.
