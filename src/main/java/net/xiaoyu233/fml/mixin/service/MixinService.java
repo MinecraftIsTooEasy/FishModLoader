@@ -224,7 +224,7 @@ public class MixinService implements IMixinService, IClassProvider, IClassByteco
 
    @Override
    public MixinEnvironment.CompatibilityLevel getMinCompatibilityLevel() {
-      return MixinEnvironment.CompatibilityLevel.JAVA_21;
+      return MixinEnvironment.CompatibilityLevel.JAVA_25;
    }
 
    @Override

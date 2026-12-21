@@ -100,7 +100,7 @@ public class InjectionConfig {
         private final String name;
         private final MixinEnvironment.Phase targetPhase;
         private final Package transformPackage;
-        private  MixinEnvironment.CompatibilityLevel compatibleLevel = MixinEnvironment.CompatibilityLevel.JAVA_21;
+        private  MixinEnvironment.CompatibilityLevel compatibleLevel = MixinEnvironment.CompatibilityLevel.JAVA_25;
         private  int defaultRequiredInjection = 0;
         private  String minMixinVersion = MixinEnvironment.getDefaultEnvironment().getVersion();
         private  boolean required = false;

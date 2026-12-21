@@ -434,7 +434,7 @@ public class FishModLoader {
          javaDep = new ModDependencyImpl(
                  ModDependency.Kind.DEPENDS,
                  "java",
-                 List.of(">=17 <21"));
+                 List.of(">=25"));
       } catch (VersionParsingException e) {
          throw new RuntimeException(e);
       }

@@ -5,7 +5,7 @@ import java.awt.GraphicsEnvironment;
 import java.util.Locale;
 
 public final class JavaVersionCheck {
-    public static final int MIN_JAVA_VERSION = 21;
+    public static final int MIN_JAVA_VERSION = 25;
 
     private JavaVersionCheck() {
     }

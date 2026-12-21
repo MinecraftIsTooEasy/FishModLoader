@@ -12,13 +12,13 @@ tasks.named('compileBootstrapJava', JavaCompile) {
 }
 
 tasks.named('compileJava', JavaCompile) {
-    options.release = 21
+    options.release = 25
     options.encoding = 'UTF-8'
 }
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
