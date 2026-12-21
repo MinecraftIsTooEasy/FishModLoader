@@ -120,10 +120,21 @@ dependencies {
     launchLibs 'net.sf.jopt-simple:jopt-simple:5.0.4'
     launchLibs "org.lwjgl.lwjgl:lwjgl:$lwjglVersion"
     launchLibs "org.lwjgl.lwjgl:lwjgl_util:$lwjglVersion"
+    // JInput already bundles JUtils.
     launchLibs "net.java.jinput:jinput:$jinputVersion"
-    launchLibs 'net.java.jutils:jutils:1.0.0'
     launchLibs 'com.ibm.icu:icu4j:79.1'
-    launchLibs 'com.mojang:authlib:1.5.21'
+    // The bundled loader supplies these libraries for both Mojang dependencies.
+    def useBundledLibraries = { dep ->
+        dep.exclude group: 'com.google.guava', module: 'guava'
+        dep.exclude group: 'org.apache.logging.log4j', module: 'log4j-api'
+        dep.exclude group: 'org.apache.logging.log4j', module: 'log4j-core'
+    }
+    launchLibs('com.mojang:authlib:1.5.21') {
+        useBundledLibraries(it)
+        exclude group: 'org.apache.commons', module: 'commons-lang3'
+        exclude group: 'com.google.code.gson', module: 'gson'
+        exclude group: 'com.google.code.findbugs', module: 'jsr305'
+    }
     launchLibs 'com.mojang:patchy:1.1'
     launchLibs('oshi-project:oshi-core:1.1') {
         // The old platform artifact contains the same packages as jna-platform.
@@ -132,7 +143,9 @@ dependencies {
     def jnaVersion = '5.19.1'
     launchLibs "net.java.dev.jna:jna:$jnaVersion"
     launchLibs "net.java.dev.jna:jna-platform:$jnaVersion"
-    launchLibs 'com.mojang:text2speech:1.11.3'
+    launchLibs('com.mojang:text2speech:1.11.3') {
+        useBundledLibraries(it)
+    }
     launchLibs 'com.paulscode:soundsystem:20120107'
     launchLibs 'com.paulscode:codecwav:20101023'
     launchLibs 'com.paulscode:libraryjavasound:20101123'

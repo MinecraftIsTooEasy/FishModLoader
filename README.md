@@ -33,12 +33,14 @@ Keep patches, generated game files and working directories private. Only the loa
 
 ```sh
 bash gradlew --no-daemon --stacktrace -PmiteAutoDownload=true \
-  verifyMite build shadowJar checkDistribution \
+  verifyMite build shadowJar checkDistribution checkLaunchClasspath \
   smokeClient smokeServer smokeJarServer smokeDiscovery \
   smokeRegistration smokeResources smokeStorage smokeJavaCompatibility
 ```
 
 `checkDistribution` inspects the bundled loader for nested archives, game classes and resources. It compares file contents with all three generated game JARs to catch renamed files. The smoke tests cover both headless launches and selected Mixin transformations. The Java compatibility check inspects bytecode on JDK 25. Legacy JVM probes require separately configured runtimes.
+
+`checkLaunchClasspath` rejects duplicate classes across the bundled loader, the named game and the libraries used by `runClient` and `runServer`. It reports conflicting JAR pairs and their duplicate class counts.
 
 CI uses a fresh Ubuntu runner without a shared Gradle cache. Pull requests run the checks without uploading artifacts. Successful pushes and manual runs retain only the verified `FishLoader-*-all.jar` for seven days.
 

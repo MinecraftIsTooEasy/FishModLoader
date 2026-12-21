@@ -288,6 +288,17 @@ tasks.register('benchmarkStartup', JavaExec) {
     doFirst { workingDir.mkdirs() }
 }
 
+tasks.register('checkLaunchClasspath', JavaExec) {
+    group = 'verification'
+    description = 'Reject duplicate classes across the loader, named game and launch libraries.'
+    dependsOn shadowJar, prepareMite, smokeTestClasses
+    def launchFiles = runConfig.buildClasspath.call()
+    inputs.files(launchFiles)
+    classpath = sourceSets.smokeTest.output
+    mainClass = 'smoke.LaunchClasspathProbe'
+    doFirst { args launchFiles.files.toList() }
+}
+
 tasks.register('checkDistribution', JavaExec) {
     group = 'verification'
     description = 'Check the bundled loader for game files and nested archives.'
