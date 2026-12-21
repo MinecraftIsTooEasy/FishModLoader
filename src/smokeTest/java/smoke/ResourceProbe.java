@@ -3,11 +3,14 @@ package smoke;
 import com.google.common.eventbus.Subscribe;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.DefaultResourcePack;
+import net.minecraft.Item;
 import net.minecraft.Locale;
 import net.minecraft.MetadataSerializer;
+import net.minecraft.ReferenceFileWriter;
 import net.minecraft.ResourceLocation;
 import net.minecraft.Resource;
 import net.minecraft.SimpleReloadableResourceManager;
+import net.minecraft.StringTranslate;
 import net.minecraft.TextureMetadataSection;
 import net.minecraft.TextureMetadataSectionSerializer;
 import net.xiaoyu233.fml.FishLoader;
@@ -27,6 +30,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -108,6 +112,29 @@ public final class ResourceProbe implements ModInitializer {
             if (!listener.events.equals(List.of("en_US", "zh_CN", "en_US", "en_US", "zh_CN", "en_US", "en_US"))) {
                 throw new AssertionError(listener.events);
             }
+            checkReachNames();
+        }
+
+        // Exercise the transformed R196 writer with both short and long translated names.
+        private static void checkReachNames() throws Exception {
+            // R196 initializes blocks before tools to avoid a cycle through AchievementList.
+            Class.forName("net.minecraft.Block");
+            var dir = Files.createDirectories(Path.of("reference"));
+            var writer = ReferenceFileWriter.class.getDeclaredMethod("writeItemReachFile", java.io.File.class);
+            writer.setAccessible(true);
+            StringTranslate.func_135063_a(Map.of(
+                    Item.axeIron.getUnlocalizedName() + ".name", "铁斧",
+                    Item.battleAxeIron.getUnlocalizedName() + ".name", "Hache de guerre",
+                    Item.cudgelWood.getUnlocalizedName() + ".name", "短木棒",
+                    Item.shovelIron.getUnlocalizedName() + ".name", "Iron Shovel",
+                    Item.clubWood.getUnlocalizedName() + ".name", "Wooden Club"));
+            writer.invoke(null, dir.toFile());
+            var lines = Files.readAllLines(dir.resolve("item_reach.txt"));
+            Map.of(Item.axeIron, "铁斧", Item.battleAxeIron, "Hache de guerre", Item.cudgelWood, "短木棒",
+                    Item.shovelIron, "Shovel", Item.clubWood, "Club").forEach((item, name) -> {
+                String prefix = "Item[" + item.itemID + "] " + name + ": +";
+                if (lines.stream().noneMatch(line -> line.startsWith(prefix))) throw new AssertionError(prefix);
+            });
         }
 
         private static void checkShared(SimpleReloadableResourceManager manager) throws Exception {
