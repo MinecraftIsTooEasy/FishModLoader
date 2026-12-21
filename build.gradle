@@ -6,6 +6,7 @@ plugins {
 
 sourceSets {
     bootstrap
+    lwjgl3
 }
 
 tasks.named('compileBootstrapJava', JavaCompile) {
@@ -86,11 +87,13 @@ configurations {
     launchLibs
     legacyRuntime.extendsFrom launchLibs
     natives
+    lwjgl3Natives
 }
 
 // Keep both launch graphs independently locked, including optional development libraries.
 def lockedConfigurations = ['miteInstaller', 'miteTools', 'shaded', 'compileClasspath',
-                            'runtimeClasspath', 'launchLibs', 'legacyRuntime', 'natives'].collect {
+                            'runtimeClasspath', 'launchLibs', 'legacyRuntime', 'natives',
+                            'lwjgl3CompileClasspath', 'lwjgl3RuntimeClasspath', 'lwjgl3Natives'].collect {
     configurations.getByName(it)
 }
 lockedConfigurations.each { it.resolutionStrategy.activateDependencyLocking() }
@@ -148,6 +151,15 @@ dependencies {
     natives variantOf(libs.lwjglPlatform) { classifier('natives-linux') }
     natives variantOf(libs.lwjglPlatform) { classifier('natives-osx') }
     natives variantOf(libs.jinput) { classifier('natives-all') }
+
+    // Resolve every supported classifier for verification, launch with only the host's natives.
+    ['lwjgl', 'lwjgl-sdl', 'lwjgl-opengl', 'lwjgl-openal'].each { module ->
+        def coordinate = "org.lwjgl:${module}:${libs.versions.lwjgl3.get()}"
+        lwjgl3Implementation coordinate
+        ['windows', 'windows-arm64', 'linux', 'linux-arm64', 'macos', 'macos-arm64'].each { platform ->
+            lwjgl3Natives("${coordinate}:natives-${platform}") { transitive = false }
+        }
+    }
 
     //---------------------------------//
     // MITE's SimpleResource closes metadata readers through Commons IO.

@@ -29,7 +29,7 @@ Keep patches, generated game files and working directories private. Only the loa
 
 ## Dependency updates
 
-The main build strictly locks the installer, transformation tools, shaded dependencies, compile and runtime classpaths, both launch modes and native libraries. `launchLibs` contains the default libraries. `legacyRuntime` extends that configuration for `-PlegacyLaunchLibs=true`. Run `bash gradlew resolveLockedDependencies` to check all eight configurations, including optional libraries and native classifiers. This task always resolves the Maven installer.
+The main build strictly locks the installer, transformation tools, shaded dependencies, compile and runtime classpaths, both launch modes and native libraries. `launchLibs` contains the default libraries. `legacyRuntime` extends that configuration for `-PlegacyLaunchLibs=true`. Run `bash gradlew resolveLockedDependencies` to check all locked configurations, including optional libraries and native classifiers. This task always resolves the Maven installer.
 
 After an intentional version change in `gradle/libs.versions.toml`, regenerate the locks and SHA-256 metadata with network access to include parent POMs and platform metadata.
 
@@ -191,7 +191,18 @@ Starting with 4.1.1, add `-PlegacyLaunchLibs=true` to Gradle launch or verificat
 
 ## Client native libraries
 
-`runClient` runs `extractNatives` to refresh `run/natives` with LWJGL 2.9.3, OpenAL and JInput 2.0.10. These libraries are external to the bundled loader. On Apple Silicon, use an x86_64 Java 25 JVM under Rosetta for the graphical client. The macOS LWJGL and OpenAL binaries lack arm64 support. The headless launch checks can use arm64 Java 25.
+`runClient` runs `extractNatives` to refresh `run/natives` with LWJGL 2.9.3, OpenAL and JInput 2.0.10. On Apple Silicon this legacy client requires x86_64 Java 25 under Rosetta.
+
+### Experimental LWJGL 3 client
+
+Run `bash gradlew runClientLwjgl3` with Java 25. Apple Silicon can use an arm64 JVM directly. The task uses the same `run/` game directory as `runClient`. It copies the R196 resource pack from the verified Maven installer only if neither the ZIP nor its unpacked directory exists in `run/resourcepacks/`.
+
+The task selects LWJGL 3.4.3 core, SDL3, OpenGL and OpenAL with matching x86_64 or arm64 native JARs for macOS, Windows or Linux. It adds `--enable-native-access=ALL-UNNAMED`. On macOS it also sets `-XstartOnFirstThread` and `-Djava.awt.headless=true` so SDL owns the Cocoa event loop. The game still requires legacy OpenGL features such as display lists.
+
+`lwjgl3Jar` builds the separate `build/libs/FishLoader-<version>-lwjgl3.jar` adapter. The Gradle launch task supplies this JAR and sets `-Dfish.lwjgl3=true`. Knot then adapts Minecraft and Paulscode references after Mixin. This experimental path covers the R196 client and FishLoader's own injections. Third-party mods that call LWJGL 2 directly may fail. The default Maven publication and server classpath remain unchanged.
+
+* `bash gradlew smokeLwjgl3` checks method and field linkage without creating a window.
+* `bash gradlew testLwjgl3Window` needs a graphical desktop and an audio device. It opens a temporary window, reads back a pixel, checks synthetic keyboard and mouse events, and opens and closes OpenAL.
 
 ## Checking built-in Mixins
 

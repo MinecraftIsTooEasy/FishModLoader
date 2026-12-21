@@ -19,6 +19,7 @@ package net.xiaoyu233.fml.classloading;
 import com.chocohead.mm.AsmTransformer;
 import com.llamalad7.mixinextras.utils.ClassGenUtils;
 import net.fabricmc.loader.impl.util.SystemProperties;
+import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.classloading.dump.DumpClassExtension;
 import net.xiaoyu233.fml.mixin.service.MixinService;
 import net.xiaoyu233.fml.relaunch.StartupProfiler;
@@ -66,6 +67,7 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 	private final Set<String> parentSourcedClasses = ConcurrentHashMap.newKeySet();
 	// Publish the transformer only after both transformation stages are ready.
 	private volatile IMixinTransformer mixinTransformer;
+	private boolean lwjgl3;
 	private volatile Set<Path> codeSources = Collections.emptySet();
 	private volatile Set<Path> validParentCodeSources = Collections.emptySet();
 	private volatile AsmTransformer asmTransformer;
@@ -108,6 +110,7 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 		if (transformer.getExtensions() instanceof Extensions extensions) {
 			extensions.add(new DumpClassExtension());
 		}
+		lwjgl3 = Boolean.getBoolean("fish.lwjgl3") && !FishLoader.isServer();
 		mixinTransformer = transformer;
 	}
 
@@ -331,6 +334,10 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 				? ClassGenUtils.getDefinitions().get(name) : null;
 		if (input == null) input = getPostMixinClassByteArray(name, source);
 		if (input == null) return null;
+		// Keep the original LWJGL descriptors available to Mixin injection points.
+		if (lwjgl3 && (name.startsWith("net.minecraft.") || name.startsWith("paulscode.sound."))) {
+			input = Lwjgl3Transformer.transform(input);
+		}
 
 		// The class we're currently loading could have been loaded already during Mixin initialization triggered by `getPostMixinClassByteArray`.
 		// If this is the case, we want to return the instance that was already defined to avoid attempting a duplicate definition.

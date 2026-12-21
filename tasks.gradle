@@ -99,6 +99,60 @@ tasks.register('runClient', JavaExec) {
     workingDir = runConfig.workingDir
 }
 
+// The old bindings and their natives must never share the new client's classpath.
+def clientLibraries = launchLibraries.incoming.artifactView {
+    componentFilter { id -> !(id.group in ['org.lwjgl.lwjgl', 'net.java.jinput']) }
+}.files
+def osName = providers.systemProperty('os.name').get().toLowerCase(Locale.ROOT)
+def arch = providers.systemProperty('os.arch').get()
+def platform = osName.startsWith('mac') ? 'macos' : osName.startsWith('windows') ? 'windows' : 'linux'
+def classifier = platform + (arch in ['aarch64', 'arm64'] ? '-arm64' : '')
+def hostNatives = configurations.lwjgl3Natives.filter { it.name.endsWith("-natives-${classifier}.jar") }
+def lwjgl3Jar = tasks.register('lwjgl3Jar', Jar) {
+    group = 'fishloader'
+    archiveClassifier = 'lwjgl3'
+    from sourceSets.lwjgl3.output
+}
+def lwjgl3Files = files(shadowJar.archiveFile, namedGame, clientLibraries, lwjgl3Jar,
+        configurations.lwjgl3RuntimeClasspath, hostNatives)
+
+// R196 looks for this ZIP by name, even when no optional resource packs are selected.
+def packName = 'MITE Resource Pack 1.6.4'
+def packDir = new File(runDir, 'resourcepacks')
+def installer = configurations.miteInstaller
+tasks.register('prepareLwjgl3Resources') {
+    group = 'fishloader'
+    onlyIf { !new File(packDir, packName).exists() && !new File(packDir, packName + '.zip').exists() }
+    doLast {
+        packDir.mkdirs()
+        new java.util.zip.ZipFile(installer.singleFile).withCloseable { zip ->
+            def entry = zip.getEntry("MITE 1.6.4 Installation Files/1.6.4-MITE/${packName}.zip")
+            if (!entry) throw new GradleException("Missing ${packName} in the R196 installer")
+            zip.getInputStream(entry).withCloseable { input ->
+                java.nio.file.Files.copy(input, new File(packDir, packName + '.zip').toPath())
+            }
+        }
+    }
+}
+
+tasks.register('runClientLwjgl3', JavaExec) {
+    group = 'fishloader'
+    description = 'Launch the experimental SDL3 client with LWJGL 3.'
+    dependsOn shadowJar, copyLogConfig, prepareLwjgl3Resources
+    mainClass = 'net.xiaoyu233.fml.relaunch.client.Main'
+    classpath = lwjgl3Files
+    jvmArgs(runConfig.jvmArgs.findAll { !it.startsWith('-Djava.library.path=') })
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    if (platform == 'macos') {
+        // AWT can take over Cocoa's main loop during world loading. SDL owns it here.
+        jvmArgs '-XstartOnFirstThread', '-Djava.awt.headless=true'
+    }
+    systemProperty 'fish.lwjgl3', 'true'
+    systemProperty 'log.file.prefix', 'client-lwjgl3'
+    args(runConfig.gameArgs)
+    workingDir = runConfig.workingDir
+}
+
 tasks.register('runServer', JavaExec) {
     group = 'fishloader'
 
@@ -145,6 +199,9 @@ tasks.register('copyLogConfig', Copy) {
 
 // Exercise the packaged loader in isolation without opening a window or starting a world.
 sourceSets {
+    lwjgl3Test {
+        compileClasspath += sourceSets.lwjgl3.runtimeClasspath + sourceSets.main.output + configurations.shaded
+    }
     smokeTest {
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath + launchLibraries
         if (project.hasProperty('ricJar')) {
@@ -152,6 +209,25 @@ sourceSets {
             compileClasspath += files(project.property('ricJar'))
         }
     }
+}
+
+tasks.register('smokeLwjgl3', JavaExec) {
+    group = 'verification'
+    description = 'Check R196 and Paulscode linkage on the LWJGL 3 launch classpath without a display.'
+    dependsOn shadowJar, prepareMite, lwjgl3TestClasses
+    classpath = files(sourceSets.lwjgl3Test.output, lwjgl3Files)
+    mainClass = 'smoke.Lwjgl3Probe'
+    args namedGame.absolutePath
+}
+
+tasks.register('testLwjgl3Window', JavaExec) {
+    group = 'verification'
+    description = 'Exercise SDL3, input, OpenGL and OpenAL on a graphical desktop.'
+    dependsOn lwjgl3TestClasses
+    classpath = files(sourceSets.lwjgl3Test.output, sourceSets.lwjgl3.runtimeClasspath, hostNatives)
+    mainClass = 'smoke.WindowProbe'
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    if (platform == 'macos') jvmArgs '-XstartOnFirstThread'
 }
 
 ['client', 'server'].each { side ->
