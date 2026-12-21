@@ -6,12 +6,17 @@ on:
   pull_request:
     branches: [master]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release-version:
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: fishloader-ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -69,10 +74,35 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload verified loader
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && inputs.release-version == ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: FishLoader-${{ github.sha }}
           path: ${{ steps.build.outputs.jar }}
           if-no-files-found: error
+          retention-days: 7
+
+      - name: Stage only verified Maven files for the release
+        if: startsWith(github.ref, 'refs/tags/') && inputs.release-version != ''
+        env:
+          VERSION: ${{ inputs.release-version }}
+          BUNDLE: ${{ steps.build.outputs.jar }}
+        run: |
+          base="FishLoader-$VERSION"
+          repo="build/test-maven/org/moddedmite/FishLoader/$VERSION"
+          cmp "$BUNDLE" "$repo/$base.jar"
+          mkdir build/release
+          cp "$repo/$base.jar" "$repo/$base-sources.jar" "$repo/$base.pom" build/release/
+          cd build/release
+          sha256sum "$base.jar" "$base-sources.jar" "$base.pom" > SHA256SUMS
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the release candidate for approval
+        if: startsWith(github.ref, 'refs/tags/') && inputs.release-version != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ github.sha }}
+          path: build/release/
+          if-no-files-found: error
+          overwrite: true
           retention-days: 7

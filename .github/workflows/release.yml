@@ -1,0 +1,103 @@
+name: FishLoader release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: fishloader-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: "!github.event.deleted"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Require a matching release version on master
+        id: tag
+        run: |
+          version=$(sed -n 's/^version=//p' gradle.properties)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Expected vX.Y.Z matching gradle.properties"
+            exit 1
+          fi
+          git merge-base --is-ancestor HEAD origin/master
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Require approval rules before requesting a deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/maven-release" |
+            jq -e 'any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length > 0))'
+
+  verify:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+    with:
+      release-version: ${{ needs.validate.outputs.version }}
+
+  publish:
+    needs: [validate, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: maven-release
+    steps:
+      - name: Check the tag and download the verified publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "release-$GITHUB_SHA"
+          sha256sum --check SHA256SUMS
+
+      - name: Deploy the tested files to ModdedMITE
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+          MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
+        run: |
+          : "${MAVEN_USERNAME:?Missing MAVEN_USERNAME}" "${MAVEN_PASSWORD:?Missing MAVEN_PASSWORD}"
+          cat > "$RUNNER_TEMP/settings.xml" <<'XML'
+          <settings><servers><server>
+            <id>moddedmite</id>
+            <username>${env.MAVEN_USERNAME}</username>
+            <password>${env.MAVEN_PASSWORD}</password>
+          </server></servers></settings>
+          XML
+          base="FishLoader-$VERSION"
+          mvn -B -ntp -s "$RUNNER_TEMP/settings.xml" org.apache.maven.plugins:maven-deploy-plugin:3.1.4:deploy-file \
+            -DrepositoryId=moddedmite -Durl=https://maven.limingzxc.top/repository/maven-releases/ \
+            -Dfile="$base.jar" -Dsources="$base-sources.jar" -DpomFile="$base.pom"
+
+  release:
+    needs: [validate, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Create GitHub Release from the same files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "release-$GITHUB_SHA"
+          sha256sum --check SHA256SUMS
+          base="FishLoader-$VERSION"
+          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "FishLoader $VERSION" "$base.jar" "$base-sources.jar" "$base.pom" SHA256SUMS
