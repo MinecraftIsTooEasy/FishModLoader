@@ -1,7 +1,7 @@
 package net.xiaoyu233.fml.config;
 
 import com.google.common.base.Objects;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 
 import java.io.File;
 
@@ -14,7 +14,7 @@ public class ConfigRegistry {
     public ConfigRegistry(ConfigRoot root, File pathToConfigFile) {
         this.root = root;
         this.configFile = pathToConfigFile;
-        this.pathToConfigFile = new File(FishModLoader.CONFIG_DIR,pathToConfigFile.toString());
+        this.pathToConfigFile = new File(FishLoader.CONFIG_DIR,pathToConfigFile.toString());
     }
 
     public ConfigRegistry setReloadRun(Runnable reloadRun) {

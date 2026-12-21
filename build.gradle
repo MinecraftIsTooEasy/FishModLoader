@@ -125,7 +125,7 @@ tasks.named('jar', Jar) {
 }
 
 tasks.register('shadowJar', Jar) {
-    group = 'fishmodloader'
+    group = 'fishloader'
 
     archiveClassifier = 'all'
     from sourceSets.main.output

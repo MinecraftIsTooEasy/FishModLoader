@@ -2,7 +2,7 @@ package net.xiaoyu233.fml.config;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 
 import javax.annotation.Nonnull;
 import java.util.ArrayList;
@@ -71,7 +71,7 @@ public class ConfigCategory extends Config {
             }
             return ReadResult.NO_CHANGE;
         }catch (Throwable t) {
-            FishModLoader.LOGGER.error("Cannot read config: " + this.getName(),t);
+            FishLoader.LOGGER.error("Cannot read config: " + this.getName(),t);
             return ReadResult.ofChanged(this.writeDefault());
         }
     }

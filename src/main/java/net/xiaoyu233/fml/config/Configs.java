@@ -1,17 +1,17 @@
 package net.xiaoyu233.fml.config;
 
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.classloading.dump.DumpStage;
 import net.xiaoyu233.fml.util.Constants;
 import net.xiaoyu233.fml.util.FieldReference;
 
 import java.io.File;
 
-import static net.xiaoyu233.fml.FishModLoader.CONFIG_REGISTRY;
+import static net.xiaoyu233.fml.FishLoader.CONFIG_REGISTRY;
 
 public class Configs {
 
-    public static final ConfigRoot CONFIG = new ConfigRoot(Constants.FML_CONFIG_VERSION).withComment("FishModLoader配置文件").
+    public static final ConfigRoot CONFIG = new ConfigRoot(Constants.FML_CONFIG_VERSION).withComment("FishLoader配置文件").
             addEntry(new ConfigCategory("Fix").withComment("修复")
                     .addEntry(new ConfigEntry<>("TNTFix", Codec.BOOLEAN, true, Fix.TNT_FIX).withComment("修复TNT刷物品漏洞"))).
             addEntry(new ConfigCategory("Server").withComment("服务端")
@@ -31,7 +31,7 @@ public class Configs {
     public static final File CONFIG_FILE = new File("fishmodloader.json");
 
     public static void loadConfig(){
-        FishModLoader.addConfigRegistry(CONFIG_REGISTRY);
+        FishLoader.addConfigRegistry(CONFIG_REGISTRY);
         CONFIG_REGISTRY.reloadConfig();
     }
 

@@ -1,0 +1,198 @@
+package net.xiaoyu233.fml;
+
+import com.google.common.collect.ImmutableMap;
+import com.google.gson.JsonElement;
+import net.fabricmc.accesswidener.AccessWidener;
+import net.fabricmc.accesswidener.AccessWidenerReader;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.api.ModContainer;
+import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
+import net.fabricmc.loader.impl.ModContainerImpl;
+import net.fabricmc.loader.impl.discovery.ModCandidate;
+import net.fabricmc.loader.impl.discovery.ModResolutionException;
+import net.fabricmc.loader.impl.metadata.LoaderModMetadata;
+import net.fabricmc.loader.impl.util.SystemProperties;
+import net.xiaoyu233.fml.config.ConfigRegistry;
+import net.xiaoyu233.fml.config.Configs;
+import net.xiaoyu233.fml.relaunch.Launch;
+import net.xiaoyu233.fml.util.Constants;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.spongepowered.asm.launch.MixinBootstrap;
+import org.spongepowered.asm.mixin.MixinEnvironment;
+
+import javax.swing.UIManager;
+import java.io.BufferedReader;
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Consumer;
+
+public final class FishLoader {
+   public static final File CONFIG_DIR = new File("config");
+   public static final String VERSION = Constants.VERSION;
+   private static final String MOD_ID = Constants.MOD_ID;
+   public static final Logger LOGGER = LogManager.getLogger(MOD_ID);
+   public static final File MOD_DIR = new File("mods");
+   private static final ModRegistry mods = new ModRegistry();
+   private static final EntrypointManager entrypoints = new EntrypointManager();
+   private static boolean isServer;
+   private static final List<ConfigRegistry> ALL_REGISTRIES = new ArrayList<>();
+   public static final ConfigRegistry CONFIG_REGISTRY = new ConfigRegistry(Configs.CONFIG, Configs.CONFIG_FILE);
+   private static final AccessWidener accessWidener = new AccessWidener();
+   private static Path gameJarPath;
+   private static boolean frozen;
+   private static final boolean IS_DEVELOPMENT = Boolean.parseBoolean(System.getProperty(SystemProperties.DEVELOPMENT, "false"));
+
+   static {
+      try {
+         UIManager.setLookAndFeel("com.sun.java.swing.plaf.windows.WindowsLookAndFeel");
+      } catch (Exception ignored) {
+      }
+   }
+
+   public static void addConfigRegistry(ConfigRegistry configRegistry) {
+      if (!ALL_REGISTRIES.contains(configRegistry)) {
+         ALL_REGISTRIES.add(configRegistry);
+      }
+   }
+
+   public static List<ConfigRegistry> getAllConfigRegistries() {
+      return ALL_REGISTRIES;
+   }
+
+   public static void reloadAllConfigs() {
+      for (ConfigRegistry configRegistry : ALL_REGISTRIES) {
+         configRegistry.reloadConfig();
+      }
+   }
+
+   public static EnvType getEnvironmentType() {
+      return isServer ? EnvType.SERVER : EnvType.CLIENT;
+   }
+
+   private FishLoader() {}
+
+   public static Optional<ModContainer> getModContainer(String parentModId) {
+      return mods.find(parentModId);
+   }
+
+   public static void freeze() {
+      if (frozen) {
+         throw new IllegalStateException("Already frozen!");
+      }
+
+      frozen = true;
+      // Adapters can reference classes from other mods, so install all code sources first.
+      for (ModContainerImpl mod : mods.all()) {
+         if (!MOD_ID.equals(mod.getMetadata().getId()) && !"builtin".equals(mod.getMetadata().getType())) {
+            mod.getCodeSourcePaths().forEach(Launch.knotLoader::addCodeSource);
+         }
+      }
+
+      entrypoints.setupLanguageAdapters(mods.all(), Launch.knotLoader.getClassLoader());
+      for (ModContainerImpl mod : mods.all()) {
+         entrypoints.register(mod);
+         mods.registerForLogin(mod);
+      }
+   }
+
+   public static void initModMixin() {
+      MixinBootstrapper.initialize(mods.all(), getEnvironmentType());
+   }
+
+   public static boolean hasEntrypoints(String key) {
+      return entrypoints.hasEntrypoints(key);
+   }
+
+   public static <T> void invokeEntrypoints(String key, Class<T> type, Consumer<? super T> invoker) {
+      entrypoints.invokeEntrypoints(key, type, invoker);
+   }
+
+   public static <T> List<EntrypointContainer<T>> getEntrypointContainers(String key, Class<T> type) {
+      return entrypoints.getEntrypointContainers(key, type);
+   }
+
+   public static AccessWidener getAccessWidener() {
+      return accessWidener;
+   }
+
+   public static void loadAccessWideners() {
+      AccessWidenerReader accessWidenerReader = new AccessWidenerReader(accessWidener);
+
+      for (ModContainerImpl modContainer : mods.all()) {
+         LoaderModMetadata modMetadata = modContainer.getMetadata();
+         String fileName = modMetadata.getAccessWidener();
+         if (fileName == null) continue;
+
+         Path path = modContainer.findPath(fileName).orElseThrow(() -> new RuntimeException(
+                 "Missing accessWidener file " + fileName + " from mod " + modMetadata.getId()));
+
+         try (BufferedReader reader = Files.newBufferedReader(path)) {
+            accessWidenerReader.read(reader, "named");
+         } catch (Exception e) {
+            throw new RuntimeException("Failed to read accessWidener file from mod " + modMetadata.getId(), e);
+         }
+      }
+   }
+
+   public static ImmutableMap<String, ModContainerImpl> getModsMap() {
+      return mods.snapshot();
+   }
+
+   public static JsonElement getModsJson() {
+      return mods.toJson();
+   }
+
+   public static Map<String, ModContainerImpl> getModsMapForLoginCheck() {
+      return mods.loginSnapshot();
+   }
+
+   public static boolean hasMod(String modid) {
+      return mods.contains(modid);
+   }
+
+   public static boolean isServer() {
+      return isServer;
+   }
+
+   public static void registerModloaderMixin(ClassLoader classLoader) {
+      MixinBootstrapper.registerModloaderMixin(classLoader);
+   }
+
+   public static MixinEnvironment.Side getSide() {
+      return isServer ? MixinEnvironment.Side.SERVER : MixinEnvironment.Side.CLIENT;
+   }
+
+   public static void loadConfig() {
+      Configs.loadConfig();
+   }
+
+   public static void setup(Path gameJarPath) throws ModResolutionException {
+      FishLoader.gameJarPath = gameJarPath;
+      FishLoader.loadConfig();
+
+      Path modDir = MOD_DIR.toPath();
+      for (ModCandidate candidate : ModDiscovery.resolve(CONFIG_DIR.toPath(), modDir, IS_DEVELOPMENT, getEnvironmentType())) {
+         ModDiscovery.extractIfNested(candidate, modDir);
+         mods.add(candidate);
+      }
+      MixinBootstrap.init();
+   }
+
+   public static boolean isDevelopmentEnvironment() {
+      return IS_DEVELOPMENT;
+   }
+
+   public static void setIsServer(boolean isServer) {
+      FishLoader.isServer = isServer;
+   }
+
+   public static List<ModCandidate.BuiltinMod> getBuiltinMods() {
+      return BuiltinMods.create(gameJarPath);
+   }
+}

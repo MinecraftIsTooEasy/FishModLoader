@@ -6,8 +6,9 @@ import net.fabricmc.loader.api.VersionParsingException;
 import net.minecraft.NetHandler;
 import net.minecraft.Packet;
 import net.minecraft.Packet2ClientProtocol;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.network.FMLClientProtocol;
+import net.xiaoyu233.fml.util.Constants;
 import net.xiaoyu233.fml.util.RemoteModInfo;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -53,9 +54,9 @@ public abstract class Packet2ClientProtocolTrans extends Packet implements FMLCl
     @Inject(method = "<init>(ILjava/lang/String;Ljava/lang/String;I)V",at = @At(value = "RETURN"))
     public void injectCtor(int par1, String par2Str, String par3Str, int par4, CallbackInfo callbackInfo){
 //        this.username = par2Str + ":" + "1.6.4" + ":" + "R" + Minecraft.MITE_release_number;
-        this.modInfos = (JsonArray) FishModLoader.getModsJson();
+        this.modInfos = (JsonArray) FishLoader.getModsJson();
         this.signatures = new ArrayList<>();
-        this.signatures.add("FishModLoader");
+        this.signatures.add(Constants.LOGIN_SIGNATURE);
     }
 
     @Inject(method = "<init>()V", at = @At("RETURN"))

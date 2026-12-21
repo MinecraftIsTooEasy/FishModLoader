@@ -20,10 +20,10 @@ public final class JavaVersionCheck {
         boolean isChinese = "zh".equalsIgnoreCase(Locale.getDefault().getLanguage());
         String title = isChinese ? "不支持的 Java 版本" : "Unsupported Java Version";
         String message = isChinese
-                ? "FishModLoader 需要 Java " + MIN_JAVA_VERSION + " 或更高版本才能运行。\n"
+                ? "FishLoader 需要 Java " + MIN_JAVA_VERSION + " 或更高版本才能运行。\n"
                 + "当前检测到的 Java 版本为: Java " + current + " (" + rawVersion + ")\n"
                 + "请在启动器或系统环境中切换至 Java " + MIN_JAVA_VERSION + "+ 后重试。"
-                : "FishModLoader requires Java " + MIN_JAVA_VERSION + " or higher to run.\n"
+                : "FishLoader requires Java " + MIN_JAVA_VERSION + " or higher to run.\n"
                 + "Detected Java version: Java " + current + " (" + rawVersion + ")\n"
                 + "Please switch to Java " + MIN_JAVA_VERSION + "+ and try again.";
 

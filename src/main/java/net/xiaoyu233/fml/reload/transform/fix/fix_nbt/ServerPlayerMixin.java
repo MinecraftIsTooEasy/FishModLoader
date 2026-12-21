@@ -1,7 +1,7 @@
 package net.xiaoyu233.fml.reload.transform.fix.fix_nbt;
 
 import net.minecraft.*;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 
@@ -37,7 +37,7 @@ public abstract class ServerPlayerMixin extends EntityPlayer {
                     this.stats.put(id, par1NBTTagCompound.getInteger(tag.getName()));
                 }
             } catch (Exception ignored) {
-                FishModLoader.LOGGER.warn("error reading nbt tag {} for player {}", tag.getName(), this.getEntityName());
+                FishLoader.LOGGER.warn("error reading nbt tag {} for player {}", tag.getName(), this.getEntityName());
             }
         }
     }

@@ -1,481 +1,131 @@
 package net.xiaoyu233.fml;
 
 import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.Lists;
 import com.google.gson.JsonElement;
 import net.fabricmc.accesswidener.AccessWidener;
-import net.fabricmc.accesswidener.AccessWidenerReader;
 import net.fabricmc.api.EnvType;
-import net.fabricmc.loader.api.LanguageAdapter;
 import net.fabricmc.loader.api.ModContainer;
-import net.fabricmc.loader.api.VersionParsingException;
 import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
-import net.fabricmc.loader.api.metadata.ModDependency;
-import net.fabricmc.loader.api.metadata.ModEnvironment;
 import net.fabricmc.loader.impl.ModContainerImpl;
-import net.fabricmc.loader.impl.discovery.ArgumentModCandidateFinder;
-import net.fabricmc.loader.impl.discovery.ClasspathModCandidateFinder;
-import net.fabricmc.loader.impl.discovery.DirectoryModCandidateFinder;
 import net.fabricmc.loader.impl.discovery.ModCandidate;
-import net.fabricmc.loader.impl.discovery.ModDiscoverer;
 import net.fabricmc.loader.impl.discovery.ModResolutionException;
-import net.fabricmc.loader.impl.discovery.ModResolver;
-import net.fabricmc.loader.impl.entrypoint.EntrypointStorage;
-import net.fabricmc.loader.impl.metadata.BuiltinModMetadata;
-import net.fabricmc.loader.impl.metadata.DependencyOverrides;
-import net.fabricmc.loader.impl.metadata.EntrypointMetadata;
-import net.fabricmc.loader.impl.metadata.LoaderModMetadata;
-import net.fabricmc.loader.impl.metadata.ModDependencyImpl;
-import net.fabricmc.loader.impl.metadata.VersionOverrides;
-import net.fabricmc.loader.impl.util.DefaultLanguageAdapter;
-import net.fabricmc.loader.impl.util.ExceptionUtil;
-import net.fabricmc.loader.impl.util.SystemProperties;
-import net.fabricmc.loader.impl.util.log.Log;
-import net.fabricmc.loader.impl.util.log.LogCategory;
 import net.xiaoyu233.fml.config.ConfigRegistry;
-import net.xiaoyu233.fml.config.Configs;
-import net.xiaoyu233.fml.config.InjectionConfig;
-import net.xiaoyu233.fml.relaunch.Launch;
-import net.xiaoyu233.fml.reload.transform.MinecraftServerTrans;
-import net.xiaoyu233.fml.util.Constants;
-import net.xiaoyu233.fml.util.MITEReleaseAccess;
-import net.xiaoyu233.fml.util.RemoteModInfo;
-import net.xiaoyu233.fml.util.UrlUtil;
-import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.spongepowered.asm.launch.MixinBootstrap;
 import org.spongepowered.asm.mixin.MixinEnvironment;
-import org.spongepowered.asm.mixin.Mixins;
-import org.spongepowered.asm.mixin.transformer.Config;
-import org.spongepowered.asm.service.MixinService;
 
-import javax.swing.*;
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.IOException;
-import java.lang.reflect.Method;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
+/**
+ * @deprecated Use {@link FishLoader}. This entry point remains for mods compiled against older releases.
+ */
+@Deprecated(since = "4.0.0", forRemoval = false)
 public class FishModLoader {
-   public static final File CONFIG_DIR = new File("config");
-   public static final String VERSION = Constants.VERSION;
-   private static final String MOD_ID = Constants.MOD_ID;
-   public static final Logger LOGGER = LogManager.getLogger(MOD_ID);
-   public static final File MOD_DIR = new File("mods");
-   private static final Map<String, ModContainerImpl> modsMapForLoginCheck  = new HashMap<>();
-   private static final ArrayList<ModContainerImpl> mods = new ArrayList<>();
-   private static final Map<String, ModContainerImpl> modsMap = new HashMap<>();
-   private static boolean isServer = false;
-   //Cancel version check
-   private static final List<ConfigRegistry> ALL_REGISTRIES = new ArrayList<>();
-   public static final ConfigRegistry CONFIG_REGISTRY = new ConfigRegistry(Configs.CONFIG, Configs.CONFIG_FILE);
-   private static final Map<String, LanguageAdapter> adapterMap = new HashMap<>();
-   private static final EntrypointStorage entrypointStorage = new EntrypointStorage();
-   private static final AccessWidener accessWidener = new AccessWidener();
-   private static boolean frozen;
-   private static final boolean IS_DEVELOPMENT = Boolean.parseBoolean(System.getProperty(SystemProperties.DEVELOPMENT, "false"));
+   private FishModLoader() {}
 
-   static {
-      try {
-         UIManager.setLookAndFeel("com.sun.java.swing.plaf.windows.WindowsLookAndFeel");
-      } catch (Exception ignored) {
-      }
-   }
-   private static Path gameJarPath;
+   public static final File CONFIG_DIR = FishLoader.CONFIG_DIR;
+   public static final String VERSION = FishLoader.VERSION;
+   public static final Logger LOGGER = FishLoader.LOGGER;
+   public static final File MOD_DIR = FishLoader.MOD_DIR;
+   public static final ConfigRegistry CONFIG_REGISTRY = FishLoader.CONFIG_REGISTRY;
 
-   public static void addConfigRegistry(ConfigRegistry configRegistry){
-      if (!ALL_REGISTRIES.contains(configRegistry)){
-         ALL_REGISTRIES.add(configRegistry);
-      }
+   public static void addConfigRegistry(ConfigRegistry configRegistry) {
+      FishLoader.addConfigRegistry(configRegistry);
    }
 
    public static List<ConfigRegistry> getAllConfigRegistries() {
-       return ALL_REGISTRIES;
+      return FishLoader.getAllConfigRegistries();
    }
 
-   public static void reloadAllConfigs(){
-      for (ConfigRegistry configRegistry : ALL_REGISTRIES) {
-         configRegistry.reloadConfig();
-      }
+   public static void reloadAllConfigs() {
+      FishLoader.reloadAllConfigs();
    }
 
    public static EnvType getEnvironmentType() {
-      return isServer ? EnvType.SERVER : EnvType.CLIENT;
+      return FishLoader.getEnvironmentType();
    }
 
-   private FishModLoader(){}
-
    public static Optional<ModContainer> getModContainer(String parentModId) {
-      return Optional.ofNullable(modsMap.get(parentModId));
+      return FishLoader.getModContainer(parentModId);
    }
 
    public static void freeze() {
-      if (frozen) {
-         throw new IllegalStateException("Already frozen!");
-      }
-
-      frozen = true;
-      finishModLoading();
-   }
-
-   private static void finishModLoading() {
-      // add mods to classpath
-      // TODO: This can probably be made safer, but that's a long-term goal
-      for (ModContainerImpl mod : mods) {
-         if (!mod.getMetadata().getId().equals(MOD_ID) && !mod.getMetadata().getType().equals("builtin")) {
-            for (Path path : mod.getCodeSourcePaths()) {
-               Launch.knotLoader.addCodeSource(path);
-            }
-         }
-      }
-
-      setupLanguageAdapters();
-      setupMods();
-   }
-
-   private static void setupMods() {
-      for (ModContainerImpl mod : mods) {
-         try {
-            for (String in : mod.getInfo().getOldInitializers()) {
-               String adapter = mod.getInfo().getOldStyleLanguageAdapter();
-               entrypointStorage.addDeprecated(mod, adapter, in);
-            }
-
-            for (String key : mod.getInfo().getEntrypointKeys()) {
-               for (EntrypointMetadata in : mod.getInfo().getEntrypoints(key)) {
-                  entrypointStorage.add(mod, key, in, adapterMap);
-               }
-            }
-            if (mod.getMetadata().getEnvironment().matches(EnvType.CLIENT)) {
-               modsMapForLoginCheck.put(mod.getMetadata().getId(), mod);
-            }
-         } catch (Exception e) {
-            throw new RuntimeException(String.format("Failed to setup mod %s (%s)", mod.getInfo().getName(), mod.getOrigin()), e);
-         }
-      }
-
-   }
-
-   private static void setupLanguageAdapters() {
-      adapterMap.put("default", DefaultLanguageAdapter.INSTANCE);
-
-      for (ModContainerImpl mod : mods) {
-         // add language adapters
-         for (Map.Entry<String, String> laEntry : mod.getInfo().getLanguageAdapterDefinitions().entrySet()) {
-            if (adapterMap.containsKey(laEntry.getKey())) {
-               throw new RuntimeException("Duplicate language adapter key: " + laEntry.getKey() + "! (" + laEntry.getValue() + ", " + adapterMap.get(laEntry.getKey()).getClass().getName() + ")");
-            }
-
-            try {
-               adapterMap.put(laEntry.getKey(), (LanguageAdapter) Class.forName(laEntry.getValue(), true, Launch.knotLoader.getClassLoader()).getDeclaredConstructor().newInstance());
-            } catch (Exception e) {
-               throw new RuntimeException("Failed to instantiate language adapter: " + laEntry.getKey(), e);
-            }
-         }
-      }
-   }
-
-   private static void addMod(ModCandidate candidate) {
-      ModContainerImpl container = new ModContainerImpl(candidate);
-      mods.add(container);
-      modsMap.put(candidate.getId(), container);
-
-      for (String provides : candidate.getProvides()) {
-         modsMap.put(provides, container);
-      }
-   }
-
-   private static void dumpModList(List<ModCandidate> mods) {
-      StringBuilder modListText = new StringBuilder();
-
-      boolean[] lastItemOfNestLevel = new boolean[mods.size()];
-      List<ModCandidate> topLevelMods = mods.stream()
-              .filter(mod -> mod.getParentMods().isEmpty())
-              .toList();
-      int topLevelModsCount = topLevelMods.size();
-
-      for (int i = 0; i < topLevelModsCount; i++) {
-         boolean lastItem = i == topLevelModsCount - 1;
-
-         if (lastItem) lastItemOfNestLevel[0] = true;
-
-         dumpModList0(topLevelMods.get(i), modListText, 0, lastItemOfNestLevel);
-      }
-
-      int modsCount = mods.size();
-      LOGGER.info( "Loading {} mod{}: \n{}", modsCount, modsCount != 1 ? "s" : "", modListText);
-   }
-
-   private static void dumpModList0(ModCandidate mod, StringBuilder log, int nestLevel, boolean[] lastItemOfNestLevel) {
-      if (log.length() > 0) log.append('\n');
-
-      for (int depth = 0; depth < nestLevel; depth++) {
-         log.append(depth == 0 ? "\t" : lastItemOfNestLevel[depth] ? "     " : "   | ");
-      }
-
-      log.append(nestLevel == 0 ? "\t" : "  ");
-      log.append(nestLevel == 0 ? "-" : lastItemOfNestLevel[nestLevel] ? " \\--" : " |--");
-      log.append(' ');
-      log.append(mod.getId());
-      log.append(' ');
-      log.append(mod.getVersion().getFriendlyString());
-
-      List<ModCandidate> nestedMods = new ArrayList<>(mod.getNestedMods());
-      nestedMods.sort(Comparator.comparing(nestedMod -> nestedMod.getMetadata().getId()));
-
-      if (!nestedMods.isEmpty()) {
-         Iterator<ModCandidate> iterator = nestedMods.iterator();
-         ModCandidate nestedMod;
-         boolean lastItem;
-
-         while (iterator.hasNext()) {
-            nestedMod = iterator.next();
-            lastItem = !iterator.hasNext();
-
-            if (lastItem) lastItemOfNestLevel[nestLevel+1] = true;
-
-            dumpModList0(nestedMod, log, nestLevel + 1, lastItemOfNestLevel);
-
-            if (lastItem) lastItemOfNestLevel[nestLevel+1] = false;
-         }
-      }
+      FishLoader.freeze();
    }
 
    public static void initModMixin() {
-      System.setProperty("mixin.bootstrapService", net.xiaoyu233.fml.mixin.service.MixinServiceBootstrap.class.getName());
-      System.setProperty("mixin.service", net.xiaoyu233.fml.mixin.service.MixinService.class.getName());
-
-      MixinBootstrap.init();
-      registerModloaderMixin(Launch.knotLoader.getClassLoader());
-      Map<String, ModContainerImpl> configToModMap = new HashMap<>();
-
-      for (ModContainerImpl mod : mods) {
-         for (String config : mod.getMetadata().getMixinConfigs(getEnvironmentType())) {
-            ModContainerImpl prev = configToModMap.putIfAbsent(config, mod);
-            if (prev != null) throw new RuntimeException(String.format("Non-unique Mixin config name %s used by the mods %s and %s", config, prev.getMetadata().getId(), mod.getMetadata().getId()));
-
-            try {
-               Mixins.addConfiguration(config);
-            } catch (Throwable t) {
-               throw new RuntimeException(String.format("Error creating Mixin config %s for mod %s", config, mod.getMetadata().getId()), t);
-            }
-         }
-      }
-
-      for (Config config : Mixins.getConfigs()) {
-         ModContainerImpl mod = configToModMap.get(config.getName());
-         if (mod == null) continue;
-      }
-
-      finishMixinBootstrapping();
+      FishLoader.initModMixin();
    }
 
    public static boolean hasEntrypoints(String key) {
-      return entrypointStorage.hasEntrypoints(key);
+      return FishLoader.hasEntrypoints(key);
    }
 
-   public static  <T> void invokeEntrypoints(String key, Class<T> type, Consumer<? super T> invoker) {
-      if (!hasEntrypoints(key)) {
-         Log.debug(LogCategory.ENTRYPOINT, "No subscribers for entrypoint '%s'", key);
-         return;
-      }
-
-      RuntimeException exception = null;
-      Collection<EntrypointContainer<T>> entrypoints = getEntrypointContainers(key, type);
-
-      Log.debug(LogCategory.ENTRYPOINT, "Iterating over entrypoint '%s'", key);
-
-      for (EntrypointContainer<T> container : entrypoints) {
-         try {
-            invoker.accept(container.getEntrypoint());
-         } catch (Throwable t) {
-            exception = ExceptionUtil.gatherExceptions(t,
-                    exception,
-                    exc -> new RuntimeException(String.format("Could not execute entrypoint stage '%s' due to errors, provided by '%s'!",
-                            key, container.getProvider().getMetadata().getId()),
-                            exc));
-         }
-      }
-
-      if (exception != null) {
-         throw exception;
-      }
+   public static <T> void invokeEntrypoints(String key, Class<T> type, Consumer<? super T> invoker) {
+      FishLoader.invokeEntrypoints(key, type, invoker);
    }
 
    public static <T> List<EntrypointContainer<T>> getEntrypointContainers(String key, Class<T> type) {
-      return entrypointStorage.getEntrypointContainers(key, type);
-   }
-
-   private static void finishMixinBootstrapping() {
-      try {
-         Method m = MixinEnvironment.class.getDeclaredMethod("gotoPhase", MixinEnvironment.Phase.class);
-         m.setAccessible(true);
-         m.invoke(null, MixinEnvironment.Phase.INIT);
-         m.invoke(null, MixinEnvironment.Phase.DEFAULT);
-      } catch (Exception e) {
-         throw new RuntimeException(e);
-      }
+      return FishLoader.getEntrypointContainers(key, type);
    }
 
    public static AccessWidener getAccessWidener() {
-      return accessWidener;
+      return FishLoader.getAccessWidener();
    }
 
    public static void loadAccessWideners() {
-      AccessWidenerReader accessWidenerReader = new AccessWidenerReader(accessWidener);
-
-      for (net.fabricmc.loader.api.ModContainer modContainer : mods) {
-         LoaderModMetadata modMetadata = (LoaderModMetadata) modContainer.getMetadata();
-         String accessWidener = modMetadata.getAccessWidener();
-         if (accessWidener == null) continue;
-
-         Path path = modContainer.findPath(accessWidener).orElse(null);
-         if (path == null) throw new RuntimeException(String.format("Missing accessWidener file %s from mod %s", accessWidener, modContainer.getMetadata().getId()));
-
-         try (BufferedReader reader = Files.newBufferedReader(path)) {
-            accessWidenerReader.read(reader, "named");
-         } catch (Exception e) {
-            throw new RuntimeException("Failed to read accessWidener file from mod " + modMetadata.getId(), e);
-         }
-      }
+      FishLoader.loadAccessWideners();
    }
 
    public static ImmutableMap<String, ModContainerImpl> getModsMap() {
-      return new ImmutableMap.Builder<String, ModContainerImpl>().putAll(modsMap).build();
+      return FishLoader.getModsMap();
    }
 
    public static JsonElement getModsJson() {
-      return RemoteModInfo.writeToJson(mods.stream().map(ModContainerImpl::getMetadata).map(RemoteModInfo::new).collect(Collectors.toList()));
+      return FishLoader.getModsJson();
    }
-
 
    public static Map<String, ModContainerImpl> getModsMapForLoginCheck() {
-      return new HashMap<>(modsMapForLoginCheck);
+      return FishLoader.getModsMapForLoginCheck();
    }
 
-   public static boolean hasMod(String modid){
-      return modsMap.containsKey(modid);
+   public static boolean hasMod(String modid) {
+      return FishLoader.hasMod(modid);
    }
 
    public static boolean isServer() {
-      return isServer;
+      return FishLoader.isServer();
    }
 
-   public static void registerModloaderMixin(ClassLoader classLoader){
-      Mixins.registerConfiguration((InjectionConfig.Builder.of(MOD_ID, MinecraftServerTrans.class.getPackage(), MixinEnvironment.Phase.DEFAULT).build().toConfig(classLoader, MixinService.getService(),MixinEnvironment.getCurrentEnvironment())));
+   public static void registerModloaderMixin(ClassLoader classLoader) {
+      FishLoader.registerModloaderMixin(classLoader);
    }
 
-   public static MixinEnvironment.Side getSide(){
-      return isServer ? MixinEnvironment.Side.SERVER : MixinEnvironment.Side.CLIENT;
+   public static MixinEnvironment.Side getSide() {
+      return FishLoader.getSide();
    }
 
    public static void loadConfig() {
-      Configs.loadConfig();
+      FishLoader.loadConfig();
    }
 
    public static void setup(Path gameJarPath) throws ModResolutionException {
-      FishModLoader.gameJarPath = gameJarPath;
-      FishModLoader.loadConfig();
-
-      //Start mod discovery
-      boolean remapRegularMods = FishModLoader.isDevelopmentEnvironment();
-      VersionOverrides versionOverrides = new VersionOverrides();
-      DependencyOverrides depOverrides = new DependencyOverrides(FishModLoader.CONFIG_DIR.toPath());
-
-      // discover mods
-
-      ModDiscoverer discoverer = new ModDiscoverer(versionOverrides, depOverrides);
-      discoverer.addCandidateFinder(new ClasspathModCandidateFinder());
-      discoverer.addCandidateFinder(new DirectoryModCandidateFinder(FishModLoader.MOD_DIR.toPath(), remapRegularMods));
-      discoverer.addCandidateFinder(new ArgumentModCandidateFinder(remapRegularMods));
-      HashMap<String, Set<ModCandidate>> envDisabledModsOut = new HashMap<>();
-      List<ModCandidate> modCandidates = discoverer.discoverMods(envDisabledModsOut);
-      modCandidates = ModResolver.resolve(modCandidates, FishModLoader.getEnvironmentType(), envDisabledModsOut);
-      dumpModList(modCandidates);
-      for (ModCandidate modCandidate : modCandidates) {
-         if (!modCandidate.hasPath() && !modCandidate.isBuiltin()) {
-            try {
-               modCandidate.setPaths(Collections.singletonList(modCandidate.copyToDir(MOD_DIR.toPath(), false)));
-            } catch (IOException e) {
-               throw new RuntimeException("Error extracting mod "+ modCandidate, e);
-            }
-         }
-
-         addMod(modCandidate);
-      }
-      //Finish mod discovery
-      MixinBootstrap.init();
+      FishLoader.setup(gameJarPath);
    }
 
    public static boolean isDevelopmentEnvironment() {
-      return IS_DEVELOPMENT;
+      return FishLoader.isDevelopmentEnvironment();
    }
 
    public static void setIsServer(boolean isServer) {
-      FishModLoader.isServer = isServer;
+      FishLoader.setIsServer(isServer);
    }
 
    public static List<ModCandidate.BuiltinMod> getBuiltinMods() {
-      ModDependencyImpl javaDep;
-      try {
-         javaDep = new ModDependencyImpl(
-                 ModDependency.Kind.DEPENDS,
-                 "java",
-                 List.of(">=25"));
-      } catch (VersionParsingException e) {
-         throw new RuntimeException(e);
-      }
-
-      return Lists.newArrayList(
-              new ModCandidate.BuiltinMod(
-                      Collections.singletonList(UrlUtil.asPath(FishModLoader.class
-                              .getProtectionDomain()
-                              .getCodeSource()
-                              .getLocation())),
-                      new BuiltinModMetadata.Builder(MOD_ID, VERSION)
-                              .setEnvironment(ModEnvironment.UNIVERSAL)
-                              .setName("FishLoader")
-                              .setDescription("A mod loader for Minecraft is Too Easy Mod")
-                              .addAuthor("Modded MITE Community",
-                                      Map.of(
-                                              "homepage",
-                                              "https://minecraftistooeasy.github.io/",
-                                              "github",
-                                              "https://github.com/MinecraftIsTooEasy"))
-                              .addContributor("XiaoYu233", Map.of("github", "https://github.com/XiaoYuOvO"))
-                              .addContributor("Xy_Luce", Map.of("github", "https://github.com/ysesiq"))
-                              .addContributor("Debris", Map.of("github", "https://github.com/de6ris"))
-                              .addLicense("GPLv3")
-                              .addIcon(16, "assets/ui/icon/fabric_x16.png")
-                              .addDependency(javaDep)
-                              .accesswidener("fishmodloader.accesswidener")
-                              .build()),
-              new ModCandidate.BuiltinMod(
-                      Collections.singletonList(gameJarPath),
-                      new BuiltinModMetadata.Builder("minecraft", "1.6.4-mite")
-                              .setEnvironment(ModEnvironment.UNIVERSAL)
-                              .setName("Minecraft")
-                              .build()),
-               new ModCandidate.BuiltinMod(
-                      Collections.singletonList(gameJarPath),
-                      new BuiltinModMetadata.Builder("mite", String.valueOf(MITEReleaseAccess.miteRelease))
-                              .setEnvironment(ModEnvironment.UNIVERSAL)
-                              .setName("Minecraft is Too Easy")
-                              .addAuthor("Avernite", Map.of("homepage", "https://avernite.ca"))
-                              .build())
-      );
+      return FishLoader.getBuiltinMods();
    }
 }

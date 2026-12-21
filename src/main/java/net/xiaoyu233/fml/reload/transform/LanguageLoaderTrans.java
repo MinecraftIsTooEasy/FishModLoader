@@ -10,7 +10,7 @@ import net.minecraft.Resource;
 import net.minecraft.ResourceLocation;
 import net.minecraft.ResourceManager;
 import net.minecraft.StatCollector;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.ModResourceManager;
 import net.xiaoyu233.fml.reload.event.LanguageResourceReloadEvent;
 import net.xiaoyu233.fml.reload.event.MITEEvents;
@@ -72,7 +72,7 @@ public class LanguageLoaderTrans {
             try {
                 this.loadJsonData(resourceManager.getAllResources(new ResourceLocation(namespace, fileName)), fileName);
             } catch (Exception exception) {
-                FishModLoader.LOGGER.warn(exception.getMessage());
+                FishLoader.LOGGER.warn(exception.getMessage());
                 exception.printStackTrace();
             }
         }
@@ -95,7 +95,7 @@ public class LanguageLoaderTrans {
                 jsonObject.entrySet().forEach(x -> this.field_135032_a.put(x.getKey(), (x.getValue()).getAsString()));
             }
         } catch (JsonIOException | JsonSyntaxException e) {
-            FishModLoader.LOGGER.error("Exception when reading lang file: '{}'", fileName);
+            FishLoader.LOGGER.error("Exception when reading lang file: '{}'", fileName);
             e.printStackTrace();
         }
     }

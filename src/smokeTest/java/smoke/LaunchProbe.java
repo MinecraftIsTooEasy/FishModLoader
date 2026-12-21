@@ -1,0 +1,86 @@
+package smoke;
+
+import net.xiaoyu233.fml.FishLoader;
+import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.relaunch.Bootstrap;
+import net.xiaoyu233.fml.relaunch.Launch;
+import net.xiaoyu233.fml.util.PackageLoader;
+import org.spongepowered.asm.mixin.Mixin;
+
+import java.nio.file.Path;
+import java.util.Arrays;
+
+/** Runs in a fresh process for each side. Only the target runs inside Knot. */
+public final class LaunchProbe {
+    public static void main(String[] args) throws Exception {
+        String side = System.getProperty("probe.side");
+        if (!Arrays.equals(args, new String[]{"common", side, "cli"}) || !"a=b".equals(System.getProperty("probe.value"))) {
+            throw new AssertionError("Incorrect Loom configuration " + Arrays.toString(args));
+        }
+        checkMixinDiscovery();
+        Bootstrap.launch("smoke.LaunchProbe$Target", args, "server".equals(side));
+        // Launch logs reflective main failures, so require an explicit success signal.
+        if (!side.equals(Launch.blackboard.get("probe.completed"))) {
+            throw new AssertionError("Launch probe did not complete on " + side);
+        }
+    }
+
+    private static void checkMixinDiscovery() {
+        String pkg = "net.xiaoyu233.fml.reload.transform";
+        Path dir = Path.of(System.getProperty("probe.classes")).resolve(pkg.replace('.', '/'));
+        ClassLoader loader = LaunchProbe.class.getClassLoader();
+        var unpacked = PackageLoader.findClassByDirectory(pkg, dir.toString(), loader, Mixin.class);
+        var packaged = PackageLoader.getClasses(pkg, loader, Mixin.class);
+        if (packaged.isEmpty() || !packaged.stream().sorted().toList().equals(unpacked.stream().sorted().toList())) {
+            throw new AssertionError("Mixin discovery differs between classes and JAR");
+        }
+    }
+
+    public static final class Target {
+        @SuppressWarnings("deprecation")
+        public static void main(String[] args) throws Exception {
+            String side = args[1];
+            if (!FishLoader.getEnvironmentType().name().equalsIgnoreCase(side)
+                    || FishModLoader.getEnvironmentType() != FishLoader.getEnvironmentType()
+                    || FishModLoader.CONFIG_REGISTRY != FishLoader.CONFIG_REGISTRY
+                    || FishModLoader.getAccessWidener() != FishLoader.getAccessWidener()
+                    || !FishModLoader.getModsMap().equals(FishLoader.getModsMap())) {
+                throw new AssertionError("Inconsistent loader state on " + side);
+            }
+            var loginMods = FishLoader.getModsMapForLoginCheck();
+            if (loginMods.remove("fishmodloader") == null || !FishModLoader.getModsMapForLoginCheck().containsKey("fishmodloader")) {
+                throw new AssertionError("Login checks need independent mod maps");
+            }
+
+            checkMixin("net.minecraft.Block", "net.xiaoyu233.fml.api.block.IBlock");
+            checkMixin("net.minecraft.Item", "net.xiaoyu233.fml.api.item.IItem");
+            load("net.minecraft.server.MinecraftServer");
+            if (!FishLoader.isServer()) load("net.minecraft.FontRenderer");
+
+            if (System.getProperty("fabric.addMods") != null) {
+                if (!FishLoader.hasMod("rusted_iron_core") || !FishLoader.hasEntrypoints("registry")
+                        || load("huix.glacier.api.registry.sync.RegistryHelperImpl").getField("registriesGetter").get(null) == null) {
+                    throw new AssertionError("RIC discovery or preLaunch failed");
+                }
+                checkMixin("net.minecraft.CreativeTabs", "huix.glacier.api.extension.creativetab.ICreativeTabs");
+                checkMixin("net.minecraft.ServerPlayer", "moddedmite.rustedironcore.api.player.ServerPlayerAPI");
+                if (!FishLoader.isServer()) {
+                    checkMixin("net.minecraft.EntityClientPlayerMP", "moddedmite.rustedironcore.api.player.ClientPlayerAPI");
+                }
+            }
+
+            System.out.println("Launch probe passed on " + side + " " + FishLoader.getModsJson());
+            Launch.blackboard.put("probe.completed", side);
+        }
+
+        private static void checkMixin(String target, String api) throws ClassNotFoundException {
+            if (!load(api).isAssignableFrom(load(target))) {
+                throw new AssertionError(target + " is missing " + api);
+            }
+        }
+
+        private static Class<?> load(String name) throws ClassNotFoundException {
+            return Class.forName(name, false, Thread.currentThread().getContextClassLoader());
+        }
+    }
+}

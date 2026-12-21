@@ -4,7 +4,7 @@ import com.google.common.base.Charsets;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 
 import javax.annotation.Nonnull;
 import java.io.*;
@@ -43,12 +43,12 @@ public class ConfigRoot extends ConfigCategory{
 
     public void readFromFile(File cfgFile){
         Config.ReadResult read = Config.ReadResult.NO_CHANGE;
-        File configFile = new File(FishModLoader.CONFIG_DIR,cfgFile.toString());
+        File configFile = new File(FishLoader.CONFIG_DIR,cfgFile.toString());
         if (!configFile.exists()){
             try {
                 configFile.getParentFile().mkdirs();
                 if (!configFile.createNewFile()) {
-                    FishModLoader.LOGGER.error("Cannot create config file");
+                    FishLoader.LOGGER.error("Cannot create config file");
                 }else {
                     try (OutputStreamWriter writer = new OutputStreamWriter(Files.newOutputStream(configFile.toPath()), Charsets.UTF_8)){
                         JsonObject jsonElement = this.writeDefault();
@@ -57,13 +57,13 @@ public class ConfigRoot extends ConfigCategory{
                     }
                 }
             } catch (IOException e) {
-                FishModLoader.LOGGER.error("Cannot create config file",e);
+                FishLoader.LOGGER.error("Cannot create config file",e);
             }
         }
         try (InputStreamReader reader = new InputStreamReader(Files.newInputStream(configFile.toPath()), Charsets.UTF_8)){
             read = this.read(new JsonParser().parse(reader));
         }catch (Throwable e) {
-            FishModLoader.LOGGER.error("Error in reading config",e);
+            FishLoader.LOGGER.error("Error in reading config",e);
         }
         try {
             if (read.isDirty()){
@@ -72,7 +72,7 @@ public class ConfigRoot extends ConfigCategory{
                 }
             }
         }catch (Throwable e) {
-            FishModLoader.LOGGER.error("Error in writing config",e);
+            FishLoader.LOGGER.error("Error in writing config",e);
         }
     }
 

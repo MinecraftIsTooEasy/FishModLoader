@@ -1,6 +1,6 @@
 package net.xiaoyu233.fml.reload.utils.id;
 
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -17,8 +17,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 public class IdAllocator {
-    private static final String GLOBAL_FILE = FishModLoader.CONFIG_DIR + "/id/!ranges.cfg";
-    private static final String MOD_DIR = FishModLoader.CONFIG_DIR + "/id/";
+    private static final String GLOBAL_FILE = FishLoader.CONFIG_DIR + "/id/!ranges.cfg";
+    private static final String MOD_DIR = FishLoader.CONFIG_DIR + "/id/";
     private static final ReentrantReadWriteLock LOCK = new ReentrantReadWriteLock();
     private static final Map<String, Map<IdType, ModRange>> GLOBAL_RANGES = new ConcurrentHashMap<>();
     private final String modId;
@@ -52,7 +52,7 @@ public class IdAllocator {
                 }
             }
         } catch (Exception e) {
-            FishModLoader.LOGGER.error("Failed to load !ranges.cfg", e);
+            FishLoader.LOGGER.error("Failed to load !ranges.cfg", e);
         }
     }
 
@@ -68,7 +68,7 @@ public class IdAllocator {
                 }
             }
         } catch (Exception e) {
-            FishModLoader.LOGGER.error("Failed to save !ranges.cfg", e);
+            FishLoader.LOGGER.error("Failed to save !ranges.cfg", e);
         }
     }
 
@@ -163,7 +163,7 @@ public class IdAllocator {
 			    }
 		    }
 	    } catch (Exception e) {
-		    FishModLoader.LOGGER.error("Failed to save {}", f, e);
+		    FishLoader.LOGGER.error("Failed to save {}", f, e);
 	    }
     }
     
@@ -187,7 +187,7 @@ public class IdAllocator {
                 IdStorage.USED.get(current).add(raw);
             }
         } catch (Exception e) {
-            FishModLoader.LOGGER.error("Failed to load {}", f, e);
+            FishLoader.LOGGER.error("Failed to load {}", f, e);
         }
     }
 }

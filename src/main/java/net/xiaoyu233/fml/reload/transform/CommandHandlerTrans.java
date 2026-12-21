@@ -2,7 +2,7 @@ package net.xiaoyu233.fml.reload.transform;
 
 import net.minecraft.*;
 import net.minecraft.server.MinecraftServer;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.config.editor.ConfigEditor;
 import net.xiaoyu233.fml.reload.event.HandleChatCommandEvent;
 import net.xiaoyu233.fml.reload.event.MITEEvents;
@@ -38,7 +38,7 @@ public class CommandHandlerTrans {
                 callbackInfo.setReturnValue(-1);
             }else {
                 mc_server.sendChatToPlayer(ChatMessageComponent.createFromText("[Server] 正在重载所有配置文件"));
-                FishModLoader.reloadAllConfigs();
+                FishLoader.reloadAllConfigs();
                 callbackInfo.setReturnValue(1);
             }
         }
@@ -58,7 +58,7 @@ public class CommandHandlerTrans {
                 } else {
                     System.out.println("正在打开配置文件编辑器...");
                 }
-                new ConfigEditor(FishModLoader.getAllConfigRegistries()).setVisible(true);
+                new ConfigEditor(FishLoader.getAllConfigRegistries()).setVisible(true);
             }
             callbackInfo.setReturnValue(1);
         }

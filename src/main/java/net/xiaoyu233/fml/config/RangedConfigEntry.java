@@ -1,7 +1,7 @@
 package net.xiaoyu233.fml.config;
 
 import com.google.gson.JsonElement;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.util.FieldReference;
 import org.apache.commons.lang3.Range;
 
@@ -56,7 +56,7 @@ public class RangedConfigEntry<T extends Comparable<T>> extends ConfigEntry<T> {
                 return Config.ReadResult.ofChanged(this.writeDefault());
             }
         }catch (Throwable t) {
-            FishModLoader.LOGGER.error("Cannot read config: " + this.getName(),t);
+            FishLoader.LOGGER.error("Cannot read config: " + this.getName(),t);
             this.configRef.set(this.defaultValue);
             return Config.ReadResult.ofChanged(this.writeDefault());
         }

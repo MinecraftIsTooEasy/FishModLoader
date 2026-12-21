@@ -11,9 +11,10 @@ import net.minecraft.NetHandler;
 import net.minecraft.NetLoginHandler;
 import net.minecraft.Packet2ClientProtocol;
 import net.minecraft.server.MinecraftServer;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.config.Configs;
 import net.xiaoyu233.fml.network.FMLClientProtocol;
+import net.xiaoyu233.fml.util.Constants;
 import net.xiaoyu233.fml.util.RemoteModInfo;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -37,9 +38,9 @@ public abstract class PendingConnectionTransform extends NetHandler {
     public void handleClientProtocol(Packet2ClientProtocol par1Packet2ClientProtocol, CallbackInfo callbackInfo) throws VersionParsingException {
         FMLClientProtocol fmlClientProtocol = (FMLClientProtocol) par1Packet2ClientProtocol;
         List<RemoteModInfo> modInfos = fmlClientProtocol.getModInfos();
-        if (modInfos != null && fmlClientProtocol.getSignatures().contains("FishModLoader")){
+        if (modInfos != null && fmlClientProtocol.getSignatures().contains(Constants.LOGIN_SIGNATURE)){
             StringBuilder problems = new StringBuilder();
-            Map<String, ModContainerImpl> serverMods = FishModLoader.getModsMapForLoginCheck();
+            Map<String, ModContainerImpl> serverMods = FishLoader.getModsMapForLoginCheck();
             for (RemoteModInfo modInfo : modInfos) {
                 String modid = modInfo.getModid();
                 boolean clientOnly = !modInfo.canBeUsedAt(EnvType.SERVER);

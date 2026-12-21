@@ -4,7 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.util.PackageLoader;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.MixinEnvironment;
@@ -80,7 +80,7 @@ public class InjectionConfig {
         List<String> classes = PackageLoader.getClasses(pkgName, classLoader, Mixin.class);
         for (String aClass : classes) {
             String clName = aClass.replace(pkgName + ".", "");
-            FishModLoader.LOGGER.info("Registering mixin class:" + clName + " for " + this.name);
+            FishLoader.LOGGER.info("Registering mixin class:" + clName + " for " + this.name);
             mixins.add(new JsonPrimitive(clName));
         }
         mixinObject.addProperty("mixinPriority",this.mixinPriority);

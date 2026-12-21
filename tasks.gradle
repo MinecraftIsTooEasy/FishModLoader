@@ -78,7 +78,7 @@ ext {
 }
 
 tasks.register('applyAccessWidener') {
-    group = 'fishmodloader'
+    group = 'fishloader'
     def inputJar = file('libs/1.6.4-MITE.jar')
     def awFile = file('src/main/resources/fishmodloader.accesswidener')
     inputs.file(inputJar)
@@ -144,7 +144,7 @@ tasks.register('extractNatives', Copy) {
 }
 
 tasks.register('runClient', JavaExec) {
-    group = 'fishmodloader'
+    group = 'fishloader'
 
     dependsOn extractNatives
     dependsOn shadowJar
@@ -162,7 +162,7 @@ tasks.register('runClient', JavaExec) {
 }
 
 tasks.register('runServer', JavaExec) {
-    group = 'fishmodloader'
+    group = 'fishloader'
 
     dependsOn extractNatives
     dependsOn shadowJar
@@ -178,7 +178,7 @@ tasks.register('runServer', JavaExec) {
 }
 
 tasks.register('showLaunchParams') {
-    group = 'fishmodloader'
+    group = 'fishloader'
 
     doLast {
         def classpathFiles = [
@@ -201,6 +201,36 @@ tasks.register('copyLogConfig', Copy) {
     doFirst {
         if (!runConfig.workingDir.exists()) {
             runConfig.workingDir.mkdirs()
+        }
+    }
+}
+
+// Exercise the packaged loader in isolation without opening a window or starting a world.
+sourceSets {
+    smokeTest {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+
+['client', 'server'].each { side ->
+    tasks.register("smoke${side.capitalize()}", JavaExec) {
+        group = 'verification'
+        dependsOn shadowJar, smokeTestClasses
+        workingDir = layout.buildDirectory.dir("smoke/${side}").get().asFile
+        classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, configurations.launchLibs)
+        mainClass = 'net.xiaoyu233.fml.relaunch.DevLaunchInjector'
+        systemProperty 'java.awt.headless', 'true'
+        systemProperty 'minecraft.path', runConfig.localJar.absolutePath
+        systemProperty 'fml.dli.main', 'smoke.LaunchProbe'
+        systemProperty 'fml.dli.env', side
+        systemProperty 'fml.dli.config', file('src/smokeTest/launch.cfg').absolutePath
+        systemProperty 'probe.classes', sourceSets.main.output.classesDirs.singleFile.absolutePath
+        if (project.hasProperty('ricJar')) {
+            systemProperty 'fabric.addMods', file(project.property('ricJar')).absolutePath
+        }
+        args 'cli'
+        doFirst {
+            workingDir.mkdirs()
         }
     }
 }

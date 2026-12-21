@@ -18,7 +18,7 @@ package net.fabricmc.loader.language;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.impl.util.LoaderUtil;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.relaunch.Launch;
 import org.objectweb.asm.ClassReader;
 
@@ -33,13 +33,13 @@ public class JavaLanguageAdapter implements LanguageAdapter {
 		// TODO: Be a bit more involved
 		switch (itfString) {
 		case "net/fabricmc/api/ClientModInitializer":
-			if (FishModLoader.getEnvironmentType() == EnvType.SERVER) {
+			if (FishLoader.getEnvironmentType() == EnvType.SERVER) {
 				return false;
 			}
 
 			break;
 		case "net/fabricmc/api/DedicatedServerModInitializer":
-			if (FishModLoader.getEnvironmentType() == EnvType.CLIENT) {
+			if (FishLoader.getEnvironmentType() == EnvType.CLIENT) {
 				return false;
 			}
 		}

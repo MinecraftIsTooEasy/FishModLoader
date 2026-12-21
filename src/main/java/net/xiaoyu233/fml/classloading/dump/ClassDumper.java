@@ -1,6 +1,6 @@
 package net.xiaoyu233.fml.classloading.dump;
 
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.config.Configs;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.tree.ClassNode;
@@ -28,7 +28,7 @@ public class ClassDumper {
             ensureDumpDir(dumpPath.getParent());
             Files.write(dumpPath, classNode, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
         } catch (IOException e) {
-            FishModLoader.LOGGER.error("Cannot dump class {} to {}", className, dumpPath, e);
+            FishLoader.LOGGER.error("Cannot dump class {} to {}", className, dumpPath, e);
         }
     }
 

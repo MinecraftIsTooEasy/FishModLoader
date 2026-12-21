@@ -24,7 +24,7 @@ import net.fabricmc.loader.impl.util.Localization;
 import net.fabricmc.loader.impl.util.UrlUtil;
 import net.fabricmc.loader.impl.util.log.Log;
 import net.fabricmc.loader.impl.util.log.LogCategory;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 
 import java.awt.*;
 import java.io.*;
@@ -113,7 +113,7 @@ public final class FabricGuiEntry {
 	public static void displayError(String mainText, Throwable exception, Consumer<FabricStatusTree> treeCustomiser, boolean exitAfter) {
 
 		if (!GraphicsEnvironment.isHeadless()) {
-			String title = "FishModLoader " + FishModLoader.VERSION;
+			String title = "FishLoader " + FishLoader.VERSION;
 			FabricStatusTree tree = new FabricStatusTree(title, mainText);
 			FabricStatusTab crashTab = tree.addTab(Localization.format("gui.tab.crash"));
 

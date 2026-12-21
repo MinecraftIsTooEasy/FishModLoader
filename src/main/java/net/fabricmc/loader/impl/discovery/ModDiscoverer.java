@@ -25,7 +25,7 @@ import net.fabricmc.loader.impl.util.LoaderUtil;
 import net.fabricmc.loader.impl.util.SystemProperties;
 import net.fabricmc.loader.impl.util.log.Log;
 import net.fabricmc.loader.impl.util.log.LogCategory;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -44,7 +44,7 @@ public final class ModDiscoverer {
 	private final VersionOverrides versionOverrides;
 	private final DependencyOverrides depOverrides;
 	private final List<ModCandidateFinder> candidateFinders = new ArrayList<>();
-	private final EnvType envType = FishModLoader.getEnvironmentType();
+	private final EnvType envType = FishLoader.getEnvironmentType();
 	private final Map<Long, ModScanTask> jijDedupMap = new ConcurrentHashMap<>(); // avoids reading the same jar twice
 	private final List<NestedModInitData> nestedModInitDatas = Collections.synchronizedList(new ArrayList<>()); // breaks potential cycles from deduplication
 
@@ -138,13 +138,13 @@ public final class ModDiscoverer {
 		List<ModCandidate> candidates = new ArrayList<>();
 
 		// add builtin mods
-		for (ModCandidate.BuiltinMod mod : FishModLoader.getBuiltinMods()) {
+		for (ModCandidate.BuiltinMod mod : FishLoader.getBuiltinMods()) {
 			ModCandidate candidate = ModCandidate.createBuiltin(mod, versionOverrides, depOverrides);
-			candidates.add(MetadataVerifier.verifyIndev(candidate, FishModLoader.isDevelopmentEnvironment()));
+			candidates.add(MetadataVerifier.verifyIndev(candidate, FishLoader.isDevelopmentEnvironment()));
 		}
 
 		// Add the current Java version
-		candidates.add(MetadataVerifier.verifyIndev(createJavaMod(), FishModLoader.isDevelopmentEnvironment()));
+		candidates.add(MetadataVerifier.verifyIndev(createJavaMod(), FishLoader.isDevelopmentEnvironment()));
 
 		ModResolutionException exception = null;
 
@@ -424,7 +424,7 @@ public final class ModDiscoverer {
 							}
 						});
 
-						if (!nestedJarPaths.isEmpty() && FishModLoader.isDevelopmentEnvironment()) {
+						if (!nestedJarPaths.isEmpty() && FishLoader.isDevelopmentEnvironment()) {
 							Log.warn(LogCategory.METADATA, "Mod %s %s references missing nested jars: %s", metadata.getId(), metadata.getVersion(), nestedJarPaths);
 						}
 					}
@@ -505,7 +505,7 @@ public final class ModDiscoverer {
 					});
 				}
 
-				if (!nestedJarPaths.isEmpty() && FishModLoader.isDevelopmentEnvironment()) {
+				if (!nestedJarPaths.isEmpty() && FishLoader.isDevelopmentEnvironment()) {
 					Log.warn(LogCategory.METADATA, "Mod %s %s references missing nested jars: %s", metadata.getId(), metadata.getVersion(), nestedJarPaths);
 				}
 			}
@@ -562,7 +562,7 @@ public final class ModDiscoverer {
 		}
 
 		private LoaderModMetadata parseMetadata(InputStream is, String localPath) throws ParseMetadataException {
-			return ModMetadataParser.parseMetadata(is, localPath, parentPaths, versionOverrides, depOverrides, FishModLoader.isDevelopmentEnvironment());
+			return ModMetadataParser.parseMetadata(is, localPath, parentPaths, versionOverrides, depOverrides, FishLoader.isDevelopmentEnvironment());
 		}
 	}
 }

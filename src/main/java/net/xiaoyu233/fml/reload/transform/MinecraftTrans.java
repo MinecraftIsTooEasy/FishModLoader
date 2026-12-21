@@ -2,7 +2,7 @@ package net.xiaoyu233.fml.reload.transform;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.Minecraft;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.config.Configs;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -16,7 +16,7 @@ public class MinecraftTrans {
 
     @Overwrite
     public static void setErrorMessage(String text, boolean echo_to_err) {
-        FishModLoader.LOGGER.error(text);
+        FishLoader.LOGGER.error(text);
         if (Configs.Debug.DEBUG.get()){
             if (echo_to_err && (error_message == null || !error_message.equals(text))) {
                 System.err.println(text);
@@ -29,7 +29,7 @@ public class MinecraftTrans {
 
     @ModifyReturnValue(method = "inDevMode", at = @At("TAIL"))
     private static boolean inDevMode(boolean original) {
-        if (FishModLoader.isDevelopmentEnvironment() && Configs.Debug.DEV_ENV.get())
+        if (FishLoader.isDevelopmentEnvironment() && Configs.Debug.DEV_ENV.get())
             return true;
         return original;
     }

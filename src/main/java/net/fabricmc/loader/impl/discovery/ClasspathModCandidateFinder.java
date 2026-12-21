@@ -22,7 +22,7 @@ import net.fabricmc.loader.impl.util.UrlConversionException;
 import net.fabricmc.loader.impl.util.UrlUtil;
 import net.fabricmc.loader.impl.util.log.Log;
 import net.fabricmc.loader.impl.util.log.LogCategory;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.relaunch.Launch;
 
 import java.io.File;
@@ -83,7 +83,7 @@ public class ClasspathModCandidateFinder implements ModCandidateFinder {
 
 	@Override
 	public void findCandidates(ModCandidateConsumer out) {
-		if (FishModLoader.isDevelopmentEnvironment()) {
+		if (FishLoader.isDevelopmentEnvironment()) {
 			Map<Path, List<Path>> pathGroups = getPathGroups();
 
 			// Search for URLs which point to 'fabric.mod.json' entries, to be considered as mods.

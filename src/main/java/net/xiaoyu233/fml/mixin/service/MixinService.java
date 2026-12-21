@@ -1,7 +1,7 @@
 package net.xiaoyu233.fml.mixin.service;
 
 import net.fabricmc.loader.impl.util.UrlUtil;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.relaunch.Launch;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
@@ -108,7 +108,7 @@ public class MixinService implements IMixinService, IClassProvider, IClassByteco
 
    @Override
    public String getName() {
-      return "Knot/FishModLoader";
+      return "Knot/FishLoader";
    }
 
    @Override
@@ -219,7 +219,7 @@ public class MixinService implements IMixinService, IClassProvider, IClassByteco
 
    @Override
    public String getSideName() {
-      return FishModLoader.getEnvironmentType().name();
+      return FishLoader.getEnvironmentType().name();
    }
 
    @Override

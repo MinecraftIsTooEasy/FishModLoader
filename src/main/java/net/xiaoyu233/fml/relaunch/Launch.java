@@ -11,7 +11,7 @@ import net.fabricmc.loader.impl.util.log.Log;
 import net.fabricmc.loader.impl.util.log.LogCategory;
 import net.fabricmc.tinyremapper.IMappingProvider;
 import net.fabricmc.tinyremapper.TinyUtils;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.classloading.KnotClassLoaderInterface;
 import net.xiaoyu233.fml.mapping.CachedMappedJar;
 import net.xiaoyu233.fml.util.EnumExtends;
@@ -39,7 +39,7 @@ public class Launch {
       knotLoader = knotInterface;
       arguments = new Arguments();
       arguments.parse(args);
-      FishModLoader.setIsServer(server);
+      FishLoader.setIsServer(server);
       seekGameDir(args);
       //Use parent to prevent preloading
       Path remappedGameJarPath;
@@ -54,23 +54,23 @@ public class Launch {
 
       ClassLoader knotLoader = knotInterface.getClassLoader();
       Thread.currentThread().setContextClassLoader(knotLoader);
-      FishModLoader.setup(remappedGameJarPath);
+      FishLoader.setup(remappedGameJarPath);
       onEnvironmentChanged();
-      FishModLoader.freeze();
-      FishModLoader.loadAccessWideners();
-      FishModLoader.initModMixin();
+      FishLoader.freeze();
+      FishLoader.loadAccessWideners();
+      FishLoader.initModMixin();
       LogProxy.proxySysout();
       try {
          MixinPlatformManager platform = MixinBootstrap.getPlatform();
          platform.init();
-         FishModLoader.LOGGER.info("Starting Minecraft");
+         FishLoader.LOGGER.info("Starting Minecraft");
          platform.inject();
          AsmTransformer asmTransformer = new AsmTransformer();
          knotInterface.initializeTransformers(asmTransformer);
          MixinExtrasBootstrap.init();
          onEnvironmentChanged();
          try {
-            FishModLoader.invokeEntrypoints("preLaunch", PreLaunchEntrypoint.class, PreLaunchEntrypoint::onPreLaunch);
+            FishLoader.invokeEntrypoints("preLaunch", PreLaunchEntrypoint.class, PreLaunchEntrypoint::onPreLaunch);
             EnumExtends.buildEnumExtending();
             asmTransformer.buildAndInitializeTransformer(knotInterface::addUrl);
          } catch (RuntimeException e) {
@@ -78,7 +78,7 @@ public class Launch {
          }
          knotLoader.loadClass(mainClass).getMethod("main", String[].class).invoke(null, (Object) args);
       } catch (IllegalAccessException | InvocationTargetException | NoSuchMethodException | ClassNotFoundException e) {
-         FishModLoader.LOGGER.error("Cannot launch minecraft", e);
+         FishLoader.LOGGER.error("Cannot launch minecraft", e);
       }
 
    }
@@ -119,7 +119,7 @@ public class Launch {
 
    public static void onEnvironmentChanged(){
       MixinEnvironment currentEnvironment = MixinEnvironment.getCurrentEnvironment();
-      currentEnvironment.setSide(FishModLoader.getSide());
+      currentEnvironment.setSide(FishLoader.getSide());
       currentEnvironment.setOption(MixinEnvironment.Option.DEBUG_VERBOSE,true);
    }
 

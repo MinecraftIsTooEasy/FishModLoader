@@ -2,7 +2,7 @@ package net.xiaoyu233.fml.classloading;
 
 import com.chocohead.mm.AsmTransformer;
 import net.fabricmc.accesswidener.AccessWidenerClassVisitor;
-import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.classloading.dump.ClassDumper;
 import net.xiaoyu233.fml.classloading.dump.DumpStage;
 import org.objectweb.asm.ClassReader;
@@ -21,7 +21,7 @@ public class FMLClassTransformer {
         boolean isMinecraftClass = name.startsWith("net.minecraft.") || name.startsWith("com.mojang.blaze3d.") || name.indexOf('.') < 0;
         Optional<Consumer<ClassNode>> classModifier = asmTransformer.getClassModifier(name);
         boolean hasTransformation = classModifier.isPresent();
-        boolean applyAccessWidener = isMinecraftClass && FishModLoader.getAccessWidener().getTargets().contains(name) ;
+        boolean applyAccessWidener = isMinecraftClass && FishLoader.getAccessWidener().getTargets().contains(name) ;
 
         if (!applyAccessWidener && !hasTransformation) {
             return bytes;
@@ -34,8 +34,8 @@ public class FMLClassTransformer {
         ClassVisitor visitor = hasTransformation ? classNode : classWriter;
 
         if (applyAccessWidener) {
-            visitor = AccessWidenerClassVisitor.createClassVisitor(ASM9, visitor, FishModLoader.getAccessWidener());
-            FishModLoader.LOGGER.info("[AW] Widened class: " + name);
+            visitor = AccessWidenerClassVisitor.createClassVisitor(ASM9, visitor, FishLoader.getAccessWidener());
+            FishLoader.LOGGER.info("[AW] Widened class: " + name);
         }
         classReader.accept(visitor, 0);
         if (hasTransformation){

@@ -1,0 +1,62 @@
+package net.xiaoyu233.fml;
+
+import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.impl.ModContainerImpl;
+import net.xiaoyu233.fml.config.InjectionConfig;
+import net.xiaoyu233.fml.relaunch.Launch;
+import net.xiaoyu233.fml.reload.transform.MinecraftServerTrans;
+import net.xiaoyu233.fml.util.Constants;
+import org.spongepowered.asm.launch.MixinBootstrap;
+import org.spongepowered.asm.mixin.MixinEnvironment;
+import org.spongepowered.asm.mixin.Mixins;
+import org.spongepowered.asm.service.MixinService;
+
+import java.lang.reflect.Method;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+final class MixinBootstrapper {
+   private MixinBootstrapper() {}
+
+   static void initialize(List<ModContainerImpl> mods, EnvType environment) {
+      System.setProperty("mixin.bootstrapService", net.xiaoyu233.fml.mixin.service.MixinServiceBootstrap.class.getName());
+      System.setProperty("mixin.service", net.xiaoyu233.fml.mixin.service.MixinService.class.getName());
+
+      MixinBootstrap.init();
+      registerModloaderMixin(Launch.knotLoader.getClassLoader());
+      Map<String, ModContainerImpl> configToModMap = new HashMap<>();
+
+      for (ModContainerImpl mod : mods) {
+         for (String config : mod.getMetadata().getMixinConfigs(environment)) {
+            ModContainerImpl prev = configToModMap.putIfAbsent(config, mod);
+            if (prev != null) throw new RuntimeException(String.format("Non-unique Mixin config name %s used by the mods %s and %s", config, prev.getMetadata().getId(), mod.getMetadata().getId()));
+
+            try {
+               Mixins.addConfiguration(config);
+            } catch (Throwable t) {
+               throw new RuntimeException(String.format("Error creating Mixin config %s for mod %s", config, mod.getMetadata().getId()), t);
+            }
+         }
+      }
+
+      finishMixinBootstrapping();
+   }
+
+   static void registerModloaderMixin(ClassLoader classLoader) {
+      InjectionConfig config = InjectionConfig.Builder.of(Constants.MOD_ID, MinecraftServerTrans.class.getPackage(),
+              MixinEnvironment.Phase.DEFAULT).build();
+      Mixins.registerConfiguration(config.toConfig(classLoader, MixinService.getService(), MixinEnvironment.getCurrentEnvironment()));
+   }
+
+   private static void finishMixinBootstrapping() {
+      try {
+         Method m = MixinEnvironment.class.getDeclaredMethod("gotoPhase", MixinEnvironment.Phase.class);
+         m.setAccessible(true);
+         m.invoke(null, MixinEnvironment.Phase.INIT);
+         m.invoke(null, MixinEnvironment.Phase.DEFAULT);
+      } catch (Exception e) {
+         throw new RuntimeException(e);
+      }
+   }
+}
