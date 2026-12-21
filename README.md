@@ -59,7 +59,9 @@ After approval, Maven deploys the verified JAR, sources and POM without rebuildi
 
 ## Continuous integration
 
-[FishLoader CI](.github/workflows/ci.yml) runs on pushes and pull requests to `master`, and on manual dispatch. To reproduce its checks on JDK 25, run the following command.
+[FishLoader CI](.github/workflows/ci.yml) runs on pushes and pull requests to `master`, and on manual dispatch. Ubuntu 24.04, Windows Server 2025 and macOS 15 (Apple Silicon) each run the Java 25 build, MITE verification, packaging checks, Mixin checks, headless launches and example mod. Linux also runs the launchers on Java 8, 17 and 21 to check rejection messages. These headless tests do not exercise LWJGL graphics or native audio.
+
+To reproduce the checks on JDK 25, run the following commands from the repository root. In Git Bash on Windows, replace `$PWD` with `$(pwd -W)` for the Maven directory.
 
 ```sh
 bash gradlew --no-daemon --stacktrace --continue -PmiteAutoDownload=true \
@@ -76,7 +78,7 @@ The [example mod](integration-test/example-mod) is a separate Gradle build. It s
 
 `checkLaunchClasspath` rejects duplicate classes across the bundled loader, the named game and the libraries used by `runClient` and `runServer`. It also checks Authlib texture metadata decoding offline using the bundled Log4j and external Commons Codec.
 
-CI uses a fresh Ubuntu runner without a shared Gradle cache. Pull requests run the checks without uploading artifacts. Successful pushes and manual runs retain only the verified `FishLoader-*-all.jar` for seven days.
+Each platform runs independently without a shared Gradle cache. Pull requests do not upload artifacts. Only Linux uploads the verified `FishLoader-*-all.jar` for pushes and manual CI runs, with seven days of retention. Manual Maven deployment requires all three platforms to pass and uses the Linux candidate.
 
 ## Upgrading from FishModLoader
 

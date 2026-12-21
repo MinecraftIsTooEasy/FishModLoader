@@ -21,15 +21,32 @@ concurrency:
 
 jobs:
   verify:
-    name: Build and verify (Java 25)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    name: Build and verify (Java 25, ${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Install legacy JVMs for launcher rejection checks
+        if: runner.os == 'Linux'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            17
+            21
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -40,8 +57,16 @@ jobs:
       - name: Verify R196, build FishLoader and run smoke tests
         id: build
         run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            export JAVA8_HOME="${JAVA_HOME_8_X64:?Missing Java 8}"
+            export JAVA17_HOME="${JAVA_HOME_17_X64:?Missing Java 17}"
+            export JAVA21_HOME="${JAVA_HOME_21_X64:?Missing Java 21}"
+          fi
+          # Gradle on Windows expects a native drive path even under Git Bash.
+          workspace="$PWD"
+          if [[ "$RUNNER_OS" == Windows ]]; then workspace=$(pwd -W); fi
           bash gradlew --no-daemon --stacktrace --continue -PmiteAutoDownload=true \
-            -Dmaven.repo.local="$PWD/build/test-maven" publishToMavenLocal \
+            -Dmaven.repo.local="$workspace/build/test-maven" publishToMavenLocal \
             verifyMite build shadowJar checkPublication checkLaunchClasspath checkMixins \
             smokeClient smokeServer smokeJarServer smokeDiscovery \
             smokeRegistration smokeResources smokeStorage smokeJavaCompatibility
@@ -59,14 +84,14 @@ jobs:
         if: always()
         run: |
           {
-            echo '### Built-in Mixin checks'
+            echo "### Built-in Mixin checks ($RUNNER_OS / $RUNNER_ARCH)"
             echo '| Side | Targets | Passed | Failed | Uncovered |'
             echo '| --- | ---: | ---: | ---: | ---: |'
             for side in client server; do
               report="build/reports/mixins/$side.tsv"
               if [[ -s "$report" ]]; then
-                awk -F '\t' -v side="$side" 'NR > 1 { targets[$3]=1; counts[$1]++ }
-                  END { printf "| %s | %d | %d | %d | %d |\n", side, length(targets), counts["PASS"], counts["FAIL"], counts["UNCOVERED"] }' "$report"
+                awk -F '\t' -v side="$side" '{ sub(/\r$/, "") } NR > 1 { if (!seen[$3]++) total++; counts[$1]++ }
+                  END { printf "| %s | %d | %d | %d | %d |\n", side, total, counts["PASS"], counts["FAIL"], counts["UNCOVERED"] }' "$report"
               else
                 echo "| $side | No report | — | — | — |"
               fi
@@ -74,7 +99,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload verified loader
-        if: github.event_name != 'pull_request' && inputs.release-version == ''
+        if: runner.os == 'Linux' && github.event_name != 'pull_request' && inputs.release-version == ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: FishLoader-${{ github.sha }}
@@ -83,7 +108,7 @@ jobs:
           retention-days: 7
 
       - name: Stage only verified Maven files for the release
-        if: startsWith(github.ref, 'refs/tags/') && inputs.release-version != ''
+        if: runner.os == 'Linux' && startsWith(github.ref, 'refs/tags/') && inputs.release-version != ''
         env:
           VERSION: ${{ inputs.release-version }}
           BUNDLE: ${{ steps.build.outputs.jar }}
@@ -98,7 +123,7 @@ jobs:
           cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the release candidate for approval
-        if: startsWith(github.ref, 'refs/tags/') && inputs.release-version != ''
+        if: runner.os == 'Linux' && startsWith(github.ref, 'refs/tags/') && inputs.release-version != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ github.sha }}
