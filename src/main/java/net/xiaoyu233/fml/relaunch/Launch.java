@@ -128,7 +128,6 @@ public class Launch {
          String arg = args[i];
          if (arg.contains("gameDir")) {
             String gamePath = args[i + 1];
-            System.out.println(gamePath);
             System.setProperty("user.dir", gamePath);
             minecraftHome = gamePath;
          }

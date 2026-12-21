@@ -8,7 +8,6 @@ import java.util.Set;
 
 public class ModResourceManager {
     public static final Set<String> namespaces = new HashSet<>();
-    public static final Set<String> jsonNamespaces = new HashSet<>();
 
     @Environment(EnvType.CLIENT)
     public static void addResourcePackDomain(String namespace) {
@@ -20,7 +19,7 @@ public class ModResourceManager {
      */
     @Environment(EnvType.CLIENT)
     public static void ableToJsonLang(String namespace) {
-        jsonNamespaces.add(namespace);
+        namespaces.add(namespace);
     }
 
     public static Set<String> getNamespaces() {

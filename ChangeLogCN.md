@@ -25,6 +25,7 @@
 * 修复了找不到json格式语言文件报错的问题
   + 加入ModResourceManager.ableToJsonLang(namespace)用于允许哪些namespace使用json格式语言文件
 * MITE可被识别为一个单独的mod，版本为版本号去除“R” ~~~什么vR196~~~
+* 清理部分历史残留
 
 #### **_NYI or Plans_**
 

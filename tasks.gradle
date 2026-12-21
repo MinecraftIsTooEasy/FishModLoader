@@ -1,3 +1,27 @@
+buildscript {
+    repositories {
+        mavenCentral()
+        maven {
+            name = 'fabric'
+            url = 'https://maven.fabricmc.net'
+        }
+    }
+    dependencies {
+        classpath 'net.fabricmc:access-widener:2.1.0'
+        classpath 'org.ow2.asm:asm:9.9.1'
+    }
+}
+
+import net.fabricmc.accesswidener.AccessWidener
+import net.fabricmc.accesswidener.AccessWidenerClassVisitor
+import net.fabricmc.accesswidener.AccessWidenerReader
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.Opcodes
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
 ext {
     runDir = file("${projectDir}/run") as File
     assetsDir = file("${projectDir}/run/assets/virtual/legacy") as File
@@ -51,6 +75,48 @@ ext {
 
             debug: true
     ]
+}
+
+tasks.register('applyAccessWidener') {
+    group = 'fishmodloader'
+    def inputJar = file('libs/1.6.4-MITE.jar')
+    def awFile = file('src/main/resources/fishmodloader.accesswidener')
+    inputs.file(inputJar)
+    inputs.file(awFile)
+    outputs.file(widenedMinecraftJar)
+
+    doLast {
+        def accessWidener = new AccessWidener()
+        awFile.withReader('UTF-8') { reader ->
+            new AccessWidenerReader(accessWidener).read(reader)
+        }
+        def outFile = widenedMinecraftJar.get().asFile
+        outFile.parentFile.mkdirs()
+
+        new ZipFile(inputJar).withCloseable { zipIn ->
+            new ZipOutputStream(outFile.newOutputStream()).withCloseable { zipOut ->
+                zipIn.entries().each { entry ->
+                    def newEntry = new ZipEntry(entry.name)
+                    zipOut.putNextEntry(newEntry)
+                    if (!entry.directory) {
+                        byte[] bytes = zipIn.getInputStream(entry).bytes
+                        if (entry.name.endsWith('.class')) {
+                            String className = entry.name.substring(0, entry.name.length() - 6).replace('/', '.')
+                            if (accessWidener.targets.contains(className)) {
+                                def reader = new ClassReader(bytes)
+                                def writer = new ClassWriter(0)
+                                def visitor = AccessWidenerClassVisitor.createClassVisitor(Opcodes.ASM9, writer, accessWidener)
+                                reader.accept(visitor, 0)
+                                bytes = writer.toByteArray()
+                            }
+                        }
+                        zipOut.write(bytes)
+                    }
+                    zipOut.closeEntry()
+                }
+            }
+        }
+    }
 }
 
 tasks.register('cleanNatives', Delete) {
@@ -124,7 +190,7 @@ tasks.register('showLaunchParams') {
         classpathFiles.eachWithIndex { file, index ->
             println "  [${index + 1}] ${file.name} (${file.exists() ? 'exist' : 'doesNotExist'})"
         }
-        println "java ${runConfig.jvmArgs.join(' ')} -cp ${classpathFiles.join(File.pathSeparator)} ${runConfig.mainClass} ${runConfig.gameArgs.join(' ')}"
+        println "java ${runConfig.jvmArgs.join(' ')} -cp ${classpathFiles.join(File.pathSeparator)} net.xiaoyu233.fml.relaunch.client.Main ${runConfig.gameArgs.join(' ')}"
     }
 }
 
@@ -136,11 +202,5 @@ tasks.register('copyLogConfig', Copy) {
         if (!runConfig.workingDir.exists()) {
             runConfig.workingDir.mkdirs()
         }
-    }
-}
-
-tasks.withType(JavaExec).configureEach { task ->
-    if (task.name.startsWith('launch')) {
-        task.dependsOn extractNatives
     }
 }

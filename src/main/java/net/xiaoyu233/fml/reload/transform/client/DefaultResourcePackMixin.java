@@ -101,6 +101,7 @@ public abstract class DefaultResourcePackMixin {
     @Inject(method = "<clinit>", at = @At("RETURN"))
     private static void addDefaultResourceDomain(CallbackInfo ci) {
         ModResourceManager.getNamespaces().add("minecraft");
+        ModResourceManager.getNamespaces().add("fishmodloader");
     }
 
     @Overwrite

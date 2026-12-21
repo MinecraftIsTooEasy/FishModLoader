@@ -1,32 +1,5 @@
-buildscript {
-    repositories {
-        mavenCentral()
-        maven {
-            name = 'fabric'
-            url = 'https://maven.fabricmc.net'
-        }
-    }
-    dependencies {
-        classpath 'com.guardsquare:proguard-gradle:7.3.2'
-        classpath 'net.fabricmc:access-widener:2.1.0'
-        classpath 'org.ow2.asm:asm:9.9.1'
-    }
-}
-
-import net.fabricmc.accesswidener.AccessWidener
-import net.fabricmc.accesswidener.AccessWidenerClassVisitor
-import net.fabricmc.accesswidener.AccessWidenerReader
-import org.objectweb.asm.ClassReader
-import org.objectweb.asm.ClassWriter
-import org.objectweb.asm.Opcodes
-import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
-
 plugins {
     id 'java'
-    id 'application'
-    id 'maven-publish'
 }
 
 sourceSets {
@@ -83,59 +56,19 @@ configurations {
     natives
 }
 
-def widenedMinecraftJar = layout.buildDirectory.file('generated/1.6.4-MITE-aw.jar')
-
-tasks.register('applyAccessWidener') {
-    group = 'fishmodloader'
-    def inputJar = file('libs/1.6.4-MITE.jar')
-    def awFile = file('src/main/resources/fishmodloader.accesswidener')
-    inputs.file(inputJar)
-    inputs.file(awFile)
-    outputs.file(widenedMinecraftJar)
-
-    doLast {
-        def accessWidener = new AccessWidener()
-        awFile.withReader('UTF-8') { reader ->
-            new AccessWidenerReader(accessWidener).read(reader)
-        }
-        def outFile = widenedMinecraftJar.get().asFile
-        outFile.parentFile.mkdirs()
-
-        new ZipFile(inputJar).withCloseable { zipIn ->
-            new ZipOutputStream(outFile.newOutputStream()).withCloseable { zipOut ->
-                zipIn.entries().each { entry ->
-                    def newEntry = new ZipEntry(entry.name)
-                    zipOut.putNextEntry(newEntry)
-                    if (!entry.directory) {
-                        byte[] bytes = zipIn.getInputStream(entry).bytes
-                        if (entry.name.endsWith('.class')) {
-                            String className = entry.name.substring(0, entry.name.length() - 6).replace('/', '.')
-                            if (accessWidener.targets.contains(className)) {
-                                def reader = new ClassReader(bytes)
-                                def writer = new ClassWriter(0)
-                                def visitor = AccessWidenerClassVisitor.createClassVisitor(Opcodes.ASM9, writer, accessWidener)
-                                reader.accept(visitor, 0)
-                                bytes = writer.toByteArray()
-                            }
-                        }
-                        zipOut.write(bytes)
-                    }
-                    zipOut.closeEntry()
-                }
-            }
-        }
-    }
+ext {
+    widenedMinecraftJar = layout.buildDirectory.file('generated/1.6.4-MITE-aw.jar')
 }
 
 dependencies {
     implementation sourceSets.bootstrap.output
-//    implementation 'com.mojang:minecraft:1.6.4-MITE'
     implementation files(widenedMinecraftJar) {
         builtBy 'applyAccessWidener'
     }
 
     shaded 'com.google.code.gson:gson:2.11.0'
     shaded 'com.google.guava:guava:33.4.8-jre'
+    shaded 'com.google.code.findbugs:jsr305:3.0.2'
 
     shaded 'net.fabricmc:access-widener:2.1.0'
     shaded 'net.fabricmc:tiny-remapper:0.9.0'
@@ -144,12 +77,9 @@ dependencies {
     shaded 'org.apache.logging.log4j:log4j-api:2.25.1'
     shaded 'org.apache.logging.log4j:log4j-core:2.25.1'
     shaded 'org.apache.commons:commons-lang3:3.18.0'
-//    shaded 'org.apache.commons:commons-io:1.3.2'
 
-    //TODO don't shaded
-    shaded 'org.lwjgl.lwjgl:lwjgl:2.9.0'
-    shaded 'org.lwjgl.lwjgl:lwjgl_util:2.9.0'
-    shaded 'org.lwjgl.lwjgl:lwjgl-platform:2.9.0'
+    compileOnly 'org.lwjgl.lwjgl:lwjgl:2.9.0'
+    compileOnly 'org.lwjgl.lwjgl:lwjgl_util:2.9.0'
 
     shaded 'org.ow2.asm:asm:9.9.1'
     shaded 'org.ow2.asm:asm-analysis:9.9.1'
@@ -210,6 +140,10 @@ tasks.register('shadowJar', Jar) {
         exclude 'META-INF/*.DSA'
         exclude 'META-INF/*LICENSE*'
         exclude 'META-INF/*NOTICE*'
+        exclude 'META-INF/DEPENDENCIES'
+        exclude 'META-INF/services/javax.annotation.processing.Processor'
+        exclude '**/module-info.class'
+        exclude 'about.html'
     }
 
     manifest {

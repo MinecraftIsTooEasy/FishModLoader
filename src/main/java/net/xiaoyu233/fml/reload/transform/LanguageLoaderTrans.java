@@ -12,7 +12,6 @@ import net.minecraft.ResourceManager;
 import net.minecraft.StatCollector;
 import net.xiaoyu233.fml.FishModLoader;
 import net.xiaoyu233.fml.ModResourceManager;
-import net.xiaoyu233.fml.Translations;
 import net.xiaoyu233.fml.reload.event.LanguageResourceReloadEvent;
 import net.xiaoyu233.fml.reload.event.MITEEvents;
 import org.spongepowered.asm.mixin.Mixin;
@@ -38,7 +37,6 @@ public class LanguageLoaderTrans {
     @Inject(method = "loadLocaleDataFiles", at = @At(value = "INVOKE_ASSIGN", target = "Ljava/lang/String;format(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;", shift = At.Shift.AFTER), locals = LocalCapture.CAPTURE_FAILHARD)
     public synchronized void loadLocaleDataFiles(ResourceManager var1, List var2, CallbackInfo callbackInfo, Iterator<?> iterator, String var4, String var5) {
         MITEEvents.MITE_EVENT_BUS.post(new LanguageResourceReloadEvent(this.field_135032_a, var4));
-        Translations.addTranslationsFor(this.field_135032_a, var4);
     }
 
     @Inject(method = "translateKeyPrivate", at = @At(value = "HEAD"), cancellable = true)

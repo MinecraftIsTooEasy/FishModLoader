@@ -230,10 +230,7 @@ public class ConfigEditor extends JFrame {
                 jCheckBox.setSelected((Boolean) configEntry.getCurrentValue());
                 jCheckBox.setPreferredSize(new Dimension(20,jCheckBox.getHeight()));
                 jCheckBox.setBackground(new Color(253, 253, 254, 255));
-                saveChange = () -> {
-                    newEntry.setCurrentValue(jCheckBox.isSelected());
-                    System.out.println("Save change for " + configEntry.getComment());
-                };
+                saveChange = () -> newEntry.setCurrentValue(jCheckBox.isSelected());
                 reloadValue = (value) -> jCheckBox.setSelected((Boolean) value);
                 return jCheckBox;
             }
@@ -251,15 +248,9 @@ public class ConfigEditor extends JFrame {
                 preferredSize.setSize(preferredSize.getWidth() + 40,preferredSize.getHeight());
                 jFormattedTextField.setPreferredSize(preferredSize);
                 if (codec == Codec.DOUBLE){
-                    saveChange = () -> {
-                        ((ConfigEntry<Double>) configEntry).setCurrentValue(((Number) jFormattedTextField.getValue()).doubleValue());
-                        System.out.println("Save change for " + configEntry.getComment());
-                    };
+                    saveChange = () -> ((ConfigEntry<Double>) configEntry).setCurrentValue(((Number) jFormattedTextField.getValue()).doubleValue());
                 }else {
-                    saveChange = () -> {
-                        ((ConfigEntry<Float>) configEntry).setCurrentValue((((Number) jFormattedTextField.getValue())).floatValue());
-                        System.out.println("Save change for " + configEntry.getComment());
-                    };
+                    saveChange = () -> ((ConfigEntry<Float>) configEntry).setCurrentValue((((Number) jFormattedTextField.getValue())).floatValue());
                 }
                 reloadValue = jFormattedTextField::setValue;
                 return jFormattedTextField;
@@ -277,10 +268,7 @@ public class ConfigEditor extends JFrame {
                 Dimension preferredSize = jFormattedTextField.getPreferredSize();
                 preferredSize.setSize(preferredSize.getWidth() + 40,preferredSize.getHeight());
                 jFormattedTextField.setPreferredSize(preferredSize);
-                saveChange = () -> {
-                    ((ConfigEntry<Integer>) configEntry).setCurrentValue(((Number) jFormattedTextField.getValue()).intValue());
-                    System.out.println("Save change for " + configEntry.getComment());
-                };
+                saveChange = () -> ((ConfigEntry<Integer>) configEntry).setCurrentValue(((Number) jFormattedTextField.getValue()).intValue());
                 reloadValue = jFormattedTextField::setValue;
                 return jFormattedTextField;
             }
@@ -290,15 +278,9 @@ public class ConfigEditor extends JFrame {
                 preferredSize.setSize(preferredSize.getWidth() + 40,preferredSize.getHeight());
                 jTextField.setPreferredSize(preferredSize);
                 if (codec == Codec.STRING){
-                    saveChange = () -> {
-                        ((ConfigEntry<String>) configEntry).setCurrentValue(jTextField.getText());
-                        System.out.println("Save change for " + configEntry.getComment());
-                    };
+                    saveChange = () -> ((ConfigEntry<String>) configEntry).setCurrentValue(jTextField.getText());
                 }else {
-                    saveChange = () -> {
-                        ((ConfigEntry<File>) configEntry).setCurrentValue(new File(jTextField.getText()));
-                        System.out.println("Save change for " + configEntry.getComment());
-                    };
+                    saveChange = () -> ((ConfigEntry<File>) configEntry).setCurrentValue(new File(jTextField.getText()));
                 }
                 reloadValue = (value) -> jTextField.setText(value.toString());
                 return jTextField;
