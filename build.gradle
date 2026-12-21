@@ -223,3 +223,4 @@ tasks.register('shadowJar', Jar) {
 
 apply from: 'tasks.gradle'
 apply from: 'publishing.gradle'
+apply from: 'reproducibility.gradle'

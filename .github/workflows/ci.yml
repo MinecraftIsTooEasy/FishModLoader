@@ -76,9 +76,18 @@ jobs:
             exit 1
           fi
           echo "jar=${jars[0]}" >> "$GITHUB_OUTPUT"
+          echo "### Maven SHA-256 ($RUNNER_OS / $RUNNER_ARCH)" >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/    /' build/distributions/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
 
       - name: Compile and launch the example mod against the local Maven publication
         run: bash gradlew --no-daemon --stacktrace --continue -p integration-test/example-mod -PmiteAutoDownload=true check
+
+      - name: Compare independent builds
+        if: runner.os == 'Linux'
+        run: |
+          bash gradlew --no-daemon --stacktrace -PmiteAutoDownload=true checkReproducibility
+          (cd build && sha256sum --check reports/reproducibility/checksums-a.txt)
+          cat build/reports/reproducibility/summary.txt >> "$GITHUB_STEP_SUMMARY"
 
       - name: Summarize built-in Mixin checks
         if: always()
@@ -119,8 +128,8 @@ jobs:
           mkdir build/release
           cp "$repo/$base.jar" "$repo/$base-sources.jar" "$repo/$base.pom" build/release/
           cd build/release
-          sha256sum "$base.jar" "$base-sources.jar" "$base.pom" > SHA256SUMS
-          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+          cp ../distributions/SHA256SUMS .
+          sha256sum --check SHA256SUMS
 
       - name: Keep the release candidate for approval
         if: runner.os == 'Linux' && startsWith(github.ref, 'refs/tags/') && inputs.release-version != ''

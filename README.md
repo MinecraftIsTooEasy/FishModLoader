@@ -43,6 +43,14 @@ For an authorized release, set `MAVEN_USERNAME` and `MAVEN_PASSWORD` in the envi
 
 For IDE publishing, set `moddedMiteUsername` and `moddedMitePassword` in your personal `~/.gradle/gradle.properties` and reload the Gradle project. Keep credentials out of the repository. The environment variables take precedence as a pair. Unset both to use the properties file. Local installation with `publishToMavenLocal` needs no credentials.
 
+## Reproducible builds
+
+`build`, `publishToMavenLocal` and `publish` run `generateChecksums` and `verifyChecksums`. The generated directory `build/distributions/` contains the Maven bundle, sources, POM, individual SHA-256 files and a combined `SHA256SUMS`. The unclassified JAR in this directory is the full loader. The similarly named JAR in `build/libs/` is the thin JAR. Use `(cd build/distributions && shasum -a 256 -c SHA256SUMS)` to verify existing files without regenerating them.
+
+Run `bash gradlew -PmiteAutoDownload=true checkReproducibility` to compile two fresh copies of the current build inputs with Gradle build caching disabled. Both copies import the same verified R196 game and run mapping and access widening independently. The task compares the thin JAR, bundled JAR, Java sources JAR and POM byte for byte. See `build/reports/reproducibility/` for hashes and differing archive entries. The two private work directories under `build/reproducibility/` contain game files and must stay local.
+
+CI records the Maven checksums for Linux, Windows and macOS. Linux also runs both isolated builds and compares them with the original CI build. Cross-platform checksum differences are informational.
+
 ## Manual Maven publication with GitHub Actions
 
 The [Maven workflow](.github/workflows/release.yml) runs only on manual dispatch. Pushing a branch or tag never starts Maven publication. Select a stable tag such as `v4.1.1`. The tag must match `version` in `gradle.properties` and point to a commit reachable from `master`. Use a fresh version for every release.

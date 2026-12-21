@@ -1,0 +1,136 @@
+import java.nio.file.Files
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+def base = "FishLoader-${project.version}".toString()
+def distribution = layout.buildDirectory.dir('distributions')
+def publicationFiles = [
+        (base + '.jar'): tasks.named('shadowJar', Jar).flatMap { it.archiveFile },
+        (base + '-sources.jar'): tasks.named('loaderSourcesJar', Jar).flatMap { it.archiveFile },
+        (base + '.pom'): tasks.named('generatePomFileForLoaderPublication').map { it.destination }
+]
+
+def sha256 = { File file ->
+    def digest = MessageDigest.getInstance('SHA-256')
+    file.eachByte(65536) { buffer, count -> digest.update(buffer, 0, count) }
+    HexFormat.of().formatHex(digest.digest())
+}
+
+def generate = tasks.register('generateChecksums', Sync) {
+    group = 'distribution'
+    description = 'Stage the verified Maven publication and generate SHA-256 files.'
+    dependsOn 'checkPublication'
+    into distribution
+    publicationFiles.each { filename, source ->
+        from(source) { rename { filename } }
+    }
+    doLast {
+        def lines = publicationFiles.keySet().collect { filename ->
+            def checksum = sha256(new File(destinationDir, filename))
+            new File(destinationDir, filename + '.sha256').setText(checksum + '\n', 'UTF-8')
+            "$checksum  $filename\n"
+        }
+        new File(destinationDir, 'SHA256SUMS').setText(lines.join(), 'UTF-8')
+    }
+}
+
+def verify = tasks.register('verifyChecksums') {
+    group = 'verification'
+    description = 'Check staged files and SHA-256 values against the original publication.'
+    dependsOn generate
+    def originals = publicationFiles.collectEntries { name, source -> [(name): files(source)] }
+    doLast {
+        def dir = distribution.get().asFile
+        def lines = originals.collect { name, source ->
+            def checksum = sha256(source.singleFile)
+            if (sha256(new File(dir, name)) != checksum ||
+                    new File(dir, name + '.sha256').getText('UTF-8') != checksum + '\n') {
+                throw new GradleException("SHA-256 mismatch for $name")
+            }
+            "$checksum  $name\n"
+        }
+        if (new File(dir, 'SHA256SUMS').getText('UTF-8') != lines.join()) {
+            throw new GradleException('Unexpected SHA256SUMS contents')
+        }
+        logger.lifecycle("Verified SHA-256 for $base and its sources and POM")
+    }
+}
+
+tasks.named('build') { dependsOn verify }
+tasks.withType(PublishToMavenLocal).configureEach { dependsOn verify }
+tasks.withType(PublishToMavenRepository).configureEach { dependsOn verify }
+
+// Each nested build starts with a fresh source tree. Only the verified raw game is shared.
+def rawGame = tasks.named('patchMite').flatMap { it.outputJar }
+def work = layout.buildDirectory.dir('reproducibility')
+def builds = ['a', 'b'].collect { label ->
+    def root = work.map { it.dir(label) }
+    def snapshot = tasks.register("snapshot${label.toUpperCase()}", Sync) {
+        from(projectDir) {
+            include '*.gradle', 'gradle.properties', 'gradle.lockfile', 'gradle/**', 'src/**'
+        }
+        into root
+        outputs.upToDateWhen { false }
+    }
+    tasks.register("rebuild${label.toUpperCase()}", GradleBuild) {
+        dependsOn snapshot, 'verifyMite'
+        dir = root.get().asFile
+        buildName = "rebuild-$label"
+        tasks = ['jar', 'verifyChecksums']
+        startParameter.projectProperties = [mitePatchedJar: rawGame.get().asFile.absolutePath]
+        startParameter.buildCacheEnabled = false
+        startParameter.rerunTasks = true
+    }
+}
+builds[1].configure { mustRunAfter builds[0] }
+
+def entries = { File jar ->
+    new ZipFile(jar).withCloseable { zip ->
+        zip.entries().collectEntries { entry ->
+            [(entry.name): [entry.crc, entry.size, entry.time]]
+        }
+    }
+}
+
+tasks.register('checkReproducibility') {
+    group = 'verification'
+    description = 'Compare two isolated builds of the loader, bundled JAR, sources and POM.'
+    dependsOn builds
+    def reports = layout.buildDirectory.dir('reports/reproducibility')
+    doLast {
+        def report = reports.get().asFile
+        report.mkdirs()
+        def paths = ['libs/' + base + '.jar'] + publicationFiles.keySet().collect { 'distributions/' + it }
+        def outputs = ['a', 'b'].collect { label ->
+            def root = work.get().dir("$label/build")
+            def artifacts = paths.collectEntries { path -> [(path): root.file(path).asFile] }
+            new File(report, "checksums-${label}.txt").setText(artifacts.collect { path, file ->
+                "${sha256(file)}  $path\n"
+            }.join(), 'UTF-8')
+            artifacts
+        }
+        def differences = []
+        paths.each { path ->
+            def (left, right) = outputs.collect { it[path] }
+            if (Files.mismatch(left.toPath(), right.toPath()) != -1L) {
+                differences << "$path differs"
+                if (path.endsWith('.jar')) {
+                    def a = entries(left)
+                    def b = entries(right)
+                    def changed = (a.keySet() + b.keySet()).findAll { a[it] != b[it] }
+                    differences.addAll(changed ?: ['Archive ordering, compression or metadata differs'])
+                }
+            }
+        }
+        new File(report, 'differences.txt').setText(differences.join('\n'), 'UTF-8')
+        def summary = differences ? "Builds differ. See $report/differences.txt" : "Reproducible: ${paths.join(', ')}"
+        new File(report, 'summary.txt').setText(summary + '\n', 'UTF-8')
+        if (differences) throw new GradleException(summary)
+        logger.lifecycle(summary)
+    }
+}
