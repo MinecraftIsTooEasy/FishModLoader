@@ -12,6 +12,8 @@ def distribution = layout.buildDirectory.dir('distributions')
 def publicationFiles = [
         (base + '.jar'): tasks.named('shadowJar', Jar).flatMap { it.archiveFile },
         (base + '-sources.jar'): tasks.named('loaderSourcesJar', Jar).flatMap { it.archiveFile },
+        (base + '-lwjgl3.jar'): tasks.named('lwjgl3Jar', Jar).flatMap { it.archiveFile },
+        (base + '-lwjgl3-sources.jar'): tasks.named('lwjgl3SourcesJar', Jar).flatMap { it.archiveFile },
         (base + '.pom'): tasks.named('generatePomFileForLoaderPublication').map { it.destination }
 ]
 
@@ -57,7 +59,7 @@ def verify = tasks.register('verifyChecksums') {
         if (new File(dir, 'SHA256SUMS').getText('UTF-8') != lines.join()) {
             throw new GradleException('Unexpected SHA256SUMS contents')
         }
-        logger.lifecycle("Verified SHA-256 for $base and its sources and POM")
+        logger.lifecycle("Verified SHA-256 for all ${publicationFiles.size()} Maven files of $base")
     }
 }
 
@@ -99,7 +101,7 @@ def entries = { File jar ->
 
 tasks.register('checkReproducibility') {
     group = 'verification'
-    description = 'Compare two isolated builds of the loader, bundled JAR, sources and POM.'
+    description = 'Compare two isolated builds of the loader and all Maven artifacts.'
     dependsOn builds
     def reports = layout.buildDirectory.dir('reports/reproducibility')
     doLast {

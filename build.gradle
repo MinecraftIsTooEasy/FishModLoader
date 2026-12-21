@@ -120,6 +120,8 @@ mitePatcher {
     tools.from(configurations.miteTools)
 }
 
+ext.lwjgl3Platforms = ['windows', 'windows-arm64', 'linux', 'linux-arm64', 'macos', 'macos-arm64']
+
 dependencies {
     miteInstaller variantOf(libs.miteInstaller) { artifactType('zip') }
 
@@ -161,7 +163,7 @@ dependencies {
     ['lwjgl', 'lwjgl-sdl', 'lwjgl-opengl', 'lwjgl-openal'].each { module ->
         def coordinate = "org.lwjgl:${module}:${libs.versions.lwjgl3.get()}"
         lwjgl3Implementation coordinate
-        ['windows', 'windows-arm64', 'linux', 'linux-arm64', 'macos', 'macos-arm64'].each { platform ->
+        lwjgl3Platforms.each { platform ->
             lwjgl3Natives("${coordinate}:natives-${platform}") { transitive = false }
         }
     }
@@ -280,5 +282,6 @@ tasks.register('shadowJar', Jar) {
 }
 
 apply from: 'tasks.gradle'
+apply from: 'gradle/runtime-metadata.gradle'
 apply from: 'publishing.gradle'
 apply from: 'reproducibility.gradle'

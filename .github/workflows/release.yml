@@ -78,4 +78,5 @@ jobs:
           base="FishLoader-$VERSION"
           mvn -B -ntp -s "$RUNNER_TEMP/settings.xml" org.apache.maven.plugins:maven-deploy-plugin:3.1.4:deploy-file \
             -DrepositoryId=moddedmite -Durl=https://maven.limingzxc.top/repository/maven-releases/ \
-            -Dfile="$base.jar" -Dsources="$base-sources.jar" -DpomFile="$base.pom"
+            -Dfile="$base.jar" -Dsources="$base-sources.jar" -DpomFile="$base.pom" \
+            -Dfiles="$base-lwjgl3.jar,$base-lwjgl3-sources.jar" -Dclassifiers=lwjgl3,lwjgl3-sources -Dtypes=jar,jar

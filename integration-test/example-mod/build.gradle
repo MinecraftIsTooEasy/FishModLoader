@@ -1,3 +1,6 @@
+import groovy.json.JsonSlurper
+import java.util.jar.JarFile
+
 plugins {
     id 'java'
     alias(libs.plugins.mitePatcher)
@@ -34,6 +37,8 @@ repositories {
 sourceSets { probe }
 configurations {
     loader
+    clientGraphics { transitive = false }
+    bridgeSources { transitive = false }
     implementation.extendsFrom loader
     probeImplementation.extendsFrom loader
 }
@@ -41,9 +46,22 @@ configurations {
 def namedGame = tasks.named('prepareMite').flatMap { it.outputJar }
 dependencies {
     loader "org.moddedmite:FishLoader:$loaderVersion"
+    bridgeSources "org.moddedmite:FishLoader:${loaderVersion}:lwjgl3-sources"
     miteInstaller variantOf(libs.miteInstaller) { artifactType('zip') }
     compileOnly files(tasks.named('applyAccessWidener').flatMap { it.outputJar })
     probeRuntimeOnly files(namedGame)
+}
+
+// Consume the classifier named by the published loader, without using the producer's build outputs.
+configurations.clientGraphics.defaultDependencies { deps ->
+    new JarFile(configurations.loader.singleFile).withCloseable { jar ->
+        def metadata = jar.getJarEntry('META-INF/fishloader/runtime.json')
+        def runtime = jar.getInputStream(metadata).withCloseable { new JsonSlurper().parse(it, 'UTF-8') }
+        assert runtime.schemaVersion == 1 && runtime.loaderVersion == loaderVersion
+        assert runtime.lwjgl3.compatibility == "org.moddedmite:FishLoader:${loaderVersion}:lwjgl3"
+        deps.add(project.dependencies.create(runtime.lwjgl3.compatibility))
+        runtime.lwjgl3.libraries.each { deps.add(project.dependencies.create(it)) }
+    }
 }
 
 // Use the published loader for the transformation tools and both sets of rules.
@@ -65,6 +83,16 @@ mitePatcher {
         def mod = tasks.named('jar').flatMap { it.archiveFile }
         inputs.file(mod)
         classpath = sourceSets.probe.runtimeClasspath
+        if (side == 'client') {
+            classpath configurations.clientGraphics
+            systemProperty 'fish.lwjgl3', 'true'
+            inputs.files(configurations.bridgeSources)
+            doFirst {
+                new JarFile(configurations.bridgeSources.singleFile).withCloseable { archive ->
+                    assert archive.getJarEntry('org/lwjglx/opengl/Display.java')
+                }
+            }
+        }
         mainClass = 'probe.Launcher'
         workingDir = layout.buildDirectory.dir("run/$side").get().asFile
         systemProperty 'java.awt.headless', 'true'

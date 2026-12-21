@@ -109,9 +109,12 @@ tasks.register('runClient', JavaExec) {
 }
 
 // The old bindings and their natives must never share the new client's classpath.
-def clientLibraries = launchLibraries.incoming.artifactView {
-    componentFilter { id -> !(id.group in ['org.lwjgl.lwjgl', 'net.java.jinput']) }
-}.files
+ext.lwjgl3ClientArtifacts = { configuration ->
+    configuration.incoming.artifactView {
+        componentFilter { id -> !(id.group in ['org.lwjgl.lwjgl', 'net.java.jinput']) }
+    }
+}
+def clientLibraries = lwjgl3ClientArtifacts(launchLibraries).files
 def osName = providers.systemProperty('os.name').get().toLowerCase(Locale.ROOT)
 def arch = providers.systemProperty('os.arch').get()
 def platform = osName.startsWith('mac') ? 'macos' : osName.startsWith('windows') ? 'windows' : 'linux'
