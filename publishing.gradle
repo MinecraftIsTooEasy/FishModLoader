@@ -1,0 +1,95 @@
+import groovy.xml.XmlSlurper
+import java.util.jar.JarFile
+
+def loaderSources = tasks.register('loaderSourcesJar', Jar) {
+    group = 'build'
+    archiveClassifier = 'sources'
+    from sourceSets.main.java
+    from sourceSets.bootstrap.java
+}
+
+def bundle = tasks.named('shadowJar', Jar)
+def repositoryUser = providers.environmentVariable('MAVEN_USERNAME')
+def repositoryPassword = providers.environmentVariable('MAVEN_PASSWORD')
+
+publishing {
+    publications {
+        loader(MavenPublication) {
+            // Publish only the self-contained loader. The Java component also has game inputs.
+            artifact(bundle) { classifier = null }
+            artifact(loaderSources)
+            pom {
+                name = 'FishLoader'
+                description = 'Mixin-based mod loader for Minecraft 1.6.4-MITE R196'
+                url = 'https://github.com/MinecraftIsTooEasy/FishModLoader'
+            }
+        }
+    }
+    repositories {
+        maven {
+            name = 'ModdedMITE'
+            url = 'https://maven.limingzxc.top/repository/maven-releases/'
+            credentials {
+                username = repositoryUser.orNull
+                password = repositoryPassword.orNull
+            }
+        }
+    }
+}
+
+def checkPublication = tasks.register('checkPublication') {
+    group = 'verification'
+    description = 'Verify the Maven coordinates, bundled loader, version and Java sources.'
+    dependsOn 'checkDistribution'
+    def pomTask = tasks.named('generatePomFileForLoaderPublication')
+    def expectedVersion = project.version.toString()
+    def artifacts = project.publishing.publications.loader.artifacts
+    inputs.files(pomTask, bundle, loaderSources)
+    doLast {
+        def pom = new XmlSlurper().parse(pomTask.get().destination)
+        if (pom.groupId.text() != 'org.moddedmite' || pom.artifactId.text() != 'FishLoader' ||
+                pom.version.text() != expectedVersion || !pom.dependencies.isEmpty()) {
+            throw new GradleException('Unexpected FishLoader coordinates or dependencies in the generated POM')
+        }
+        def jar = bundle.get().archiveFile.get().asFile
+        def sources = loaderSources.get().archiveFile.get().asFile
+        if (artifacts.size() != 2 || artifacts.find { !it.classifier }?.file != jar ||
+                artifacts.find { it.classifier == 'sources' }?.file != sources) {
+            throw new GradleException('Expected the bundled loader as the main artifact and one sources JAR')
+        }
+        def constants = 'net.xiaoyu233.fml.util.Constants'
+        new URLClassLoader([jar.toURI().toURL()] as URL[], ClassLoader.getPlatformClassLoader()).withCloseable { loader ->
+            if (loader.loadClass(constants).getField('VERSION').get(null) != expectedVersion) {
+                throw new GradleException('Packaged FishLoader version differs from the POM')
+            }
+        }
+        new JarFile(sources).withCloseable { archive ->
+            def names = new HashSet<String>()
+            archive.entries().each { entry ->
+                def path = entry.name
+                if (entry.directory || path == 'META-INF/MANIFEST.MF') return
+                if (!names.add(path) || !path.endsWith('.java') || path.startsWith('net/minecraft/') ||
+                        path.startsWith('smoke/') || !path.contains('/')) {
+                    throw new GradleException("Unexpected source entry: $path")
+                }
+            }
+            if (!names.containsAll(['net/xiaoyu233/fml/FishLoader.java', 'net/xiaoyu233/fml/util/BuildVersion.java',
+                                    'net/xiaoyu233/fml/relaunch/Bootstrap.java'])) {
+                throw new GradleException('Incomplete FishLoader sources')
+            }
+        }
+        logger.lifecycle("Verified org.moddedmite:FishLoader:$expectedVersion and sources")
+    }
+}
+
+tasks.withType(PublishToMavenLocal).configureEach {
+    dependsOn checkPublication
+}
+tasks.withType(PublishToMavenRepository).configureEach {
+    dependsOn checkPublication
+    doFirst {
+        if (!repositoryUser.orNull?.trim() || !repositoryPassword.orNull?.trim()) {
+            throw new GradleException('Set MAVEN_USERNAME and MAVEN_PASSWORD to publish to ModdedMITE')
+        }
+    }
+}

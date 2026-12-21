@@ -1,5 +1,6 @@
 plugins {
     id 'java'
+    id 'maven-publish'
     alias(libs.plugins.mitePatcher)
 }
 
@@ -221,3 +222,4 @@ tasks.register('shadowJar', Jar) {
 }
 
 apply from: 'tasks.gradle'
+apply from: 'publishing.gradle'

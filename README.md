@@ -10,7 +10,7 @@ Use JDK 25. Gradle resolves the `dev.mite.patcher` plugin (1.1.0) and the R196 i
 bash gradlew -PmiteAutoDownload=true verifyMite build shadowJar smokeClient smokeServer
 ```
 
-If the vanilla client is in the launcher cache, omit `-PmiteAutoDownload=true`. For a build without launch checks, run `bash gradlew verifyMite build shadowJar` with the cached client. The bundled loader is written to `build/libs/FishLoader-4.1.1-all.jar`.
+If the vanilla client is in the launcher cache, omit `-PmiteAutoDownload=true`. For a build without launch checks, run `bash gradlew verifyMite build shadowJar` with the cached client. The bundled loader is written to `build/libs/FishLoader-<version>-all.jar`.
 
 Gradle downloads `org.moddedmite:mite-installer:1.6.4-R196@zip` directly without an installer POM. The plugin checks the complete Maven ZIP against SHA-256 `fb7ad265d05749e0cd1e54938f6c36ecbe9ea1d4d90d4a04c519615e1e0218c3`, then reads and verifies the 1,186 patch classes. It never runs the installer or adds it to the runtime classpath.
 
@@ -27,13 +27,27 @@ The plugin provides all four game preparation tasks. FishLoader supplies the Tin
 
 Keep patches, generated game files and working directories private. Only the loader archives in `build/libs/` are intended for distribution.
 
+## Maven publication
+
+Set the loader version in `gradle.properties`. Gradle generates the compile-time value used by `Constants.VERSION`. Manage dependency and patcher plugin versions in `gradle/libs.versions.toml`.
+
+Run `bash gradlew -PmiteAutoDownload=true checkPublication` to verify the distribution, Maven coordinates, packaged version, POM and Java sources without uploading anything. To test publication in an isolated local repository, run
+
+```sh
+bash gradlew -PmiteAutoDownload=true -Dmaven.repo.local="$PWD/build/test-maven" publishToMavenLocal
+```
+
+The main artifact at `org.moddedmite:FishLoader:<version>` contains the bundled loader without an `all` classifier. The `sources` artifact includes loader and bootstrap sources. The POM declares no transitive dependencies. Mod projects supply their own game and launch libraries.
+
+For an authorized release, set `MAVEN_USERNAME` and `MAVEN_PASSWORD` in the environment and run `bash gradlew -PmiteAutoDownload=true publish`. This uploads to the ModdedMITE releases repository. Both local and remote publication require `checkPublication`, which includes `checkDistribution`.
+
 ## Continuous integration
 
 [FishLoader CI](.github/workflows/ci.yml) runs on pushes and pull requests to `master`, and on manual dispatch. To reproduce its checks on JDK 25, run the following command.
 
 ```sh
 bash gradlew --no-daemon --stacktrace --continue -PmiteAutoDownload=true \
-  verifyMite build shadowJar checkDistribution checkLaunchClasspath checkMixins \
+  verifyMite build shadowJar checkPublication checkLaunchClasspath checkMixins \
   smokeClient smokeServer smokeJarServer smokeDiscovery \
   smokeRegistration smokeResources smokeStorage smokeJavaCompatibility
 ```

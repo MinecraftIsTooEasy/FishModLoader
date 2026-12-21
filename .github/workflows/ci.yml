@@ -36,7 +36,7 @@ jobs:
         id: build
         run: |
           bash gradlew --no-daemon --stacktrace --continue -PmiteAutoDownload=true \
-            verifyMite build shadowJar checkDistribution checkLaunchClasspath checkMixins \
+            verifyMite build shadowJar checkPublication checkLaunchClasspath checkMixins \
             smokeClient smokeServer smokeJarServer smokeDiscovery \
             smokeRegistration smokeResources smokeStorage smokeJavaCompatibility
           jars=(build/libs/FishLoader-*-all.jar)
