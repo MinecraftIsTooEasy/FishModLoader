@@ -1,8 +1,7 @@
 name: Publish FishLoader to Maven
 
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,7 +13,6 @@ concurrency:
 
 jobs:
   validate:
-    if: "!github.event.deleted"
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -29,8 +27,8 @@ jobs:
         id: tag
         run: |
           version=$(sed -n 's/^version=//p' gradle.properties)
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || "$GITHUB_REF_NAME" != "v$version" ]]; then
-            echo "::error::Expected vX.Y.Z matching gradle.properties"
+          if [[ "$GITHUB_REF_TYPE" != tag || ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Manually run this workflow on a vX.Y.Z tag matching gradle.properties"
             exit 1
           fi
           git merge-base --is-ancestor HEAD origin/master

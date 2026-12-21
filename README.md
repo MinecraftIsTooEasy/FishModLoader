@@ -41,17 +41,17 @@ The main artifact at `org.moddedmite:FishLoader:<version>` contains the bundled 
 
 For an authorized release, set `MAVEN_USERNAME` and `MAVEN_PASSWORD` in the environment and run `bash gradlew -PmiteAutoDownload=true publish`. This uploads to the ModdedMITE releases repository. Both local and remote publication require `checkPublication`, which includes `checkDistribution`.
 
-## Tag-triggered Maven publication
+## Manual Maven publication with GitHub Actions
 
-The [Maven workflow](.github/workflows/release.yml) accepts stable tags such as `v4.1.1`. The tag must match `version` in `gradle.properties` and point to a commit reachable from `master`. Use a fresh version for every release.
+The [Maven workflow](.github/workflows/release.yml) runs only on manual dispatch. Pushing a branch or tag never starts Maven publication. Select a stable tag such as `v4.1.1`. The tag must match `version` in `gradle.properties` and point to a commit reachable from `master`. Use a fresh version for every release.
 
-Before the first automated Maven deployment, configure the repository on GitHub.
+Before the first manual GitHub Actions deployment, configure the repository on GitHub.
 
 1. Create the `maven-release` environment under Settings → Environments. Enable **Required reviewers** and select a maintainer or team. The workflow checks for at least one configured reviewer.
 2. Add `MAVEN_USERNAME` and `MAVEN_PASSWORD` as environment secrets with deployment access to the ModdedMITE releases repository.
 3. Restrict deployments to release tags matching `v*` and use a tag ruleset to limit who can create, move or delete release tags.
 
-Push a matching tag after the release commit reaches `master`. The workflow runs the full CI suite and tests the local Maven publication with the example mod. Review the commit and SHA-256 checksums in the run summary before approving the deployment. The candidate expires after seven days.
+After the release commit reaches `master`, push the matching tag. To start publication, manually dispatch **Publish FishLoader to Maven** on that tag. For example, run `gh workflow run release.yml --ref v4.1.1` from this repository. The workflow runs the full CI suite and tests the local Maven publication with the example mod. Review the commit and SHA-256 checksums in the run summary before approving the deployment. The candidate expires after seven days.
 
 After approval, Maven deploys the verified JAR, sources and POM without rebuilding. The workflow ends after Maven deployment. Use either this workflow or the manual Gradle command for each version. If Maven fails partway through, check the remote repository for partial uploads before retrying.
 
