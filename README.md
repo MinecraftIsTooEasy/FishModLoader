@@ -47,10 +47,14 @@ For an authorized release, set `MAVEN_USERNAME` and `MAVEN_PASSWORD` in the envi
 
 ```sh
 bash gradlew --no-daemon --stacktrace --continue -PmiteAutoDownload=true \
+  -Dmaven.repo.local="$PWD/build/test-maven" publishToMavenLocal \
   verifyMite build shadowJar checkPublication checkLaunchClasspath checkMixins \
   smokeClient smokeServer smokeJarServer smokeDiscovery \
   smokeRegistration smokeResources smokeStorage smokeJavaCompatibility
+bash gradlew --no-daemon --stacktrace --continue -p integration-test/example-mod -PmiteAutoDownload=true check
 ```
+
+The [example mod](integration-test/example-mod) is a separate Gradle build. It shares the version catalog and loader version with this checkout. Only `build/test-maven` can supply FishLoader. The example extracts mappings and access rules from the published JAR and runs MITE Patcher in its own build directory. Its headless client and server load the packaged mod through `fish.mod.json`, check the legacy loader alias and execute a Mixin that redirects a resource lookup to a bundled asset. The client also checks automatic namespace registration. Run the local publication command again after changing the loader.
 
 `checkDistribution` inspects the bundled loader for nested archives, game classes and resources. It compares file contents with all three generated game JARs to catch renamed files. The smoke tests cover both headless launches and selected Mixin transformations. The Java compatibility check inspects bytecode on JDK 25. Legacy JVM probes require separately configured runtimes.
 
@@ -119,7 +123,7 @@ Paths are relative to `config/`. Dots in a key create nested groups. Use `ValueC
 
 ## Client resources
 
-FishLoader registers each loaded mod's primary ID before pre-launch. Use `ModResourceManager.addResourcePackDomain("extra")` for additional namespaces before resource reload. Every registered namespace supports both `assets/<namespace>/lang/en_US.lang` and `assets/<namespace>/lang/en_US.json`. The deprecated `ableToJsonLang` method still registers the domain.
+On the client, FishLoader registers each loaded mod's primary ID before pre-launch. Use `ModResourceManager.addResourcePackDomain("extra")` for additional namespaces before resource reload. Every registered namespace supports both `assets/<namespace>/lang/en_US.lang` and `assets/<namespace>/lang/en_US.json`. The deprecated `ableToJsonLang` method still registers the domain.
 
 Mod resources join the game's pack stack immediately after the default pack in resolved mod order. For each language the loader delivers `LanguageResourceReloadEvent` once, then applies packs in order. Within a pack JSON overrides legacy translations. Later packs can override earlier translations in either format. The selected language overrides the fallback language. A malformed translation file is skipped with a warning.
 

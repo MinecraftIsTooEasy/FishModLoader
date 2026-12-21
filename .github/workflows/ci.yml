@@ -36,6 +36,7 @@ jobs:
         id: build
         run: |
           bash gradlew --no-daemon --stacktrace --continue -PmiteAutoDownload=true \
+            -Dmaven.repo.local="$PWD/build/test-maven" publishToMavenLocal \
             verifyMite build shadowJar checkPublication checkLaunchClasspath checkMixins \
             smokeClient smokeServer smokeJarServer smokeDiscovery \
             smokeRegistration smokeResources smokeStorage smokeJavaCompatibility
@@ -45,6 +46,9 @@ jobs:
             exit 1
           fi
           echo "jar=${jars[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Compile and launch the example mod against the local Maven publication
+        run: bash gradlew --no-daemon --stacktrace --continue -p integration-test/example-mod -PmiteAutoDownload=true check
 
       - name: Summarize built-in Mixin checks
         if: always()

@@ -1,0 +1,77 @@
+plugins {
+    id 'java'
+    alias(libs.plugins.mitePatcher)
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+def loaderProperties = new Properties()
+file('../../gradle.properties').withInputStream { loaderProperties.load(it) }
+def loaderVersion = loaderProperties.getProperty('version')
+
+repositories {
+    exclusiveContent {
+        forRepository {
+            maven {
+                url = uri('../../build/test-maven')
+                metadataSources { mavenPom() }
+            }
+        }
+        filter { includeModule 'org.moddedmite', 'FishLoader' }
+    }
+    exclusiveContent {
+        forRepository {
+            maven {
+                url = 'https://maven.limingzxc.top/repository/maven-releases/'
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeModule 'org.moddedmite', 'mite-installer' }
+    }
+    mavenCentral()
+}
+
+sourceSets { probe }
+configurations {
+    loader
+    implementation.extendsFrom loader
+    probeImplementation.extendsFrom loader
+}
+
+def namedGame = tasks.named('prepareMite').flatMap { it.outputJar }
+dependencies {
+    loader "org.moddedmite:FishLoader:$loaderVersion"
+    miteInstaller variantOf(libs.miteInstaller) { artifactType('zip') }
+    compileOnly files(tasks.named('applyAccessWidener').flatMap { it.outputJar })
+    probeRuntimeOnly files(namedGame)
+}
+
+// Use the published loader for the transformation tools and both sets of rules.
+def rules = tasks.register('extractLoaderRules', Sync) {
+    from({ zipTree(configurations.loader.singleFile) }) {
+        include 'mappings.tiny', 'fishmodloader.accesswidener'
+    }
+    into layout.buildDirectory.dir('rules')
+}
+mitePatcher {
+    tools.from(configurations.loader)
+    mappings = layout.file(rules.map { new File(it.destinationDir, 'mappings.tiny') })
+    accessWidener = layout.file(rules.map { new File(it.destinationDir, 'fishmodloader.accesswidener') })
+}
+
+['client', 'server'].each { side ->
+    def launch = tasks.register("check${side.capitalize()}", JavaExec) {
+        group = 'verification'
+        def mod = tasks.named('jar').flatMap { it.archiveFile }
+        inputs.file(mod)
+        classpath = sourceSets.probe.runtimeClasspath
+        mainClass = 'probe.Launcher'
+        workingDir = layout.buildDirectory.dir("run/$side").get().asFile
+        systemProperty 'java.awt.headless', 'true'
+        systemProperty 'minecraft.path', namedGame.get().asFile.absolutePath
+        systemProperty 'fabric.addMods', mod.get().asFile.absolutePath
+        args side, loaderVersion
+        doFirst { workingDir.mkdirs() }
+    }
+    tasks.named('check') { dependsOn launch, 'verifyMite' }
+}
