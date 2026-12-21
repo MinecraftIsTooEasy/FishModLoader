@@ -2,7 +2,6 @@ package smoke;
 
 import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.Subscribe;
-import com.google.common.eventbus.SubscriberExceptionHandler;
 import net.xiaoyu233.fml.reload.event.BlockRegistryEvent;
 import net.xiaoyu233.fml.reload.event.EntityRegisterEvent;
 import net.xiaoyu233.fml.reload.event.ItemRegistryEvent;
@@ -56,10 +55,11 @@ public final class RegistrationProbe {
         }
     }
 
-    static void verify(boolean ric) throws ReflectiveOperationException {
-        // Completing synthetic registrations must not finalize the game's event bus.
-        EventBus bus = MITEEvents.MITE_EVENT_BUS.getClass()
-                .getConstructor(SubscriberExceptionHandler.class).newInstance(MITEEvents.handler);
+    static void verify() {
+        verify(new EventBus(MITEEvents.handler), null);
+    }
+
+    static void verify(EventBus bus, Runnable completeBootstrap) {
         var early = new RegistrationProbe();
         var late = new RegistrationProbe();
         bus.register(early);
@@ -67,15 +67,14 @@ public final class RegistrationProbe {
         bus.post(new BlockRegistryEvent());
         bus.post(new ItemRegistryEvent());
         bus.register(late);
-        if (ric) {
-            var complete = bus.getClass().getMethod("completeBootstrap");
-            complete.invoke(bus);
-            complete.invoke(bus);
+        if (completeBootstrap != null) {
+            completeBootstrap.run();
+            completeBootstrap.run();
         }
         bus.post(new BlockRegistryEvent());
         bus.unregister(early);
         bus.unregister(late);
-        var expectedLate = ric ? List.of("items", "blocks", "blocks") : List.of("blocks");
+        var expectedLate = completeBootstrap != null ? List.of("items", "blocks", "blocks") : List.of("blocks");
         if (!early.received.equals(List.of("blocks", "items", "blocks")) || !late.received.equals(expectedLate)) {
             throw new AssertionError("Incorrect event delivery: early=" + early.received + ", late=" + late.received);
         }

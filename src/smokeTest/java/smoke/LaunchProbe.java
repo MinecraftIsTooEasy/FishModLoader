@@ -64,23 +64,21 @@ public final class LaunchProbe {
                 load("net.minecraft.FontRenderer");
             }
 
-            boolean ric = !FishLoader.hasMod("fishloader_lifecycle_probe");
-            if (ric) {
-                if (!FishLoader.hasMod("rusted_iron_core") || !FishLoader.hasEntrypoints("registry")
-                        || load("huix.glacier.api.registry.sync.RegistryHelperImpl").getField("registriesGetter").get(null) == null) {
-                    throw new AssertionError("RIC discovery or preLaunch failed");
+            if (FishLoader.hasMod("fishloader_lifecycle_probe")) {
+                LifecycleProbe.verify(side);
+                RegistrationProbe.verify();
+                if (FishLoader.isServer()) RecipeProbe.verify();
+            } else {
+                if (!FishLoader.hasMod("rusted_iron_core") || !FishLoader.hasEntrypoints("registry")) {
+                    throw new AssertionError("RIC discovery failed");
                 }
                 checkMixin("net.minecraft.CreativeTabs", "huix.glacier.api.extension.creativetab.ICreativeTabs");
                 checkMixin("net.minecraft.ServerPlayer", "moddedmite.rustedironcore.api.player.ServerPlayerAPI");
                 if (!FishLoader.isServer()) {
                     checkMixin("net.minecraft.EntityClientPlayerMP", "moddedmite.rustedironcore.api.player.ClientPlayerAPI");
                 }
-            } else {
-                LifecycleProbe.verify(side);
+                load("smoke.RicProbe").asSubclass(Runnable.class).getConstructor().newInstance().run();
             }
-            RegistrationProbe.verify(ric);
-            if (ric) RicProbe.verify();
-            else if (FishLoader.isServer()) RecipeProbe.verify();
 
             System.out.println("Launch probe passed on " + side + " " + FishLoader.getModsJson());
             Launch.blackboard.put("probe.completed", side);

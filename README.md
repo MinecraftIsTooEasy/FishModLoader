@@ -25,6 +25,8 @@ bash gradlew smokeClient smokeServer -PricJar=/path/to/ric.jar -PricPreload=fals
 
 The probes call RIC's startup hooks around the loader's entrypoints. They check registration order, client resources, the enchantment book list and recipe indexes. With preloading enabled, the probes access the registries early to verify event replay for late listeners. With preloading disabled, listeners receive events during game initialization. Each mode has its own configuration under `build/smoke`.
 
+Only the optional tests in `src/smokeTest/ric` compile against the supplied RIC JAR. One test replaces a FishLoader recipe through RIC's crafting event and checks that the crafting list and the output item point to the same replacement. If an older RIC build reports `15 feathers: recipes=1, indexed=2` with preloading disabled, its item index still contains the removed recipe.
+
 Run `bash gradlew smokeJarServer` to exercise the standalone `JarMain` path using a copy of the local game JAR. A test mod stops that JVM at pre-launch. All probes use separate directories under `build/smoke`.
 
 The standalone loader's server probe also checks enchantments, recipe removal, replacement and the per-item recipe index. Run `bash gradlew smokeStorage` to test configuration migration, editor saves and cache invalidation with isolated fixtures. This test deliberately truncates a test JAR to verify recovery.

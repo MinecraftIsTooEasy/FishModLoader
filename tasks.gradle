@@ -209,6 +209,10 @@ tasks.register('copyLogConfig', Copy) {
 sourceSets {
     smokeTest {
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        if (project.hasProperty('ricJar')) {
+            java.srcDir 'src/smokeTest/ric'
+            compileClasspath += files(project.property('ricJar'))
+        }
     }
 }
 
