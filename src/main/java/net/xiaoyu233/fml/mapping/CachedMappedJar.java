@@ -62,9 +62,11 @@ public class CachedMappedJar {
     }
 
     public Path ensureJarMapped() {
-        try {
+        try (InputStream tools = CachedMappedJar.class.getResourceAsStream("remap-tools.txt")) {
+            if (tools == null) throw new IOException("Missing remap-tools.txt");
             var sourceHash = com.google.common.io.Files.asByteSource(jarSource.toFile()).hash(Hashing.sha256());
             var key = Hashing.sha256().newHasher().putBytes(sourceHash.asBytes())
+                    .putBytes(Hashing.sha256().hashBytes(tools.readAllBytes()).asBytes())
                     .putUnencodedChars(fingerprint).hash();
             Path mappedJar = cacheDir.resolve("minecraft-" + Constants.VERSION + "-" + key + ".jar");
             if (isUsable(mappedJar)) {

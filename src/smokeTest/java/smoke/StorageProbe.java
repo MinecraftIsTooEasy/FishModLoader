@@ -157,6 +157,15 @@ public final class StorageProbe {
     }
 
     private static void checkCache() throws IOException {
+        try (var resource = CachedMappedJar.class.getResourceAsStream("remap-tools.txt")) {
+            if (resource == null) throw new AssertionError("Missing remap tool versions");
+            String tools = new String(resource.readAllBytes(), StandardCharsets.UTF_8);
+            for (String module : List.of("net.fabricmc:tiny-remapper:", "net.fabricmc:mapping-io:", "org.ow2.asm:asm:")) {
+                if (tools.lines().noneMatch(line -> line.startsWith(module) && line.length() > module.length())) {
+                    throw new AssertionError("Missing tool version for " + module);
+                }
+            }
+        }
         Path source = Path.of("example.jar");
         writeSource(source, 1);
         Path tiny = tinyMap(source, "TinyA");

@@ -1,5 +1,11 @@
 # FishLoader
 
+### v4.0.1
+* 更新 Gson 至 2.15.0、Guava 至 33.8.0-jre、Log4j 至 2.25.6、Commons Lang 至 3.22.0，移除未使用的 Fastutil 编译依赖。
+* 统一 ASM 各模块至 9.11.1，更新 Tiny Remapper 至 0.15.0、Mapping IO 至 0.9.2。
+* 映射缓存纳入打包时解析到的工具版本。升级工具后首次启动重新映射，后续启动复用缓存。
+* Gradle 项目组名改为 `org.moddedmite`，Java 包名保持不变。
+
 ### v4.0.0
 * 修复旧版 Java 直接运行 JAR 时提前抛出字节码版本异常的问题。客户端、服务端、独立服务端和 JAR 入口均先检查 Java 25 要求。
 * 新增启动耗时报告，默认关闭。可在配置中启用 `Debug.profileStartup`，也可使用 JVM 参数 `-Dfishloader.profileStartup=true`。新增 `benchmarkStartup` 和 `smokeJavaCompatibility` 验证任务。
