@@ -136,7 +136,7 @@ Run `bash gradlew smokeRegistration` to exercise early registration, custom entr
 Run `bash gradlew smokeClient smokeServer` to check both sides without opening a window or starting a world.
 Without RIC, a test mod checks config loading and the common and side-specific entrypoints.
 
-Both probes serialize and read the game's login packet in memory. They compare the bytes against the original MITE and FishModLoader format and check version mismatches, missing and extra mods, the `allowClientMods` setting and malformed data. These checks do not open a multiplayer connection.
+Both probes serialize and read the game's login packet in memory. They compare the bytes against the original MITE and FishModLoader format and check version mismatches, missing and extra mods, the `allowClientMods` setting and malformed data. They also use the packet as sample data to check the game's encrypted input and output streams against Java's AES/CFB8 implementation. These checks do not open a multiplayer connection.
 
 To test RustedIronCore, build its JAR first and run both initialization modes.
 

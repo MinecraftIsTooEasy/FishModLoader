@@ -3,12 +3,15 @@ package smoke;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.VersionParsingException;
 import net.fabricmc.loader.api.metadata.ModEnvironment;
+import net.minecraft.CryptManager;
 import net.minecraft.Packet2ClientProtocol;
 import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.network.FMLClientProtocol;
 import net.xiaoyu233.fml.network.LoginModCheck;
 import net.xiaoyu233.fml.util.RemoteModInfo;
 
+import javax.crypto.Cipher;
+import javax.crypto.spec.IvParameterSpec;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -22,6 +25,24 @@ final class LoginProbe {
         checkRoundTrip();
         checkMatching();
         checkInvalidPackets();
+    }
+
+    private static void checkEncryptedStream(byte[] packet) throws Exception {
+        var key = CryptManager.createNewSharedKey();
+        var bytes = new ByteArrayOutputStream();
+        try (var out = CryptManager.encryptOuputStream(key, bytes)) {
+            out.write(packet, 0, 1);
+            out.flush();
+            out.write(packet, 1, packet.length - 1);
+        }
+        // Compare with the Java provider so a matching change on both sides cannot hide a wire change.
+        var reference = Cipher.getInstance("AES/CFB8/NoPadding");
+        reference.init(Cipher.ENCRYPT_MODE, key, new IvParameterSpec(key.getEncoded()));
+        byte[] encrypted = reference.doFinal(packet);
+        if (!Arrays.equals(encrypted, bytes.toByteArray())) throw new AssertionError("Encrypted wire format changed");
+        try (var in = CryptManager.decryptInputStream(key, new ByteArrayInputStream(encrypted))) {
+            if (!Arrays.equals(packet, in.readAllBytes())) throw new AssertionError("Encrypted input mismatch");
+        }
     }
 
     private static void checkRoundTrip() throws Exception {
@@ -43,6 +64,7 @@ final class LoginProbe {
             throw new AssertionError("Login wire format changed");
         }
 
+        checkEncryptedStream(expected);
         var inbound = new Packet2ClientProtocol();
         read(inbound, expected);
         var decoded = (FMLClientProtocol) inbound;

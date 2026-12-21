@@ -1,6 +1,8 @@
 # FishLoader
 
 ### v4.0.1
+* 开发环境更新 JNA 和 JNA Platform 至 5.19.1、Bouncy Castle 至 1.87、ICU4J 至 79.1，排除 OSHI 引入的旧版 platform。
+* 客户端和服务端启动检查新增游戏加密流与 Java 标准实现的互操作测试。
 * 开发环境将 LWJGL 更新至 2.9.3、JInput 更新至 2.0.10，提取 Windows、Linux 和 macOS 的对应原生库。Apple Silicon 上的图形客户端仍需通过 Rosetta 使用 x86_64 Java 25。
 * 更新 Gson 至 2.15.0、Guava 至 33.8.0-jre、Log4j 至 2.25.6、Commons Lang 至 3.22.0，移除未使用的 Fastutil 编译依赖。
 * 统一 ASM 各模块至 9.11.1，更新 Tiny Remapper 至 0.15.0、Mapping IO 至 0.9.2。
