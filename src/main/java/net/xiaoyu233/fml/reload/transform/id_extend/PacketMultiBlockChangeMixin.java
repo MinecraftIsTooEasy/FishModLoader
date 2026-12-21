@@ -14,21 +14,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 public class PacketMultiBlockChangeMixin {
     @Shadow private PacketComponentBytes bytes;
 
-//    @ModifyConstant(method = "<init>(II[SILnet/minecraft/World;)V", constant = @Constant(intValue = 5))
-//    private int modifyBlockInterval(int org){
-//        return 6;
-//    }
-//
-//    @ModifyConstant(method = "<init>(II[SILnet/minecraft/World;)V", constant = @Constant(intValue = 4))
-//    private int modifyMetadataOffset(int org){
-//        return 5;
-//    }
-//
-//    @Redirect(method = "<init>(II[SILnet/minecraft/World;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/Chunk;getBlockID(III)I"))
-//    private int modifyBlockIdShift(Chunk chunk, int x, int y, int z){
-//        return chunk.getBlockID(x, y, z) >> 8;
-//    }
-
     @Inject(method = "<init>(II[SILnet/minecraft/World;)V", at = @At("RETURN"))
     public void injectHead(int chunk_x, int chunk_z, short[] local_coords, int num_blocks, World world) {
         Chunk chunk = world.getChunkFromChunkCoords(chunk_x, chunk_z);
@@ -50,6 +35,5 @@ public class PacketMultiBlockChangeMixin {
             bytes[offset + 5] = (byte)metadata;
         }
         this.bytes = new PacketComponentBytes(bytes, ReflectHelper.dyCast(Packet97MultiBlockChange.class,this));
-//        callbackInfo.cancel();
     }
 }
