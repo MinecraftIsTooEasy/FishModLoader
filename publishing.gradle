@@ -9,8 +9,14 @@ def loaderSources = tasks.register('loaderSourcesJar', Jar) {
 }
 
 def bundle = tasks.named('shadowJar', Jar)
-def repositoryUser = providers.environmentVariable('MAVEN_USERNAME')
-def repositoryPassword = providers.environmentVariable('MAVEN_PASSWORD')
+// IDE launches may not inherit the shell environment. Keep username and password together.
+def repositoryUser = providers.environmentVariable('MAVEN_USERNAME').orNull
+def repositoryPassword = providers.environmentVariable('MAVEN_PASSWORD').orNull
+if (!repositoryUser && !repositoryPassword) {
+    repositoryUser = providers.gradleProperty('moddedMiteUsername').orNull
+    repositoryPassword = providers.gradleProperty('moddedMitePassword').orNull
+}
+def hasCredentials = repositoryUser?.trim() && repositoryPassword?.trim()
 
 publishing {
     publications {
@@ -29,9 +35,12 @@ publishing {
         maven {
             name = 'ModdedMITE'
             url = 'https://maven.limingzxc.top/repository/maven-releases/'
-            credentials {
-                username = repositoryUser.orNull
-                password = repositoryPassword.orNull
+            // Gradle validates configured credentials before executing doFirst.
+            if (hasCredentials) {
+                credentials {
+                    username = repositoryUser
+                    password = repositoryPassword
+                }
             }
         }
     }
@@ -88,8 +97,10 @@ tasks.withType(PublishToMavenLocal).configureEach {
 tasks.withType(PublishToMavenRepository).configureEach {
     dependsOn checkPublication
     doFirst {
-        if (!repositoryUser.orNull?.trim() || !repositoryPassword.orNull?.trim()) {
-            throw new GradleException('Set MAVEN_USERNAME and MAVEN_PASSWORD to publish to ModdedMITE')
+        if (!hasCredentials) {
+            throw new GradleException('ModdedMITE requires both MAVEN_USERNAME and MAVEN_PASSWORD in the environment. ' +
+                    'Alternatively, unset both and set moddedMiteUsername and moddedMitePassword in ~/.gradle/gradle.properties. ' +
+                    'For local installation only, use publishToMavenLocal.')
         }
     }
 }

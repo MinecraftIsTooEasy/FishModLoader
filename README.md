@@ -41,6 +41,8 @@ The main artifact at `org.moddedmite:FishLoader:<version>` contains the bundled 
 
 For an authorized release, set `MAVEN_USERNAME` and `MAVEN_PASSWORD` in the environment and run `bash gradlew -PmiteAutoDownload=true publish`. This uploads to the ModdedMITE releases repository. Both local and remote publication require `checkPublication`, which includes `checkDistribution`.
 
+For IDE publishing, set `moddedMiteUsername` and `moddedMitePassword` in your personal `~/.gradle/gradle.properties` and reload the Gradle project. Keep credentials out of the repository. The environment variables take precedence as a pair. Unset both to use the properties file. Local installation with `publishToMavenLocal` needs no credentials.
+
 ## Manual Maven publication with GitHub Actions
 
 The [Maven workflow](.github/workflows/release.yml) runs only on manual dispatch. Pushing a branch or tag never starts Maven publication. Select a stable tag such as `v4.1.1`. The tag must match `version` in `gradle.properties` and point to a commit reachable from `master`. Use a fresh version for every release.
