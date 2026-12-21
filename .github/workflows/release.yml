@@ -1,4 +1,4 @@
-name: FishLoader release
+name: Publish FishLoader to Maven
 
 on:
   push:
@@ -81,23 +81,3 @@ jobs:
           mvn -B -ntp -s "$RUNNER_TEMP/settings.xml" org.apache.maven.plugins:maven-deploy-plugin:3.1.4:deploy-file \
             -DrepositoryId=moddedmite -Durl=https://maven.limingzxc.top/repository/maven-releases/ \
             -Dfile="$base.jar" -Dsources="$base-sources.jar" -DpomFile="$base.pom"
-
-  release:
-    needs: [validate, publish]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - name: Create GitHub Release from the same files
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.validate.outputs.version }}
-        run: |
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
-          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "release-$GITHUB_SHA"
-          sha256sum --check SHA256SUMS
-          base="FishLoader-$VERSION"
-          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
-            --title "FishLoader $VERSION" "$base.jar" "$base-sources.jar" "$base.pom" SHA256SUMS
