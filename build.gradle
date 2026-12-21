@@ -95,11 +95,12 @@ dependencies {
     compileOnly 'org.lwjgl.lwjgl:lwjgl:2.9.0'
     compileOnly 'org.lwjgl.lwjgl:lwjgl_util:2.9.0'
 
-    miteTools 'org.ow2.asm:asm:9.9.1'
-    miteTools 'org.ow2.asm:asm-analysis:9.9.1'
-    miteTools 'org.ow2.asm:asm-commons:9.9.1'
-    miteTools 'org.ow2.asm:asm-util:9.9.1'
-    miteTools 'org.ow2.asm:asm-tree:9.9.1'
+    def asmVersion = '9.11.1'
+    miteTools "org.ow2.asm:asm:$asmVersion"
+    miteTools "org.ow2.asm:asm-analysis:$asmVersion"
+    miteTools "org.ow2.asm:asm-commons:$asmVersion"
+    miteTools "org.ow2.asm:asm-util:$asmVersion"
+    miteTools "org.ow2.asm:asm-tree:$asmVersion"
 
     shaded 'org.ow2.sat4j:org.ow2.sat4j.pb:2.3.6'
     shaded 'org.ow2.sat4j:org.ow2.sat4j.core:2.3.6'
