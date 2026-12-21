@@ -10,7 +10,7 @@ Use JDK 25. Gradle resolves the `dev.mite.patcher` plugin (1.1.0) and the R196 i
 bash gradlew -PmiteAutoDownload=true verifyMite build shadowJar smokeClient smokeServer
 ```
 
-If the vanilla client is in the launcher cache, omit `-PmiteAutoDownload=true`. For a build without launch checks, run `bash gradlew verifyMite build shadowJar` with the cached client. The bundled loader is written to `build/libs/FishLoader-4.0.0-all.jar`.
+If the vanilla client is in the launcher cache, omit `-PmiteAutoDownload=true`. For a build without launch checks, run `bash gradlew verifyMite build shadowJar` with the cached client. The bundled loader is written to `build/libs/FishLoader-4.0.1-all.jar`.
 
 Gradle downloads `org.moddedmite:mite-installer:1.6.4-R196@zip` directly without an installer POM. The plugin checks the complete Maven ZIP against SHA-256 `fb7ad265d05749e0cd1e54938f6c36ecbe9ea1d4d90d4a04c519615e1e0218c3`, then reads and verifies the 1,186 patch classes. It never runs the installer or adds it to the runtime classpath.
 
