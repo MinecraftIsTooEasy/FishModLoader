@@ -4,6 +4,7 @@ plugins {
 
 sourceSets {
     bootstrap
+    buildTools
 }
 
 tasks.named('compileBootstrapJava', JavaCompile) {
@@ -17,6 +18,7 @@ tasks.named('compileJava', JavaCompile) {
 }
 
 java {
+    withSourcesJar()
     toolchain {
         languageVersion = JavaLanguageVersion.of(25)
     }
@@ -61,6 +63,13 @@ ext {
 }
 
 dependencies {
+    buildToolsImplementation 'net.fabricmc:tiny-remapper:0.9.0'
+    buildToolsImplementation 'net.fabricmc:mapping-io:0.7.1'
+    buildToolsImplementation 'org.ow2.asm:asm:9.9.1'
+    buildToolsImplementation 'org.ow2.asm:asm-commons:9.9.1'
+    buildToolsImplementation 'org.ow2.asm:asm-util:9.9.1'
+    buildToolsImplementation 'org.ow2.asm:asm-tree:9.9.1'
+
     implementation sourceSets.bootstrap.output
     implementation files(widenedMinecraftJar) {
         builtBy 'applyAccessWidener'
@@ -126,26 +135,37 @@ tasks.named('jar', Jar) {
     from sourceSets.bootstrap.output
 }
 
+def noticeFiles = ['META-INF/*LICENSE*', 'META-INF/*NOTICE*', 'META-INF/DEPENDENCIES', 'about.html']
+def collectNotices = tasks.register('collectNotices', Sync) {
+    into layout.buildDirectory.dir('notices')
+    configurations.shaded.each { dependency ->
+        from(zipTree(dependency)) {
+            include noticeFiles
+            includeEmptyDirs = false
+            into dependency.name
+        }
+    }
+}
+
 tasks.register('shadowJar', Jar) {
     group = 'fishloader'
 
     archiveClassifier = 'all'
+    from(collectNotices) { into 'META-INF/third-party' }
     from sourceSets.main.output
     from sourceSets.bootstrap.output
 
     from {
         configurations.shaded.collect { it.isDirectory() ? it : zipTree(it) }
     } {
-        duplicatesStrategy = DuplicatesStrategy.WARN
+        duplicatesStrategy = DuplicatesStrategy.FAIL
         exclude 'META-INF/*.SF'
         exclude 'META-INF/*.RSA'
         exclude 'META-INF/*.DSA'
-        exclude 'META-INF/*LICENSE*'
-        exclude 'META-INF/*NOTICE*'
-        exclude 'META-INF/DEPENDENCIES'
+        exclude noticeFiles
+        exclude 'META-INF/MANIFEST.MF'
         exclude 'META-INF/services/javax.annotation.processing.Processor'
         exclude '**/module-info.class'
-        exclude 'about.html'
     }
 
     manifest {
@@ -153,4 +173,10 @@ tasks.register('shadowJar', Jar) {
     }
 }
 
+tasks.named('sourcesJar', Jar) {
+    from sourceSets.bootstrap.allSource
+}
+
+apply from: 'gradle/minecraft.gradle'
 apply from: 'tasks.gradle'
+apply from: 'gradle/release.gradle'

@@ -36,7 +36,7 @@ ext {
     }
 
     runConfig = [
-            localJar: file("libs/1.6.4-MITE.jar"),
+            localJar: namedMinecraftJar.get().asFile,
             nativesDir: nativesDir,
             buildClasspath: buildClasspath,
 
@@ -47,7 +47,7 @@ ext {
                     "-XX:+UnlockExperimentalVMOptions",
                     "-XX:MaxGCPauseMillis=100",
                     "-XX:+DisableExplicitGC",
-                    "-Dminecraft.client.jar=libs/1.6.4-MITE.jar",
+                    "-Dminecraft.client.jar=${namedMinecraftJar.get().asFile.absolutePath}",
                     "-Djava.library.path=${nativesDir.absolutePath}",
                     "-Dlog4j.configurationFile=log4j2.xml",
                     "-DLog4jContextSelector=org.apache.logging.log4j.core.selector.BasicContextSelector",
@@ -69,7 +69,7 @@ ext {
                     "--height", 480
             ],
 
-            customLibs: configurations.launchLibs.files,
+            customLibs: configurations.launchLibs,
 
             workingDir: runDir,
 
@@ -79,7 +79,8 @@ ext {
 
 tasks.register('applyAccessWidener') {
     group = 'fishloader'
-    def inputJar = file('libs/1.6.4-MITE.jar')
+    dependsOn 'verifyMinecraft'
+    def inputJar = runConfig.localJar
     def awFile = file('src/main/resources/fishmodloader.accesswidener')
     inputs.file(inputJar)
     inputs.file(awFile)
@@ -185,7 +186,7 @@ tasks.register('showLaunchParams') {
                 shadowJar.archiveFile.get().asFile,
                 runConfig.localJar
         ]
-        classpathFiles.addAll(runConfig.customLibs)
+        classpathFiles.addAll(runConfig.customLibs.files)
 
         classpathFiles.eachWithIndex { file, index ->
             println "  [${index + 1}] ${file.name} (${file.exists() ? 'exist' : 'doesNotExist'})"
@@ -363,4 +364,36 @@ tasks.register('smokeJavaCompatibility', JavaExec) {
         def home = providers.gradleProperty("java${version}Home").orElse(providers.environmentVariable("JAVA${version}_HOME"))
         if (home.present) args version.toString(), file(home.get()).absolutePath
     }
+}
+
+['client', 'server'].each { side ->
+    tasks.register("verify${side.capitalize()}Mixins", JavaExec) {
+        group = 'verification'
+        dependsOn shadowJar, smokeTestClasses
+        workingDir = layout.buildDirectory.dir("smoke/mixins/${side}").get().asFile
+        classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, configurations.launchLibs)
+        mainClass = 'smoke.MixinProbe'
+        systemProperty 'java.awt.headless', 'true'
+        systemProperty 'minecraft.path', runConfig.localJar.absolutePath
+        systemProperty 'mixin.debug.countInjections', 'true'
+        def report = layout.buildDirectory.file("reports/mixins/${side}.txt").get().asFile
+        args side, report
+        doFirst {
+            workingDir.mkdirs()
+            report.delete()
+        }
+    }
+}
+
+tasks.register('verifyMixins') {
+    group = 'verification'
+    description = 'Load every built-in Mixin target in Knot and check injection counts on each side.'
+    dependsOn 'verifyClientMixins', 'verifyServerMixins'
+}
+
+tasks.register('smokeAll') {
+    group = 'verification'
+    description = 'Run the eight standalone smoke tests without a benchmark or a downstream build.'
+    dependsOn 'smokeDiscovery', 'smokeRegistration', 'smokeClient', 'smokeServer', 'smokeJarServer',
+            'smokeStorage', 'smokeResources', 'smokeJavaCompatibility'
 }

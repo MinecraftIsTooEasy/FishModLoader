@@ -1,6 +1,9 @@
 # FishLoader
 
 ### v4.0.0
+* 构建支持本地原始和已映射的 1.6.4 MITE R196 核心，按 Gradle 参数、环境变量、项目 libs 目录和现有 FML Loom 缓存的顺序查找。校验版本及 SHA-256 后按需映射。
+* 新增 `ciCheck`，聚合八项冒烟测试、双端内置 Mixin 转换验证、公开 API 基线比对和分发包检查。详细 Mixin 报告位于 `build/reports/mixins/`。
+* 版本号统一由 `gradle.properties` 提供。`releaseCandidate` 在全部检查通过后生成普通包、整合包、源码包和 SHA-256 校验清单，正式发布仍由维护者手动执行。
 * 修复旧版 Java 直接运行 JAR 时提前抛出字节码版本异常的问题。客户端、服务端、独立服务端和 JAR 入口均先检查 Java 25 要求。
 * 新增启动耗时报告，默认关闭。可在配置中启用 `Debug.profileStartup`，也可使用 JVM 参数 `-Dfishloader.profileStartup=true`。新增 `benchmarkStartup` 和 `smokeJavaCompatibility` 验证任务。
 * 内置映射缓存改用游戏 JAR 与 Tiny 原始内容作为依据。升级后首次启动重建一次缓存，后续命中时跳过映射解析。复用 Mod 索引和类文件来源，减少逐类启动日志，延迟初始化配置编辑器主题。

@@ -1,0 +1,25 @@
+// Never resolve a game artifact from a repository. Explicit paths must not silently fall back.
+def defaultJar = file('libs/1.6.4-MITE.jar')
+def loomJar = new File(gradle.gradleUserHomeDir, 'caches/fml-loom/1.6.4-MITE/1.6.4-MITE.jar')
+def game = providers.gradleProperty('miteJar').orElse(providers.environmentVariable('MITE_JAR'))
+        .map { file(it) }.getOrElse(defaultJar.exists() ? defaultJar : loomJar)
+def digest = providers.gradleProperty('miteSha256').orElse('known')
+def mappings = file('src/main/resources/mappings.tiny')
+ext.namedMinecraftJar = layout.buildDirectory.file('generated/1.6.4-MITE.jar')
+
+tasks.register('verifyMinecraft', JavaExec) {
+    group = 'verification'
+    description = 'Check the local R196 game and prepare named classes for compilation and launch.'
+    classpath = sourceSets.buildTools.runtimeClasspath
+    mainClass = 'PrepareMinecraft'
+    inputs.files(game)
+    inputs.file(mappings)
+    inputs.property('expectedSha256', digest)
+    outputs.file(namedMinecraftJar)
+    doFirst {
+        if (!game.isFile()) {
+            throw new GradleException("Missing MITE R196 JAR at $game. Use -PmiteJar=<path>, MITE_JAR or libs/1.6.4-MITE.jar.")
+        }
+        args game, mappings, namedMinecraftJar.get().asFile, digest.get()
+    }
+}
