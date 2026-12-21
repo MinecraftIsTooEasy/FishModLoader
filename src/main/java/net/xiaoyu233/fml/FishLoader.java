@@ -187,7 +187,7 @@ public final class FishLoader {
       StartupProfiler.mark("configuration");
 
       var discovery = new ModDiscovery(CONFIG_DIR.toPath(), MOD_DIR.toPath(),
-              Path.of(Launch.minecraftHome, ".fml", "nestedMods"), IS_DEVELOPMENT, getEnvironmentType());
+              Path.of(Launch.minecraftHome, Constants.CACHE_DIR, "nestedMods"), IS_DEVELOPMENT, getEnvironmentType());
       mods = new ModRegistry(discovery.resolve(Launch.knotLoader, Launch.arguments, getBuiltinMods()));
       if (!isServer) ModResourceManager.initialize(mods.all());
       MixinBootstrapper.prepare();

@@ -114,7 +114,7 @@ Place `fish.mod.json` at the root of the mod. FishLoader checks these files in o
 
 Only the selected file is parsed. The two fallbacks log a migration warning. An invalid selected file stops discovery even if another file is present. This order also applies to nested JARs and grouped development classpaths. Recognizing Fabric metadata does not provide Fabric game APIs.
 
-Nested dependencies are cached in `.fml/nestedMods/` after resolution. FishLoader leaves existing JARs in `mods/` untouched, including any extracted by earlier versions.
+FishLoader caches remapped game JARs in `.fish/remappedJars/` (for example, `MITE-R196-2760f11216bd.jar`) and nested dependencies in `.fish/nestedMods/`. FishLoader leaves existing JARs in `mods/` untouched, including any extracted by earlier versions.
 
 ## Initialization and registration
 

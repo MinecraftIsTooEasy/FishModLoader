@@ -60,6 +60,13 @@ public final class LaunchProbe {
             }
 
             Path rawJar = Path.of(System.getProperty("minecraft.path")).toRealPath();
+            var mite = FishLoader.getModContainer("mite").orElseThrow();
+            Path mapped = mite.getOrigin().getPaths().getFirst();
+            String release = mite.getMetadata().getVersion().getFriendlyString();
+            if (!mapped.getParent().equals(Path.of(Launch.minecraftHome, ".fish", "remappedJars"))
+                    || !mapped.getFileName().toString().matches("MITE-R" + release + "-[0-9a-f]{12}[.]jar")) {
+                throw new AssertionError("Unexpected MITE cache path " + mapped);
+            }
             if (Launch.knotLoader.getCodeSource().contains(rawJar)) {
                 throw new AssertionError("Unmapped game JAR leaked onto Knot's classpath");
             }

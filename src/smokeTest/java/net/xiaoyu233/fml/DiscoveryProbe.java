@@ -52,7 +52,7 @@ public final class DiscoveryProbe {
     }
 
     private static ModDiscovery discovery(Path root, boolean dev, EnvType side) {
-        return new ModDiscovery(root.resolve("config"), root.resolve("mods"), root.resolve(".fml/nestedMods"), dev, side);
+        return new ModDiscovery(root.resolve("config"), root.resolve("mods"), root.resolve(".fish/nestedMods"), dev, side);
     }
 
     private static List<ModCandidate> resolve(Path root, Path... dirs) throws ModResolutionException {
@@ -110,7 +110,7 @@ public final class DiscoveryProbe {
         Files.write(parent, jar(FISH, withChild("parent"), "child.jar", inner));
         var selected = new ModRegistry(resolve(root));
         Path file = selected.snapshot().get("leaf").getCodeSourcePaths().getFirst();
-        if (warnings.size() != 1 || !warned("leaf", FML) || !file.startsWith(root.resolve(".fml/nestedMods"))
+        if (warnings.size() != 1 || !warned("leaf", FML) || !file.startsWith(root.resolve(".fish/nestedMods"))
                 || !Arrays.equals(Files.readAllBytes(file), leaf)) throw new AssertionError("Incorrect nested selection " + warnings);
         FileTime marker = FileTime.fromMillis(1000000000000L);
         Files.setLastModifiedTime(file, marker);

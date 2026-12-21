@@ -5,6 +5,8 @@
 * 新增实验性 LWJGL 3 客户端，支持 Apple Silicon 和 Retina。使用 JDK 25 运行 `bash gradlew runClientLwjgl3`，首次联网启动会自动准备原版客户端、MITE R196 材质包及原版音频。
 * 修复使用中文等翻译时生成物品攻击距离参考文件可能失败的问题。
 * 修复打开语言选择界面时因字符宽度数组越界导致的崩溃。恢复原版字体映射，保留中文输入和 Unicode 字符显示。
+* 缓存目录从 `.fml/` 改为 `.fish/`。更新后首次启动会重新生成游戏缓存，保留旧目录。仅在需要解压内嵌模组时创建 `.fish/nestedMods/`。
+* `.fish/remappedJars/` 下的游戏 JAR 改用实际 MITE 版本号和缓存哈希的前 12 位命名，例如 `MITE-R196-2760f11216bd.jar`。
 
 ### v4.1.1
 * 新增 `checkMixins`，分别检查客户端和服务端的内置 Mixin 转换、注入次数、访问器和静态代理。CI 汇总成功、失败和未覆盖数量。

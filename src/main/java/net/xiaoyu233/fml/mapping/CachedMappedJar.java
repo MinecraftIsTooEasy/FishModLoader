@@ -9,6 +9,7 @@ import net.fabricmc.tinyremapper.TinyUtils;
 import net.xiaoyu233.fml.util.Constants;
 import net.xiaoyu233.fml.relaunch.StartupProfiler;
 import net.xiaoyu233.fml.util.FileSystemUtil;
+import net.xiaoyu233.fml.util.MITEReleaseReader;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -44,7 +45,7 @@ public class CachedMappedJar {
         this.jarSource = jarSource;
         this.mappings = mappings;
         this.fingerprint = fingerprint;
-        this.cacheDir = home.resolve(".fml").resolve("remappedJars");
+        this.cacheDir = home.resolve(Constants.CACHE_DIR).resolve("remappedJars");
         Files.createDirectories(cacheDir);
     }
 
@@ -68,7 +69,8 @@ public class CachedMappedJar {
             var key = Hashing.sha256().newHasher().putBytes(sourceHash.asBytes())
                     .putBytes(Hashing.sha256().hashBytes(tools.readAllBytes()).asBytes())
                     .putUnencodedChars(fingerprint).hash();
-            Path mappedJar = cacheDir.resolve("minecraft-" + Constants.VERSION + "-" + key + ".jar");
+            String release = MITEReleaseReader.fromJar(jarSource);
+            Path mappedJar = cacheDir.resolve("MITE-" + release + "-" + key.toString().substring(0, 12) + ".jar");
             if (isUsable(mappedJar)) {
                 StartupProfiler.mappingCache(true);
                 LOGGER.info("Found mapped jar cache");
