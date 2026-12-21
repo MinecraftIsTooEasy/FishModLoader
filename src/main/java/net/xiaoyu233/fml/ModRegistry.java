@@ -61,7 +61,7 @@ final class ModRegistry {
    }
 
    Map<String, ModContainerImpl> loginSnapshot() {
-      // The handshake removes entries as it matches the remote mod list.
+      // Keep the public snapshot mutable without sharing state across logins.
       return new HashMap<>(loginMods);
    }
 }

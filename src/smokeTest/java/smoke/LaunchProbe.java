@@ -80,6 +80,8 @@ public final class LaunchProbe {
                 load("smoke.RicProbe").asSubclass(Runnable.class).getConstructor().newInstance().run();
             }
 
+            load("net.minecraft.NetLoginHandler");
+            LoginProbe.verify();
             System.out.println("Launch probe passed on " + side + " " + FishLoader.getModsJson());
             Launch.blackboard.put("probe.completed", side);
         }

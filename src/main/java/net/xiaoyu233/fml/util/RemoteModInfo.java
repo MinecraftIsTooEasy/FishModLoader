@@ -30,17 +30,33 @@ public class RemoteModInfo {
     }
 
     public static List<RemoteModInfo> readFromJson(JsonArray array) throws VersionParsingException {
-        ArrayList<RemoteModInfo> objects = new ArrayList<>();
-        for (JsonElement jsonElement : array) {
-            if (jsonElement.isJsonObject()){
-                JsonObject object = jsonElement.getAsJsonObject();
-                objects.add(new RemoteModInfo(ModEnvironment.valueOf(object.get("env").getAsString()), Version.parse(object.get("version").getAsString()), object.get("modId").getAsString()));
+        List<RemoteModInfo> mods = new ArrayList<>(array.size());
+        for (int i = 0; i < array.size(); i++) {
+            JsonElement entry = array.get(i);
+            if (!entry.isJsonObject()) throw new VersionParsingException("Expected mod object at index " + i);
+            JsonObject object = entry.getAsJsonObject();
+            String id = readField(object, "modId", i);
+            Version version = Version.parse(readField(object, "version", i));
+            String environment = readField(object, "env", i);
+            try {
+                mods.add(new RemoteModInfo(ModEnvironment.valueOf(environment), version, id));
+            } catch (IllegalArgumentException e) {
+                throw new VersionParsingException("Invalid mod environment at index " + i, e);
             }
         }
-        return objects;
+        return mods;
     }
 
-    public static JsonElement writeToJson(List<RemoteModInfo> infos){
+    private static String readField(JsonObject object, String name, int index) throws VersionParsingException {
+        JsonElement value = object.get(name);
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()
+                || value.getAsString().isBlank()) {
+            throw new VersionParsingException("Invalid " + name + " at mod index " + index);
+        }
+        return value.getAsString();
+    }
+
+    public static JsonElement writeToJson(List<RemoteModInfo> infos) {
         JsonArray array = new JsonArray();
         for (RemoteModInfo info : infos) {
             JsonObject object = new JsonObject();
