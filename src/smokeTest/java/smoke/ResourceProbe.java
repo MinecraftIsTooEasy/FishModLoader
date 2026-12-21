@@ -2,6 +2,7 @@ package smoke;
 
 import com.google.common.eventbus.Subscribe;
 import net.fabricmc.api.ModInitializer;
+import net.minecraft.ChatAllowedCharacters;
 import net.minecraft.DefaultResourcePack;
 import net.minecraft.Item;
 import net.minecraft.Locale;
@@ -112,7 +113,21 @@ public final class ResourceProbe implements ModInitializer {
             if (!listener.events.equals(List.of("en_US", "zh_CN", "en_US", "en_US", "zh_CN", "en_US", "en_US"))) {
                 throw new AssertionError(listener.events);
             }
+            checkFontMapping();
             checkReachNames();
+        }
+
+        private static void checkFontMapping() {
+            // R196 uses the position in font.txt plus 32 as an index into charWidth[256].
+            String bitmap = ChatAllowedCharacters.allowedCharacters;
+            if (bitmap.length() != 144 || bitmap.indexOf('A') + 32 != 'A' || bitmap.indexOf('é') + 32 != 130) {
+                throw new AssertionError("Unexpected R196 bitmap character table, length " + bitmap.length());
+            }
+            String text = "Български 中文";
+            if (bitmap.indexOf('Б') >= 0 || bitmap.indexOf('中') >= 0
+                    || !text.equals(ChatAllowedCharacters.filerAllowedCharacters(text))) {
+                throw new AssertionError("Unicode text must bypass the bitmap table and remain valid input");
+            }
         }
 
         // Exercise the transformed R196 writer with both short and long translated names.
