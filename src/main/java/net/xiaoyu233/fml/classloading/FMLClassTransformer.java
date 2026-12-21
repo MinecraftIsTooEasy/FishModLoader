@@ -30,7 +30,7 @@ public class FMLClassTransformer {
         ClassVisitor visitor = node != null ? node : classWriter;
         if (applyAccessWidener) {
             visitor = AccessWidenerClassVisitor.createClassVisitor(ASM9, visitor, FishLoader.getAccessWidener());
-            FishLoader.LOGGER.info("[AW] Widened class: {}", name);
+            FishLoader.LOGGER.debug("[AW] Widened class: {}", name);
         }
         classReader.accept(visitor, 0);
         if (node != null) {

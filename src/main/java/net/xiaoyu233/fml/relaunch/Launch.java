@@ -8,11 +8,10 @@ import net.fabricmc.loader.impl.gui.FabricGuiEntry;
 import net.fabricmc.loader.impl.util.Arguments;
 import net.fabricmc.loader.impl.util.log.Log;
 import net.fabricmc.loader.impl.util.log.LogCategory;
-import net.fabricmc.tinyremapper.IMappingProvider;
-import net.fabricmc.tinyremapper.TinyUtils;
 import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.classloading.KnotClassLoaderInterface;
 import net.xiaoyu233.fml.mapping.CachedMappedJar;
+import net.xiaoyu233.fml.config.LoaderConfig;
 import net.xiaoyu233.fml.util.EnumExtends;
 import net.xiaoyu233.fml.util.LogProxy;
 import org.spongepowered.asm.launch.MixinBootstrap;
@@ -20,7 +19,6 @@ import org.spongepowered.asm.mixin.MixinEnvironment;
 
 import java.io.*;
 import java.lang.reflect.InvocationTargetException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
@@ -44,7 +42,9 @@ public class Launch {
       if (gameDir != null && !gameDir.isEmpty()) System.setProperty("user.dir", gameDir);
       minecraftHome = System.getProperty("user.dir");
 
+      StartupProfiler.mark("bootstrap");
       Path mappedJar = remapGame(gameJarPath);
+      StartupProfiler.mark("gameMapping");
       knotInterface.addCodeSource(mappedJar);
       ClassLoader gameLoader = knotInterface.getClassLoader();
       Thread.currentThread().setContextClassLoader(gameLoader);
@@ -52,19 +52,21 @@ public class Launch {
       ModEntrypoints.discovered();
       onEnvironmentChanged();
       FishLoader.freeze();
+      StartupProfiler.mark("modSetup");
       FishLoader.loadAccessWideners();
+      StartupProfiler.mark("accessWideners");
       FishLoader.initModMixin();
+      StartupProfiler.mark("mixinInit");
       LogProxy.proxySysout();
       initializeTransformers(knotInterface);
+      StartupProfiler.mark("transformersAndPreLaunch");
       invokeMain(gameLoader, mainClass, args);
    }
 
    private static Path remapGame(Path gameJarPath) throws IOException {
-      InputStream mappings = Objects.requireNonNull(Launch.class.getResourceAsStream("/mappings.tiny"),
-              "FishLoader is missing mappings.tiny");
-      try (var reader = new BufferedReader(new InputStreamReader(mappings, StandardCharsets.UTF_8))) {
-         IMappingProvider provider = TinyUtils.createTinyMappingProvider(reader, "official", "named");
-         return new CachedMappedJar(gameJarPath, provider, new File(minecraftHome)).ensureJarMapped();
+      try (InputStream mappings = Objects.requireNonNull(Launch.class.getResourceAsStream("/mappings.tiny"),
+              "FishLoader is missing mappings.tiny")) {
+         return CachedMappedJar.fromTiny(gameJarPath, mappings, Path.of(minecraftHome)).ensureJarMapped();
       }
    }
 
@@ -111,8 +113,8 @@ public class Launch {
       Thread mainThread = Thread.currentThread();
       Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
          try {
-            if (e instanceof FormattedException) {
-               handleFormattedException((FormattedException) e);
+            if (e instanceof FormattedException formatted) {
+               handleFormattedException(formatted);
             } else {
                String mainText = String.format("Uncaught exception in thread \"%s\"", t.getName());
                Log.error(LogCategory.GENERAL, mainText, e);
@@ -137,6 +139,6 @@ public class Launch {
    public static void onEnvironmentChanged(){
       MixinEnvironment currentEnvironment = MixinEnvironment.getCurrentEnvironment();
       currentEnvironment.setSide(FishLoader.getSide());
-      currentEnvironment.setOption(MixinEnvironment.Option.DEBUG_VERBOSE,true);
+      if (LoaderConfig.DEBUG.get()) currentEnvironment.setOption(MixinEnvironment.Option.DEBUG_VERBOSE, true);
    }
 }

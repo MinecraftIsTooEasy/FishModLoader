@@ -9,7 +9,6 @@ import net.fabricmc.loader.impl.discovery.ModCandidate;
 import net.xiaoyu233.fml.util.RemoteModInfo;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,25 +16,24 @@ import java.util.Optional;
 
 /** Aliases participate in lookups only. Registry and login lists contain each mod once. */
 final class ModRegistry {
-   private final List<ModContainerImpl> mods = new ArrayList<>();
-   private final Map<String, ModContainerImpl> byId = new HashMap<>();
+   private final List<ModContainerImpl> mods;
+   private final ImmutableMap<String, ModContainerImpl> byId;
    private final Map<String, ModContainerImpl> loginMods = new HashMap<>();
 
    ModRegistry(List<ModCandidate> candidates) {
-      for (ModCandidate candidate : candidates) add(candidate);
-   }
-
-   private void add(ModCandidate candidate) {
-      ModContainerImpl container = new ModContainerImpl(candidate);
-      mods.add(container);
-      index(candidate.getId(), container);
-
-      for (String provides : candidate.getProvides()) {
-         index(provides, container);
+      List<ModContainerImpl> ordered = new ArrayList<>(candidates.size());
+      Map<String, ModContainerImpl> index = HashMap.newHashMap(candidates.size());
+      for (ModCandidate candidate : candidates) {
+         ModContainerImpl container = new ModContainerImpl(candidate);
+         ordered.add(container);
+         addId(index, candidate.getId(), container);
+         for (String alias : candidate.getProvides()) addId(index, alias, container);
       }
+      mods = List.copyOf(ordered);
+      byId = ImmutableMap.copyOf(index);
    }
 
-   private void index(String id, ModContainerImpl container) {
+   private static void addId(Map<String, ModContainerImpl> byId, String id, ModContainerImpl container) {
       var previous = byId.putIfAbsent(id, container);
       if (previous != null && previous != container) {
          throw new IllegalStateException("Duplicate mod ID or alias " + id + " from " + previous + " and " + container);
@@ -43,7 +41,7 @@ final class ModRegistry {
    }
 
    List<ModContainerImpl> all() {
-      return Collections.unmodifiableList(mods);
+      return mods;
    }
 
    Optional<ModContainer> find(String id) {
@@ -55,7 +53,7 @@ final class ModRegistry {
    }
 
    ImmutableMap<String, ModContainerImpl> snapshot() {
-      return ImmutableMap.copyOf(byId);
+      return byId;
    }
 
    JsonElement toJson() {

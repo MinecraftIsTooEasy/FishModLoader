@@ -6,6 +6,7 @@ import net.minecraft.ResourceLocation;
 import net.minecraft.ResourcePack;
 import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.ModResourceManager;
+import net.xiaoyu233.fml.relaunch.StartupProfiler;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -73,6 +74,16 @@ public final class ModResourcePack implements ResourcePack {
     }
 
     private Path find(ResourceLocation location) {
+        if (!StartupProfiler.active()) return lookup(location);
+        long start = System.nanoTime();
+        try {
+            return lookup(location);
+        } finally {
+            StartupProfiler.resourceQuery(start);
+        }
+    }
+
+    private Path lookup(ResourceLocation location) {
         Path root = domains.get(location.getResourceDomain());
         if (root == null) return null;
         Path path = root.resolve(location.getResourcePath()).normalize();

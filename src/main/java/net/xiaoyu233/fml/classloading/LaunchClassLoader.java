@@ -9,12 +9,10 @@ import org.apache.logging.log4j.LogManager;
 
 import java.io.*;
 import java.net.*;
-import java.nio.file.FileSystemNotFoundException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.CodeSigner;
 import java.security.CodeSource;
-import java.security.cert.Certificate;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.jar.Attributes;
@@ -69,7 +67,7 @@ public class LaunchClassLoader extends URLClassLoader {
 
    public void registerTransformer(String transformerClassName) {
       try {
-         IClassTransformer transformer = (IClassTransformer)this.parent.loadClass(transformerClassName).newInstance();
+         IClassTransformer transformer = (IClassTransformer)this.parent.loadClass(transformerClassName).getDeclaredConstructor().newInstance();
          this.transformers.add(transformer);
          if (this.renameTransformer == null && transformer instanceof IClassNameTransformer) {
             this.renameTransformer = (IClassNameTransformer)transformer;
@@ -176,7 +174,7 @@ public class LaunchClassLoader extends URLClassLoader {
          }
 
          final CodeSource codeSource = urlConnection == null ? null : new CodeSource(urlConnection.getURL(), signers);
-         final Class<?> clazz = defineClass(transformedName, transformedClass, 0, transformedClass.length, getMetadata(transformedName).codeSource);
+         final Class<?> clazz = defineClass(transformedName, transformedClass, 0, transformedClass.length, getMetadata(transformedName).codeSource());
          cachedClasses.put(transformedName, clazz);
          return clazz;
       } catch (Throwable e) {
@@ -201,48 +199,7 @@ public class LaunchClassLoader extends URLClassLoader {
    }
 
    private KnotClassDelegate.Metadata getMetadata(Path codeSource) {
-      return metadataCache.computeIfAbsent(codeSource, (Path path) -> {
-         Manifest manifest = null;
-         CodeSource cs = null;
-         Certificate[] certificates = null;
-
-         try {
-            if (Files.isDirectory(path)) {
-               manifest = ManifestUtil.readManifest(path);
-            } else {
-               URLConnection connection = new URL("jar:" + path.toUri() + "!/").openConnection();
-
-               if (connection instanceof JarURLConnection) {
-                  manifest = ((JarURLConnection) connection).getManifest();
-                  certificates = ((JarURLConnection) connection).getCertificates();
-               }
-
-               if (manifest == null) {
-                  try (FileSystemUtil.FileSystemDelegate jarFs = FileSystemUtil.getJarFileSystem(path, false)) {
-                     manifest = ManifestUtil.readManifest(jarFs.get().getRootDirectories().iterator().next());
-                  }
-               }
-
-               // TODO
-					/* JarEntry codeEntry = codeSourceJar.getJarEntry(filename);
-
-					if (codeEntry != null) {
-						cs = new CodeSource(codeSourceURL, codeEntry.getCodeSigners());
-					} */
-            }
-         } catch (IOException | FileSystemNotFoundException e) {
-         }
-
-         if (cs == null) {
-            try {
-               cs = new CodeSource(UrlUtil.asUrl(path), certificates);
-            } catch (MalformedURLException e) {
-               throw new RuntimeException(e);
-            }
-         }
-
-         return new KnotClassDelegate.Metadata(manifest, cs);
-      });
+      return metadataCache.computeIfAbsent(codeSource, KnotClassDelegate.Metadata::read);
    }
 
    public String untransformName(String name) {

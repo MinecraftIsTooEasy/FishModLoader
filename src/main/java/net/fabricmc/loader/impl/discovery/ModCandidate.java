@@ -21,6 +21,7 @@ import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.metadata.ModDependency;
 import net.fabricmc.loader.impl.metadata.*;
 import net.xiaoyu233.fml.util.FileSystemUtil;
+import net.xiaoyu233.fml.relaunch.StartupProfiler;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -218,6 +219,7 @@ public class ModCandidate implements DomainObject.Mod {
 		Path target = outputDir.resolve(getDefaultFileName());
 		if (!temp && Files.isRegularFile(target) && Files.size(target) == data.remaining()
 				&& source.contentEquals(com.google.common.io.Files.asByteSource(target.toFile()))) {
+			StartupProfiler.nestedCache(true);
 			return target;
 		}
 
@@ -226,6 +228,7 @@ public class ModCandidate implements DomainObject.Mod {
 			source.copyTo(com.google.common.io.Files.asByteSink(staging.toFile()));
 			if (temp) return staging;
 			FileSystemUtil.replaceFile(staging, target);
+			StartupProfiler.nestedCache(false);
 			return target;
 		} catch (Throwable t) {
 			Files.deleteIfExists(staging);

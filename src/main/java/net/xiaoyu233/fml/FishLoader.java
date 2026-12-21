@@ -17,12 +17,12 @@ import net.xiaoyu233.fml.config.LoaderConfig;
 import net.xiaoyu233.fml.config.ModConfig;
 import net.xiaoyu233.fml.relaunch.Launch;
 import net.xiaoyu233.fml.relaunch.ModEntrypoints;
+import net.xiaoyu233.fml.relaunch.StartupProfiler;
 import net.xiaoyu233.fml.util.Constants;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 
-import javax.swing.UIManager;
 import java.io.BufferedReader;
 import java.io.File;
 import java.nio.file.Files;
@@ -49,13 +49,6 @@ public final class FishLoader {
    private static Path gameJarPath;
    private static boolean frozen;
    private static final boolean IS_DEVELOPMENT = Boolean.parseBoolean(System.getProperty(SystemProperties.DEVELOPMENT, "false"));
-
-   static {
-      try {
-         UIManager.setLookAndFeel("com.sun.java.swing.plaf.windows.WindowsLookAndFeel");
-      } catch (Exception ignored) {
-      }
-   }
 
    /** @deprecated Use ModConfig.register() or ModInitializer.createModConfig(). */
    @Deprecated(since = "4.0.0")
@@ -190,12 +183,15 @@ public final class FishLoader {
    public static void setup(Path gameJarPath) throws ModResolutionException {
       FishLoader.gameJarPath = gameJarPath;
       FishLoader.loadConfig();
+      StartupProfiler.configure(LoaderConfig.PROFILE_STARTUP.get());
+      StartupProfiler.mark("configuration");
 
       var discovery = new ModDiscovery(CONFIG_DIR.toPath(), MOD_DIR.toPath(),
               Path.of(Launch.minecraftHome, ".fml", "nestedMods"), IS_DEVELOPMENT, getEnvironmentType());
       mods = new ModRegistry(discovery.resolve(Launch.knotLoader, Launch.arguments, getBuiltinMods()));
       if (!isServer) ModResourceManager.initialize(mods.all());
       MixinBootstrapper.prepare();
+      StartupProfiler.mark("registryAndMixinBootstrap");
    }
 
    public static boolean isDevelopmentEnvironment() {

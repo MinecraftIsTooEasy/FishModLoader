@@ -18,6 +18,7 @@ import java.nio.file.Path;
 public class LaunchDelegate {
     public static void delegateLaunch(String mainClass, String[] args, boolean server)
             throws ClassNotFoundException, NoSuchMethodException, IOException, ModResolutionException {
+        StartupProfiler.begin();
         Path gameJar = findMinecraftPath(mainClass);
         KnotClassLoaderInterface loader = KnotClassLoaderInterface.create();
         addLaunchLibraries(loader, gameJar);

@@ -18,6 +18,8 @@ public final class LoaderConfig {
             .comment("FPS最大值");
     public static final ConfigValue<Boolean> DEBUG = INSTANCE.define("Debug.debug", false, ValueCodec.BOOLEAN)
             .comment("开启调试模式");
+    public static final ConfigValue<Boolean> PROFILE_STARTUP = INSTANCE.define("Debug.profileStartup", false, ValueCodec.BOOLEAN)
+            .comment("记录启动阶段和模组入口耗时").requiresRestart();
     public static final ConfigValue<Boolean> DEV_ENV = INSTANCE.define("Debug.dev_env", true, ValueCodec.BOOLEAN)
             .comment("开发环境下自动开启MITE的DEV模式");
     public static final ConfigValue<Boolean> PRINT_ENTITY_DAMAGE_INFO = INSTANCE.define("Debug.print_entity_damage_info", true, ValueCodec.BOOLEAN)

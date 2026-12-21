@@ -1,6 +1,9 @@
 # FishLoader
 
 ### v4.0.0
+* 修复旧版 Java 直接运行 JAR 时提前抛出字节码版本异常的问题。客户端、服务端、独立服务端和 JAR 入口均先检查 Java 25 要求。
+* 新增启动耗时报告，默认关闭。可在配置中启用 `Debug.profileStartup`，也可使用 JVM 参数 `-Dfishloader.profileStartup=true`。新增 `benchmarkStartup` 和 `smokeJavaCompatibility` 验证任务。
+* 内置映射缓存改用游戏 JAR 与 Tiny 原始内容作为依据。升级后首次启动重建一次缓存，后续命中时跳过映射解析。复用 Mod 索引和类文件来源，减少逐类启动日志，延迟初始化配置编辑器主题。
 * 新增 `ModConfig`、`ConfigValue`、`ValueCodec` 和 `ModInitializer.createModConfig()`。旧配置接口保留并标记弃用，内置配置迁移到 `LoaderConfig`，原文件名和键名不变。
 * 配置支持自定义编解码、枚举、长整数、字符串列表和重启生效选项。读取失败时保留上一次有效值，首次失败使用默认值，跳过重载回调。布尔值和数字请使用对应的 JSON 类型。
 * **资源包迁移** 请将 `assets/fishmodloader/` 下的内容移至 `assets/fishloader/`。旧 ID 仍可用于依赖声明。

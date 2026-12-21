@@ -337,3 +337,30 @@ tasks.register('smokeResources', JavaExec) {
     systemProperty 'fabric.addMods', files('src/smokeTest/resourcesMod', 'src/smokeTest/resourcesOverride').asPath
     doFirst { workingDir.mkdirs() }
 }
+
+// Time the packaged loader in fresh JVMs, keeping game data and caches out of run/.
+tasks.register('benchmarkStartup', JavaExec) {
+    group = 'verification'
+    description = 'Measure startup through mod initialization with empty and populated loader caches.'
+    dependsOn shadowJar, smokeTestClasses
+    workingDir = layout.buildDirectory.dir('benchmark/startup').get().asFile
+    classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, configurations.launchLibs)
+    mainClass = 'smoke.StartupBenchmark'
+    systemProperty 'fishloader.profileStartup', providers.gradleProperty('profileStartup').getOrElse('false')
+    args runConfig.localJar.absolutePath, file('src/smokeTest/lifecycle').absolutePath,
+            providers.gradleProperty('benchmarkRuns').getOrElse('3')
+    doFirst { workingDir.mkdirs() }
+}
+
+tasks.register('smokeJavaCompatibility', JavaExec) {
+    group = 'verification'
+    description = 'Check packaged launcher bytecode and JVM version messages on configured legacy Java runtimes.'
+    dependsOn shadowJar, smokeTestClasses
+    classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output)
+    mainClass = 'smoke.JavaCompatibilityProbe'
+    args shadowJar.archiveFile.get().asFile.absolutePath
+    [8, 17, 21].each { version ->
+        def home = providers.gradleProperty("java${version}Home").orElse(providers.environmentVariable("JAVA${version}_HOME"))
+        if (home.present) args version.toString(), file(home.get()).absolutePath
+    }
+}

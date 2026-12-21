@@ -78,9 +78,10 @@ public class InjectionConfig {
         mixinObject.addProperty("compatibilityLevel",this.compatibleLevel.toString());
         JsonArray mixins = new JsonArray();
         List<String> classes = PackageLoader.getClasses(pkgName, classLoader, Mixin.class);
+        FishLoader.LOGGER.info("Registering {} mixins for {}", classes.size(), name);
         for (String aClass : classes) {
-            String clName = aClass.replace(pkgName + ".", "");
-            FishLoader.LOGGER.info("Registering mixin class:" + clName + " for " + this.name);
+            String clName = aClass.substring(pkgName.length() + 1);
+            FishLoader.LOGGER.debug("Registering mixin class {} for {}", clName, name);
             mixins.add(new JsonPrimitive(clName));
         }
         mixinObject.addProperty("mixinPriority",this.mixinPriority);

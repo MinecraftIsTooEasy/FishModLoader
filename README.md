@@ -72,6 +72,20 @@ FishLoader registers each loaded mod's primary ID before pre-launch. Use `ModRes
 
 Mod resources join the game's pack stack immediately after the default pack in resolved mod order. For each language the loader delivers `LanguageResourceReloadEvent` once, then applies packs in order. Within a pack JSON overrides legacy translations. Later packs can override earlier translations in either format. The selected language overrides the fallback language. A malformed translation file is skipped with a warning.
 
+## Startup profiling
+
+Set `Debug.profileStartup.value` to `true` in `config/fishmodloader.json` and restart, or pass `-Dfishloader.profileStartup=true` to the game JVM. The JVM flag overrides the configuration. Profiling is off by default.
+
+The report covers loader startup through the common and side-specific mod entrypoints. It includes the mapping cache result, nested JAR cache hits, stage and per-mod entrypoint times, classes defined by Knot, Mixin calls and mod resource lookups during startup. Entrypoint and transformation times overlap with stage times. The report stops at `INITIALIZED` or a failed entrypoint and excludes later world loading.
+
+The built-in Tiny mapping cache now keys on the game JAR and the original mapping bytes. The first launch after upgrading rebuilds the cache once. Subsequent hits skip parsing the mappings. Existing caches are left alone.
+
+Run `bash gradlew benchmarkStartup` for three cold/warm pairs per side. Use `-PbenchmarkRuns=5` to change the sample count or `-PprofileStartup=true` to record detailed profiles. Each pair uses two fresh Java 25 processes in the same isolated directory under `build/benchmark/startup/`. Cold starts have empty loader caches and warm starts reuse the first run's files. Filesystem and OS caches are left intact. The benchmark measures from the bootstrap call through the lifecycle test mod's initialization, excluding JVM creation, shutdown, graphics and world loading. Each sample keeps a log and elapsed nanoseconds. Compare medians with profiling off and the same game JAR and machine.
+
+## Java compatibility
+
+Run `bash gradlew smokeJavaCompatibility` to verify the packaged Java 8 launcher bytecode and Java 25 implementation bytecode. Set `JAVA8_HOME`, `JAVA17_HOME` and `JAVA21_HOME` to additionally run the client, server, standalone server and manifest entry points on those JVMs. Each configured legacy JVM must print the Java 25 requirement and exit with code 1. Alternatively pass `-Pjava8Home=/path/to/java8`, `-Pjava17Home=...` or `-Pjava21Home=...`. A JRE is sufficient for these negative tests.
+
 ## Checking startup
 
 Run `bash gradlew smokeResources` to check automatic and manual namespaces, loader assets, mixed language formats, repeated reloads, shared textures, metadata, MITE resource verification, pack priority and stream closure. A malformed translation fixture deliberately logs a warning.

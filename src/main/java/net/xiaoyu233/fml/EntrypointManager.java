@@ -10,6 +10,7 @@ import net.fabricmc.loader.impl.util.DefaultLanguageAdapter;
 import net.fabricmc.loader.impl.util.ExceptionUtil;
 import net.fabricmc.loader.impl.util.log.Log;
 import net.fabricmc.loader.impl.util.log.LogCategory;
+import net.xiaoyu233.fml.relaunch.StartupProfiler;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -71,6 +72,7 @@ final class EntrypointManager {
       Log.debug(LogCategory.ENTRYPOINT, "Iterating over entrypoint '%s'", key);
 
       for (EntrypointContainer<T> container : entrypoints) {
+         long start = StartupProfiler.active() ? System.nanoTime() : 0;
          try {
             invoker.accept(container.getEntrypoint());
          } catch (Throwable t) {
@@ -79,6 +81,8 @@ final class EntrypointManager {
                     exc -> new RuntimeException(String.format("Could not execute entrypoint stage '%s' due to errors, provided by '%s'!",
                             key, container.getProvider().getMetadata().getId()),
                             exc));
+         } finally {
+            if (start != 0) StartupProfiler.entrypoint(key, container.getProvider().getMetadata().getId(), start);
          }
       }
 

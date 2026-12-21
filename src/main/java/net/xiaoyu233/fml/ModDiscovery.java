@@ -12,6 +12,7 @@ import net.fabricmc.loader.impl.metadata.DependencyOverrides;
 import net.fabricmc.loader.impl.metadata.VersionOverrides;
 import net.fabricmc.loader.impl.util.Arguments;
 import net.xiaoyu233.fml.classloading.KnotClassLoaderInterface;
+import net.xiaoyu233.fml.relaunch.StartupProfiler;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -31,7 +32,9 @@ record ModDiscovery(Path configDir, Path modDir, Path nestedDir, boolean develop
 
       Map<String, Set<ModCandidate>> disabled = new HashMap<>();
       List<ModCandidate> candidates = discoverer.discoverMods(disabled);
+      StartupProfiler.mark("modDiscovery");
       List<ModCandidate> resolved = ModResolver.resolve(candidates, environment, disabled);
+      StartupProfiler.mark("dependencyResolution");
       for (ModCandidate candidate : resolved) {
          if (candidate.hasPath() || candidate.isBuiltin()) continue;
          try {
@@ -43,6 +46,7 @@ record ModDiscovery(Path configDir, Path modDir, Path nestedDir, boolean develop
          }
       }
       ModListLogger.log(resolved);
+      StartupProfiler.mark("nestedJarsAndListing");
       return resolved;
    }
 }

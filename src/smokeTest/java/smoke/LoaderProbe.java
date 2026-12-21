@@ -46,6 +46,7 @@ public final class LoaderProbe implements PreLaunchEntrypoint {
                 PreLaunchEntrypoint.class, FieldNode.class);
         checkLoader(game, LoaderProbe.class, LoginPayload.class, MITEEvents.class, net.xiaoyu233.fml.api.block.IBlock.class);
 
+        if (FishLoader.getModsMap() != FishLoader.getModsMap()) throw new AssertionError("Mod snapshot rebuilt");
         var provider = org.spongepowered.asm.service.MixinService.getService().getBytecodeProvider();
         var raw = provider.getClassNode(PACKET, false);
         var transformed = provider.getClassNode(PACKET.replace('.', '/'), true);
@@ -55,6 +56,12 @@ public final class LoaderProbe implements PreLaunchEntrypoint {
         }
         Class<?> packet = game.loadClass(PACKET);
         checkLoader(game, packet, game.loadClass(TARGET));
+        for (Class<?> type : new Class<?>[]{packet, LoaderProbe.class, LoginPayload.class}) {
+            var source = java.nio.file.Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI()).toRealPath();
+            if (!source.equals(knot.findClassCodeSource(type.getName()).orElseThrow())) {
+                throw new AssertionError("Mismatched source for " + type);
+            }
+        }
         if (packet.getField("marker").getInt(null) != 97 || knot.loadIntoTarget(PACKET) != packet) {
             throw new AssertionError("Knot did not reuse the transformed class");
         }

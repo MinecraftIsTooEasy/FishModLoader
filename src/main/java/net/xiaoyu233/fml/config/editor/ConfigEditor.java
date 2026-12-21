@@ -17,6 +17,17 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 public class ConfigEditor extends JFrame {
+    // Keep Swing initialization off the startup path, especially on dedicated servers.
+    static {
+        if (System.getProperty("os.name", "").startsWith("Windows")) {
+            try {
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+            } catch (ReflectiveOperationException | UnsupportedLookAndFeelException e) {
+                net.xiaoyu233.fml.FishLoader.LOGGER.debug("Using default editor theme", e);
+            }
+        }
+    }
+
     private static final Font TREE_FONT = new Font("Default", Font.PLAIN,16);
     private final Map<ConfigRegistry, List<ConfigTreeNode>> nodes = new LinkedHashMap<>();
     private final int width = 600,height = 550;

@@ -5,14 +5,21 @@ import net.fabricmc.tinyremapper.IMappingProvider;
 import net.fabricmc.tinyremapper.NonClassCopyMode;
 import net.fabricmc.tinyremapper.OutputConsumerPath;
 import net.fabricmc.tinyremapper.TinyRemapper;
+import net.fabricmc.tinyremapper.TinyUtils;
 import net.xiaoyu233.fml.util.Constants;
+import net.xiaoyu233.fml.relaunch.StartupProfiler;
 import net.xiaoyu233.fml.util.FileSystemUtil;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.jar.JarFile;
@@ -22,22 +29,46 @@ public class CachedMappedJar {
     private static final Logger LOGGER = LogManager.getLogger("GameRemapper");
     private final Path jarSource;
     private final Path cacheDir;
-    private final MappingSnapshot mappings;
+    private final IMappingProvider mappings;
+    private final String fingerprint;
 
     public CachedMappedJar(Path jarSource, IMappingProvider provider, File minecraftDir) throws IOException {
+        this(jarSource, new MappingSnapshot(provider), minecraftDir.toPath());
+    }
+
+    private CachedMappedJar(Path jarSource, MappingSnapshot snapshot, Path home) throws IOException {
+        this(jarSource, snapshot, snapshot.fingerprint, home);
+    }
+
+    private CachedMappedJar(Path jarSource, IMappingProvider mappings, String fingerprint, Path home) throws IOException {
         this.jarSource = jarSource;
-        this.mappings = new MappingSnapshot(provider);
-        this.cacheDir = minecraftDir.toPath().resolve(".fml").resolve("remappedJars");
+        this.mappings = mappings;
+        this.fingerprint = fingerprint;
+        this.cacheDir = home.resolve(".fml").resolve("remappedJars");
         Files.createDirectories(cacheDir);
+    }
+
+    /** Fingerprint the exact input once. Only parse Tiny mappings on an actual remap. */
+    public static CachedMappedJar fromTiny(Path source, InputStream input, Path home) throws IOException {
+        byte[] bytes = input.readAllBytes();
+        String key = "tiny:official:named:" + Hashing.sha256().hashBytes(bytes);
+        return new CachedMappedJar(source, target -> {
+            try (var reader = new BufferedReader(new InputStreamReader(new ByteArrayInputStream(bytes), StandardCharsets.UTF_8))) {
+                TinyUtils.createTinyMappingProvider(reader, "official", "named").load(target);
+            } catch (IOException e) {
+                throw new UncheckedIOException("Cannot read Tiny mappings", e);
+            }
+        }, key, home);
     }
 
     public Path ensureJarMapped() {
         try {
             var sourceHash = com.google.common.io.Files.asByteSource(jarSource.toFile()).hash(Hashing.sha256());
             var key = Hashing.sha256().newHasher().putBytes(sourceHash.asBytes())
-                    .putUnencodedChars(mappings.fingerprint).hash();
+                    .putUnencodedChars(fingerprint).hash();
             Path mappedJar = cacheDir.resolve("minecraft-" + Constants.VERSION + "-" + key + ".jar");
             if (isUsable(mappedJar)) {
+                StartupProfiler.mappingCache(true);
                 LOGGER.info("Found mapped jar cache");
                 return mappedJar;
             }

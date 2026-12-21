@@ -57,7 +57,7 @@ final class MixinBootstrapper {
    private static void finishMixinBootstrapping() {
       try {
          Method m = MixinEnvironment.class.getDeclaredMethod("gotoPhase", MixinEnvironment.Phase.class);
-         m.setAccessible(true);
+         if (!m.trySetAccessible()) throw new IllegalAccessException("Cannot access " + m);
          m.invoke(null, MixinEnvironment.Phase.INIT);
          m.invoke(null, MixinEnvironment.Phase.DEFAULT);
       } catch (InvocationTargetException e) {

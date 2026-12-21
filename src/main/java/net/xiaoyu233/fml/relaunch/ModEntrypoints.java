@@ -47,10 +47,14 @@ public final class ModEntrypoints {
             throw new IllegalStateException("Cannot initialize " + side + " on " + FishLoader.getEnvironmentType());
         }
         transition(LifecyclePhase.READY, LifecyclePhase.MAIN);
+        StartupProfiler.mark("gameBeforeMain");
         runPhase(LifecyclePhase.MAIN, ModEntrypoints::initializeCommon);
+        StartupProfiler.mark("main");
         phase.set(side);
         runPhase(side, initializer);
         phase.set(LifecyclePhase.INITIALIZED);
+        StartupProfiler.mark(side.name());
+        StartupProfiler.finish("INITIALIZED");
     }
 
     private static void transition(LifecyclePhase expected, LifecyclePhase next) {
@@ -66,6 +70,8 @@ public final class ModEntrypoints {
             action.run();
         } catch (RuntimeException | Error failure) {
             phase.set(LifecyclePhase.FAILED);
+            StartupProfiler.mark(current.name());
+            StartupProfiler.finish("FAILED");
             throw failure;
         } finally {
             FishLoader.LOGGER.debug("Entrypoint phase {} took {} µs", current, (System.nanoTime() - start) / 1000);

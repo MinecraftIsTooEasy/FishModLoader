@@ -20,7 +20,7 @@ import com.chocohead.mm.AsmTransformer;
 import net.fabricmc.loader.impl.util.SystemProperties;
 import net.xiaoyu233.fml.classloading.dump.DumpClassExtension;
 import net.xiaoyu233.fml.mixin.service.MixinService;
-import net.xiaoyu233.fml.util.FileSystemUtil;
+import net.xiaoyu233.fml.relaunch.StartupProfiler;
 import net.xiaoyu233.fml.util.LoaderUtil;
 import net.xiaoyu233.fml.util.Log;
 import net.xiaoyu233.fml.util.ManifestUtil;
@@ -29,14 +29,12 @@ import net.xiaoyu233.fml.util.UrlUtil;
 import org.spongepowered.asm.mixin.transformer.IMixinTransformer;
 import org.spongepowered.asm.mixin.transformer.ext.Extensions;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.JarURLConnection;
 import java.net.MalformedURLException;
 import java.net.URL;
-import java.net.URLConnection;
-import java.nio.file.FileSystemNotFoundException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.CodeSource;
@@ -64,7 +62,7 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 	private final Set<String> blockedClassPrefix = new CopyOnWriteArraySet<>();
 	private final Set<String> whitelistClassPrefix = new CopyOnWriteArraySet<>();
 	private final Map<Path, String[]> allowedPrefixes = new ConcurrentHashMap<>();
-	private final Set<String> parentSourcedClasses = Collections.newSetFromMap(new ConcurrentHashMap<>());
+	private final Set<String> parentSourcedClasses = ConcurrentHashMap.newKeySet();
 	// Publish the transformer only after both transformation stages are ready.
 	private volatile IMixinTransformer mixinTransformer;
 	private volatile Set<Path> codeSources = Collections.emptySet();
@@ -158,7 +156,7 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 
 	@Override
 	public Manifest getManifest(Path codeSource) {
-		return getMetadata(LoaderUtil.normalizeExistingPath(codeSource)).manifest;
+		return getMetadata(LoaderUtil.normalizeExistingPath(codeSource)).manifest();
 	}
 
 	@Override
@@ -324,7 +322,9 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 			}
 		}
 
-		byte[] input = getPostMixinClassByteArray(name, allowFromParent);
+		String fileName = LoaderUtil.getClassFileName(name);
+		URL source = findClassResource(fileName, allowFromParent);
+		byte[] input = getPostMixinClassByteArray(name, source);
 		if (input == null) return null;
 
 		// The class we're currently loading could have been loaded already during Mixin initialization triggered by `getPostMixinClassByteArray`.
@@ -339,7 +339,9 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 			parentSourcedClasses.add(name);
 		}
 
-		Metadata metadata = getMetadata(name);
+		// Reuse the URL that supplied the bytes. Generated classes have no input resource.
+		Metadata metadata = source != null && hasRegularCodeSource(source)
+				? getMetadata(getCodeSource(source, fileName)) : Metadata.EMPTY;
 
 		int pkgDelimiterPos = name.lastIndexOf('.');
 
@@ -356,70 +358,27 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 			}
 		}
 
-		return classLoader.defineClassFwd(name, input, 0, input.length, metadata.codeSource);
-	}
-
-	private Metadata getMetadata(String name) {
-		String fileName = LoaderUtil.getClassFileName(name);
-		URL url = classLoader.getResource(fileName);
-		if (url == null || !hasRegularCodeSource(url)) return Metadata.EMPTY;
-
-		return getMetadata(getCodeSource(url, fileName));
+		Class<?> defined = classLoader.defineClassFwd(name, input, 0, input.length, metadata.codeSource());
+		StartupProfiler.classDefined();
+		return defined;
 	}
 
 	private Metadata getMetadata(Path codeSource) {
-		return metadataCache.computeIfAbsent(codeSource, (Path path) -> {
-			Manifest manifest = null;
-			CodeSource cs = null;
-			Certificate[] certificates = null;
-
-			try {
-				if (Files.isDirectory(path)) {
-					manifest = ManifestUtil.readManifest(path);
-				} else {
-					URLConnection connection = new URL("jar:" + path.toUri() + "!/").openConnection();
-
-					if (connection instanceof JarURLConnection) {
-						manifest = ((JarURLConnection) connection).getManifest();
-						certificates = ((JarURLConnection) connection).getCertificates();
-					}
-
-					if (manifest == null) {
-						try (FileSystemUtil.FileSystemDelegate jarFs = FileSystemUtil.getJarFileSystem(path, false)) {
-							manifest = ManifestUtil.readManifest(jarFs.get().getRootDirectories().iterator().next());
-						}
-					}
-
-					// TODO
-					/* JarEntry codeEntry = codeSourceJar.getJarEntry(filename);
-
-					if (codeEntry != null) {
-						cs = new CodeSource(codeSourceURL, codeEntry.getCodeSigners());
-					} */
-				}
-			} catch (IOException | FileSystemNotFoundException e) {
-			}
-
-			if (cs == null) {
-				try {
-					cs = new CodeSource(UrlUtil.asUrl(path), certificates);
-				} catch (MalformedURLException e) {
-					throw new RuntimeException(e);
-				}
-			}
-
-			return new Metadata(manifest, cs);
-		});
+		return metadataCache.computeIfAbsent(codeSource, Metadata::read);
 	}
 
-	private byte[] getPostMixinClassByteArray(String name, boolean allowFromParent) {
+	private byte[] getPostMixinClassByteArray(String name, URL source) {
 		IMixinTransformer transformer = transformerFor(name);
-		byte[] input = getPreMixinClassByteArray(name, allowFromParent, transformer != null);
+		byte[] input = getPreMixinClassByteArray(name, source, transformer != null);
 		if (transformer == null) return input;
 
 		try {
 			// Mixin can generate synthetic classes even when no input file exists.
-			return transformer.transformClassBytes(name, name, input);
+			if (!StartupProfiler.active()) return transformer.transformClassBytes(name, name, input);
+			long start = System.nanoTime();
+			byte[] result = transformer.transformClassBytes(name, name, input);
+			StartupProfiler.transformed(start);
+			return result;
 		} catch (Throwable t) {
 			String msg = String.format("Mixin transformation of %s failed", name);
 			if (LOG_TRANSFORM_ERRORS) Log.warn( msg, t);
@@ -431,7 +390,8 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 	@Override
 	public byte[] getPreMixinClassBytes(String name) {
 		name = name.replace('/', '.');
-		return getPreMixinClassByteArray(name, true, transformerFor(name) != null);
+		URL source = findClassResource(LoaderUtil.getClassFileName(name), true);
+		return getPreMixinClassByteArray(name, source, transformerFor(name) != null);
 	}
 
 	@Override
@@ -447,9 +407,9 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 	/**
 	 * Runs all the class transformers except mixin.
 	 */
-	private byte[] getPreMixinClassByteArray(String name, boolean allowFromParent, boolean transform) {
+	private byte[] getPreMixinClassByteArray(String name, URL source, boolean transform) {
 		try {
-			byte[] input = getRawClassByteArray(name, allowFromParent);
+			byte[] input = readClassBytes(source);
 			if (!transform || input == null) return input;
 			return FMLClassTransformer.transform(name, input, asmTransformer);
 		} catch (IOException e) {
@@ -459,37 +419,22 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 
 	@Override
 	public byte[] getRawClassBytes(String name) throws IOException {
-		return getRawClassByteArray(name, true);
+		return readClassBytes(findClassResource(LoaderUtil.getClassFileName(name), true));
 	}
 
-	private byte[] getRawClassByteArray(String name, boolean allowFromParent) throws IOException {
-		name = LoaderUtil.getClassFileName(name);
-		URL url = classLoader.findResourceFwd(name);
+	private URL findClassResource(String file, boolean allowFromParent) {
+		URL local = classLoader.findResourceFwd(file);
+		if (local != null || !allowFromParent) return local;
+		URL parent = parentClassLoader.getResource(file);
+		if (parent == null || isValidParentUrl(parent, file)) return parent;
+		if (LOG_CLASS_LOAD) Log.info("refusing to load class {} at {} from parent class loader", file, getCodeSource(parent, file));
+		return null;
+	}
 
-		if (url == null) {
-			if (!allowFromParent) return null;
-
-			url = parentClassLoader.getResource(name);
-			if (url == null) return null;
-
-			if (!isValidParentUrl(url, name)) {
-				if (LOG_CLASS_LOAD) Log.info("refusing to load class {} at {} from parent class loader", name, getCodeSource(url, name));
-
-				return null;
-			}
-		}
-
-		try (InputStream inputStream = url.openStream()) {
-			int a = inputStream.available();
-			ByteArrayOutputStream outputStream = new ByteArrayOutputStream(a < 32 ? 32768 : a);
-			byte[] buffer = new byte[8192];
-			int len;
-
-			while ((len = inputStream.read(buffer)) > 0) {
-				outputStream.write(buffer, 0, len);
-			}
-
-			return outputStream.toByteArray();
+	private static byte[] readClassBytes(URL source) throws IOException {
+		if (source == null) return null;
+		try (InputStream stream = source.openStream()) {
+			return stream.readAllBytes();
 		}
 	}
 
@@ -514,15 +459,29 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 		void resolveClassFwd(Class<?> cls);
 	}
 
-	static final class Metadata {
+	record Metadata(Manifest manifest, CodeSource codeSource) {
 		static final Metadata EMPTY = new Metadata(null, null);
 
-		final Manifest manifest;
-		final CodeSource codeSource;
-
-		Metadata(Manifest manifest, CodeSource codeSource) {
-			this.manifest = manifest;
-			this.codeSource = codeSource;
+		static Metadata read(Path path) {
+			Manifest manifest = null;
+			Certificate[] certificates = null;
+			try {
+				if (Files.isDirectory(path)) {
+					manifest = ManifestUtil.readManifest(path);
+				} else if (URI.create("jar:" + path.toUri() + "!/").toURL().openConnection() instanceof JarURLConnection jar) {
+					// A missing manifest is valid. Reopening the same archive as a ZIP filesystem
+					// cannot supply one and may interfere with a mod's shared filesystem.
+					manifest = jar.getManifest();
+					certificates = jar.getCertificates();
+				}
+			} catch (IOException e) {
+				if (LOG_CLASS_LOAD_ERRORS) Log.warn("Failed to read metadata from {}", path, e);
+			}
+			try {
+				return new Metadata(manifest, new CodeSource(UrlUtil.asUrl(path), certificates));
+			} catch (MalformedURLException e) {
+				throw new IllegalArgumentException("Invalid class source " + path, e);
+			}
 		}
 	}
 }

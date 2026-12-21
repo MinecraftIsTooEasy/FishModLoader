@@ -15,8 +15,10 @@ import net.xiaoyu233.fml.mapping.CachedMappedJar;
 import net.xiaoyu233.fml.util.FieldReference;
 import org.apache.commons.lang3.Range;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
@@ -157,6 +159,18 @@ public final class StorageProbe {
     private static void checkCache() throws IOException {
         Path source = Path.of("example.jar");
         writeSource(source, 1);
+        Path tiny = tinyMap(source, "TinyA");
+        FileTime fixed = FileTime.fromMillis(900000000000L);
+        Files.setLastModifiedTime(tiny, fixed);
+        if (!tiny.equals(tinyMap(source, "TinyA")) || !Files.getLastModifiedTime(tiny).equals(fixed)) {
+            throw new AssertionError("Warm Tiny mapping rebuilt");
+        }
+        Path changed = tinyMap(source, "TinyB");
+        try (var mapped = new JarFile(changed.toFile())) {
+            if (tiny.equals(changed) || mapped.getEntry("TinyB.class") == null) {
+                throw new AssertionError("Same-size Tiny mapping change ignored");
+            }
+        }
         Path first = map(source, "First");
         FileTime sentinel = FileTime.fromMillis(1000000000000L);
         Files.setLastModifiedTime(first, sentinel);
@@ -169,6 +183,7 @@ public final class StorageProbe {
         if (first.equals(second)) throw new AssertionError("Mapping change ignored");
         writeSource(source, 2);
         Files.setLastModifiedTime(source, sentinel);
+        if (tinyMap(source, "TinyB").equals(changed)) throw new AssertionError("Stale Tiny cache");
         Path third = map(source, "Second");
         if (third.equals(second)) throw new AssertionError("Source change ignored");
         Files.writeString(third, "truncated");
@@ -177,6 +192,12 @@ public final class StorageProbe {
                 throw new AssertionError("Incorrect cache rebuild");
             }
         }
+    }
+
+    private static Path tinyMap(Path source, String name) throws IOException {
+        String tiny = "tiny\t2\t0\tofficial\tnamed\nc\tsmoke/StorageProbe\t" + name + "\n";
+        var input = new ByteArrayInputStream(tiny.getBytes(StandardCharsets.UTF_8));
+        return CachedMappedJar.fromTiny(source, input, Path.of(".")).ensureJarMapped();
     }
 
     private static Path map(Path source, String name) throws IOException {
