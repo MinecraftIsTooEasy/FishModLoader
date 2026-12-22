@@ -481,42 +481,79 @@ tasks.register('checkMixins') {
     dependsOn mixinChecks
 }
 
-// Keep the incomplete world renderer away from player saves and the normal launch classpath.
-['runVulkanMenu', 'testVulkanMenu', 'testOpenGLMenu'].each { taskName ->
+// The previews and verification clients never use the normal game directory.
+['runVulkanMenu', 'testVulkanMenu', 'testOpenGLMenu', 'runVulkanWorld', 'testVulkanWorld', 'testOpenGLWorld'].each { taskName ->
     def verify = taskName.startsWith('test')
-    def vulkan = taskName != 'testOpenGLMenu'
-    def folder = layout.buildDirectory.dir("menu/${taskName}").get().asFile
+    def vulkan = taskName.contains('Vulkan')
+    def world = taskName.endsWith('World')
+    def mode = world ? 'world' : 'menu'
+    def folder = layout.buildDirectory.dir("${mode}/${taskName}").get().asFile
+    def game = world ? providers.gradleProperty('worldGameJar').map { file(it) }.getOrElse(namedGame) : namedGame
+    def pack = world ? providers.gradleProperty('worldPackDir').map { file(it) }.getOrElse(packDir) : packDir
+    def save = providers.gradleProperty('worldFixture').map { file(it) }
     tasks.register(taskName, JavaExec) {
         group = verify ? 'verification' : 'fishloader'
-        description = 'Launch the isolated R196 menu' + (verify ? ' and verify a screenshot.' : ' with Vulkan 1.4.')
+        description = "Launch an isolated MITE ${mode} with " + (vulkan ? 'Vulkan 1.4' : 'OpenGL')
         dependsOn shadowJar, prepareLwjgl3Resources, 'prepareLegacyAudio'
-        classpath = files(clientFiles)
+        classpath = game == namedGame ? files(clientFiles) : files(clientFiles.filter { it != namedGame }, game)
         if (vulkan) classpath vulkanFiles
         mainClass = 'net.xiaoyu233.fml.relaunch.client.Main'
-        if (verify) {
-            dependsOn lwjgl3TestClasses
-            classpath sourceSets.lwjgl3Test.output
-            mainClass = 'smoke.MenuProbe'
-            timeout = java.time.Duration.ofSeconds(75)
-            doLast { assert new File(folder, 'verified.txt').isFile() }
-        }
         workingDir = folder
         jvmArgs(runConfig.jvmArgs)
+        systemProperty 'minecraft.client.jar', game.absolutePath
         jvmArgs '--enable-native-access=ALL-UNNAMED'
         if (platform == 'macos') jvmArgs '-XstartOnFirstThread', '-Djava.awt.headless=true'
         systemProperty 'fish.renderer', vulkan ? 'vulkan' : 'opengl'
-        systemProperty 'fish.vulkan.menu', vulkan
-        systemProperty 'fish.lwjgl3.hidpi', providers.gradleProperty('hidpi').getOrElse('true')
+        systemProperty "fish.vulkan.${mode}", vulkan
+        systemProperty 'fish.lwjgl3.hidpi', providers.gradleProperty('hidpi').getOrElse(world ? 'false' : 'true')
         args runConfig.gameArgs.collect { it == runDir ? folder : it }
+        if (verify) {
+            timeout = java.time.Duration.ofSeconds(world ? 150 : 75)
+            if (world) {
+                dependsOn smokeTestClasses
+                def probe = new File(folder, 'probe')
+                classpath probe
+                systemProperty 'fabric.addMods', probe.absolutePath
+                doFirst {
+                    project.sync {
+                        from(sourceSets.smokeTest.output.classesDirs) { include 'worldprobe/**' }
+                        from 'src/test/smokeTest/world'
+                        into probe
+                    }
+                    def target = new File(folder, 'MITE/saves/1.6.4/WorldProbe')
+                    if (save.isPresent()) {
+                        assert new File(save.get(), 'level.dat').isFile()
+                        assert !save.get().canonicalFile.toPath().startsWith(folder.canonicalFile.toPath())
+                        project.sync { from save.get(); into target }
+                    } else project.delete(target)
+                }
+            } else {
+                dependsOn lwjgl3TestClasses
+                classpath sourceSets.lwjgl3Test.output
+                mainClass = 'smoke.MenuProbe'
+            }
+            doLast { assert new File(folder, 'verified.txt').isFile() }
+        }
         doFirst {
-            if (verify) project.delete(new File(folder, 'screenshots'), new File(folder, 'verified.txt'))
             project.copy {
-                from packDir
+                from pack
                 include packName + '.zip', packName + '/**'
                 into new File(folder, 'resourcepacks')
             }
-            if (verify || !new File(folder, 'options.txt').exists())
-                new File(folder, 'options.txt').text = "lang:en_US\n"
+            if (verify) {
+                project.delete(new File(folder, 'screenshots'), new File(folder, 'verified.txt'))
+                new File(folder, 'options.txt').text = world ? "lang:en_US\nviewDistance:2\nmusic:0.0\nsound:0.0\n" : "lang:en_US\n"
+            }
         }
     }
+}
+
+tasks.register('compareWorldFrames', JavaExec) {
+    group = 'verification'
+    description = 'Compare six OpenGL and Vulkan views from copies of a fixed MITE save.'
+    dependsOn 'testOpenGLWorld', 'testVulkanWorld'
+    classpath = sourceSets.smokeTest.output
+    mainClass = 'worldprobe.CompareWorld'
+    systemProperty 'java.awt.headless', 'true'
+    args layout.buildDirectory.dir('world').get().asFile
 }

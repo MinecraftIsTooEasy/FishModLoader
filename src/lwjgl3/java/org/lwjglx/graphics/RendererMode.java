@@ -25,11 +25,11 @@ public enum RendererMode {
         };
     }
 
-    /** World rendering still needs OpenGL. The isolated menu preview opts in explicitly. */
+    /** Isolated menu and world previews opt in explicitly. */
     public RendererMode forGame() throws LWJGLException {
-        if (this == VULKAN && Boolean.getBoolean("fish.vulkan.menu")) return VULKAN;
+        if (this == VULKAN && (Boolean.getBoolean("fish.vulkan.menu") || Boolean.getBoolean("fish.vulkan.world"))) return VULKAN;
         if (this == VULKAN) throw new LWJGLException(
-                "Vulkan 1.4 game rendering is not ready. Use runVulkanMenu or -Dfish.renderer=opengl.");
+                "Vulkan 1.4 world rendering is experimental. Use runVulkanWorld or -Dfish.renderer=opengl.");
         if (this == AUTO) System.out.println("FishLoader: legacy game rendering requires OpenGL for now.");
         return OPENGL;
     }

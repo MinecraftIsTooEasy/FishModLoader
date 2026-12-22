@@ -78,7 +78,7 @@ final class Swapchain implements AutoCloseable {
                 check(vkCreateSemaphore(vk.device, semaphore, null, out), "Create presentation semaphore");
                 ready[i] = out.get(0);
             }
-            pipeline.create(format, null, 0);
+            pipeline.create(format, null, null);
             for (var frame : frames) frame.create(vk);
             System.out.println("FishLoader Vulkan swapchain " + width + "x" + height + ", images=" + images.length
                     + ", presentMode=" + presentMode + ", format=" + format);
@@ -130,8 +130,8 @@ final class Swapchain implements AutoCloseable {
             int i = index.get(0);
             frame.begin(vk, images[i]);
             if (scene == null) {
-                GraphicsPipeline.begin(frame.cmd, views[i], width, height, new org.joml.Vector4f(.01f,.02f,.04f,1), false);
-                pipeline.draw(frame.cmd, width, height, null, 0, 0, 0);
+                GraphicsPipeline.begin(frame.cmd, views[i], width, height, new org.joml.Vector4f(.01f,.02f,.04f,1), false, 0);
+                pipeline.draw(frame.cmd, width, height, null, 0, 0, 0, 0);
             } else {
                 frame.geometry.prepare(scene);
                 int offset = 0;
@@ -147,20 +147,23 @@ final class Swapchain implements AutoCloseable {
                         }
                         for (var transfer : transfers) transfer.record(frame.cmd, images[i], width, height);
                     }
-                    if (d == 0 || transfers != null)
-                        GraphicsPipeline.begin(frame.cmd, views[i], width, height, scene.clear, d != 0);
+                    if (d == 0 || transfers != null) {
+                        frame.depth.begin(vk, frame.cmd, width, height, d != 0);
+                        GraphicsPipeline.begin(frame.cmd, views[i], width, height, scene.clear, d != 0, frame.depth.view);
+                    }
+                    if (d != 0 && scene.depthClears.get(d)) GraphicsPipeline.clearDepth(frame.cmd, width, height);
                     if (d == scene.draws.size()) break;
                     var draw = scene.draws.get(d);
                     var selected = pipelines.computeIfAbsent(draw.style(), style -> {
                         var created = new GraphicsPipeline(vk.device);
-                        try { created.create(format, style, scene.textures.layout); }
+                        try { created.create(format, style, scene.textures); }
                         catch (Throwable failure) { created.close(); throw failure; }
                         return created;
                     });
                     var mesh = draw.mesh();
                     boolean dynamic = mesh.dynamic != null;
                     selected.draw(frame.cmd, width, height, draw, dynamic ? frame.geometry.dynamic() : mesh.fixed.buffer,
-                            dynamic ? offset : 0, frame.geometry.indices());
+                            dynamic ? offset : 0, frame.geometry.indices(), frame.geometry.stateSet);
                     if (dynamic) offset += mesh.dynamic.length;
                 }
             }

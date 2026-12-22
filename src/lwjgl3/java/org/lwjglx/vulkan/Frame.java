@@ -9,6 +9,7 @@ import static org.lwjglx.vulkan.VulkanContext.check;
 
 /** Resources reused together after the graphics submission fence signals. */
 final class Frame {
+    final DepthTarget depth = new DepthTarget();
     final FrameGeometry geometry = new FrameGeometry();
     VkCommandBuffer cmd;
     long acquired;
@@ -84,6 +85,7 @@ final class Frame {
     }
 
     void destroy(VulkanContext vk) {
+        depth.close(vk);
         geometry.close();
         if (pool != 0) vkDestroyCommandPool(vk.device, pool, null);
         if (acquired != 0) vkDestroySemaphore(vk.device, acquired, null);

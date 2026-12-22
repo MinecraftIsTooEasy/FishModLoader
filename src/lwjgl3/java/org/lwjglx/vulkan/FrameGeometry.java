@@ -8,12 +8,26 @@ import static org.lwjgl.vulkan.VK14.*;
 /** Reuse mapped dynamic vertices and quad indices only after the owning frame fence. */
 final class FrameGeometry implements AutoCloseable {
     private final List<Runnable> retired = new ArrayList<>();
-    private UploadBuffer dynamic, indices;
+    private UploadBuffer dynamic, indices, states;
+    private LegacyTextures descriptors;
+    long stateSet;
 
     void prepare(LegacyScene scene) {
         reclaim();
         retired.addAll(scene.retired);
         scene.retired.clear();
+        int size = scene.uniforms.position();
+        if (size > 0) {
+            descriptors = scene.textures;
+            if (states == null || states.data.capacity() < size) {
+                var next = new UploadBuffer(scene.vk, scene.uniforms.capacity(), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+                if (states != null) states.close();
+                states = next;
+                stateSet = descriptors.stateDescriptor(stateSet, states);
+            }
+            states.data.clear().put(scene.uniforms.duplicate().flip());
+            states.flush(size);
+        }
         int total = 0, quads = 0;
         for (var draw : scene.draws) {
             var mesh = draw.mesh();
@@ -54,5 +68,7 @@ final class FrameGeometry implements AutoCloseable {
         reclaim();
         if (indices != null) indices.close();
         if (dynamic != null) dynamic.close();
+        if (stateSet != 0) descriptors.freeState(stateSet);
+        if (states != null) states.close();
     }
 }

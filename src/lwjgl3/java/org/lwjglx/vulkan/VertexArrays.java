@@ -27,6 +27,36 @@ final class VertexArrays {
         }
     }
 
+    // MoltenVK does not guarantee triangle fans. Preserve the GL fan's last provoking vertex.
+    static byte[] triangles(byte[] vertices) {
+        int triangles = Math.max(0, vertices.length / STRIDE - 2);
+        var out = ByteBuffer.allocate(Math.multiplyExact(triangles, 3 * STRIDE));
+        for (int i = 0; i < triangles; i++) {
+            out.put(vertices, (i + 2) * STRIDE, STRIDE);
+            out.put(vertices, 0, STRIDE);
+            out.put(vertices, (i + 1) * STRIDE, STRIDE);
+        }
+        return out.array();
+    }
+
+    // Selection boxes have no vertex UVs or normals. Reuse those slots for the other
+    // endpoint so the shader can extrude each segment in framebuffer coordinates.
+    static byte[] outline(byte[] vertices, int mode) {
+        int step = mode == GL_LINES ? 2 : 1;
+        int segments = Math.max(0, (vertices.length / STRIDE - 1 + step - 1) / step);
+        var out = ByteBuffer.allocate(Math.multiplyExact(segments, 4 * STRIDE));
+        for (int i = 0; i < segments; i++) {
+            for (int corner = 0; corner < 4; corner++) {
+                int end = corner == 1 || corner == 2 ? 1 : 0;
+                int here = (i * step + end) * STRIDE;
+                int other = (i * step + 1 - end) * STRIDE;
+                out.put(vertices, here, 12).put(vertices, other, 8).put(vertices, here + 20, 4)
+                        .put(vertices, other + 8, 4).put(vertices, here + 28, 4);
+            }
+        }
+        return out.array();
+    }
+
     byte[] snapshot(int first, int count) {
         if (!vertexEnabled || first < 0 || count < 0) throw new IllegalArgumentException("Invalid vertex range");
         var data = ByteBuffer.allocate(Math.multiplyExact(count, STRIDE)).order(ByteOrder.nativeOrder());

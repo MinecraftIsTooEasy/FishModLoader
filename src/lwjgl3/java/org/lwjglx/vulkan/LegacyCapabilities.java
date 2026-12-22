@@ -1,6 +1,6 @@
 package org.lwjglx.vulkan;
 
-/** Only advertise the paths handled by the menu renderer. R196 also reads these for telemetry. */
+/** Only advertise the paths handled by the legacy renderer. R196 also reads these for telemetry. */
 public final class LegacyCapabilities {
     private static final LegacyCapabilities INSTANCE = new LegacyCapabilities();
     private LegacyCapabilities() {}

@@ -1,5 +1,6 @@
 package org.lwjglx.vulkan;
 
+import org.joml.Vector4f;
 import org.lwjglx.opengl.Display;
 
 import java.nio.*;
@@ -48,12 +49,14 @@ public final class LegacyGL {
     }
     public static void glGetFloat(int name, FloatBuffer out) {
         var s = scene();
-        switch (name) {
-            case GL_MODELVIEW_MATRIX -> s.model.get(out);
-            case GL_PROJECTION_MATRIX -> s.projection.get(out);
-            case GL_TEXTURE_MATRIX -> s.texture[s.unit].get(out);
+        var matrix = switch (name) {
+            case GL_MODELVIEW_MATRIX -> s.model;
+            case GL_PROJECTION_MATRIX -> s.projection;
+            case GL_TEXTURE_MATRIX -> s.texture[s.unit];
             default -> throw new UnsupportedOperationException("GL matrix " + name);
-        }
+        };
+        if (out.remaining() < 16) throw new BufferOverflowException();
+        for (int i = 0; i < 16; i++) out.put(out.position() + i, matrix.get(i / 4, i % 4));
     }
     public static void glColor3f(float r, float g, float b) { glColor4f(r, g, b, 1); }
     public static void glColor4f(float r, float g, float b, float a) {
@@ -231,31 +234,38 @@ public final class LegacyGL {
     public static void glGetInteger(int name, IntBuffer out) {
         if (name != GL_VIEWPORT) throw new UnsupportedOperationException("Integer query " + name);
         var view = scene().view;
+        if (view == null) view = new LegacyScene.View(0, 0, Display.getFramebufferWidth(), Display.getFramebufferHeight());
         out.slice().put(view.x()).put(view.y()).put(view.width()).put(view.height());
     }
 
-    // Menu layers are submitted in painter's order, without a depth attachment or lighting.
     public static void glClear(int mask) {
-        if ((mask & GL_COLOR_BUFFER_BIT) != 0) scene().finishFrame();
+        var s = scene();
+        if ((mask & GL_COLOR_BUFFER_BIT) != 0) s.finishFrame();
+        if (s.depthMask && (mask & GL_DEPTH_BUFFER_BIT) != 0) s.depthClears.set(s.draws.size());
     }
     public static void glClearDepth(double value) {
         if (value != 1) throw new UnsupportedOperationException("Non-default depth clear");
     }
-    public static void glDepthMask(boolean value) { scene().depthMask = value; }
-    public static void glDepthFunc(int func) { scene().depthFunc = func; }
-    public static void glCullFace(int mode) { scene().cull = mode; }
-    public static void glShadeModel(int model) { scene().shading = model; }
-    public static void glNormal3f(float x, float y, float z) { /* Unlit menu vertices. */ }
+    public static void glDepthMask(boolean value) { var s = scene(); s.command(() -> s.depthMask = value); }
+    public static void glDepthFunc(int func) { var s = scene(); s.command(() -> s.depthFunc = func); }
+    public static void glCullFace(int mode) { var s = scene(); s.command(() -> s.cull = mode); }
+    public static void glShadeModel(int model) { var s = scene(); s.command(() -> s.shading = model); }
+    public static void glNormal3f(float x, float y, float z) { var s = scene(); s.command(() -> s.world.normal.set(x,y,z,0)); }
     public static void glFlush() { /* Display.update submits the complete scene. */ }
     public static void glLogicOp(int op) {
         if (op != GL_OR_REVERSE) throw new UnsupportedOperationException("Logic operation " + op);
     }
 
-    // Keep world-only and capability-gated descriptors linkable without entering native OpenGL.
-    private static UnsupportedOperationException unavailable(String call) {
-        return new UnsupportedOperationException(call + " is unavailable in the Vulkan menu preview");
+    public static void glMultiTexCoord2f(int unit, float u, float v) {
+        if (unit != GL_TEXTURE0 + 1) throw unavailable("texture unit " + unit);
+        var s = scene();
+        s.command(() -> { s.world.lightU = u; s.world.lightV = v; });
     }
-    public static void glMultiTexCoord2f(int unit, float u, float v) { throw unavailable("glMultiTexCoord2f"); }
+
+    // Capability-gated VBO and query paths must never enter native OpenGL.
+    private static UnsupportedOperationException unavailable(String call) {
+        return new UnsupportedOperationException(call + " is unavailable in the Vulkan preview");
+    }
     public static void glBeginQuery(int target, int id) { throw unavailable("glBeginQuery"); }
     public static void glEndQuery(int target) { throw unavailable("glEndQuery"); }
     public static void glGenQueries(IntBuffer ids) { throw unavailable("glGenQueries"); }
@@ -267,16 +277,66 @@ public final class LegacyGL {
     public static void glNormalPointer(int type, int stride, long offset) { throw unavailable("VBO normals"); }
     public static void glTexCoordPointer(int size, int type, int stride, long offset) { throw unavailable("VBO UVs"); }
     public static void glVertexPointer(int size, int type, int stride, long offset) { throw unavailable("VBO vertices"); }
-    public static void glColorMaterial(int face, int mode) { throw unavailable("glColorMaterial"); }
-    public static void glFog(int name, FloatBuffer value) { throw unavailable("glFog"); }
-    public static void glFogf(int name, float value) { throw unavailable("glFogf"); }
-    public static void glFogi(int name, int value) { throw unavailable("glFogi"); }
-    public static void glLight(int light, int name, FloatBuffer value) { throw unavailable("glLight"); }
-    public static void glLightModel(int name, FloatBuffer value) { throw unavailable("glLightModel"); }
-    public static void glLineWidth(float width) { throw unavailable("glLineWidth"); }
-    public static void glPolygonOffset(float factor, float units) { throw unavailable("glPolygonOffset"); }
-    public static void glPopAttrib() { throw unavailable("glPopAttrib"); }
-    public static void glPushAttrib(int mask) { throw unavailable("glPushAttrib"); }
-    public static void glTexGen(int coord, int name, FloatBuffer value) { throw unavailable("glTexGen"); }
-    public static void glTexGeni(int coord, int name, int value) { throw unavailable("glTexGeni"); }
+
+    public static void glColorMaterial(int face, int mode) { scene().world.material = mode; }
+    // Callers may pass heap buffers, slices or native memory. Keep their positions unchanged.
+    private static Vector4f readVector(FloatBuffer value, Vector4f target) {
+        int i = value.position();
+        return target.set(value.get(i), value.get(i + 1), value.get(i + 2), value.get(i + 3));
+    }
+
+    public static void glFog(int name, FloatBuffer value) {
+        if (name != GL_FOG_COLOR) throw unavailable("fog vector " + name);
+        readVector(value, scene().world.fog);
+    }
+    public static void glFogf(int name, float value) {
+        var w = scene().world;
+        switch (name) {
+            case GL_FOG_DENSITY -> w.density = value;
+            case GL_FOG_START -> w.start = value;
+            case GL_FOG_END -> w.end = value;
+            case GL_FOG_MODE -> w.fogMode = (int)value;
+            default -> throw unavailable("fog parameter " + name);
+        }
+    }
+    public static void glFogi(int name, int value) { glFogf(name, value); }
+    public static void glLight(int light, int name, FloatBuffer value) {
+        var s = scene();
+        int i = light - GL_LIGHT0;
+        switch (name) {
+            case GL_POSITION -> s.model.transform(readVector(value, s.world.direction[i])).normalize3();
+            case GL_DIFFUSE -> readVector(value, s.world.diffuse[i]);
+            case GL_SPECULAR, GL_AMBIENT -> {
+                // R195/196 use global ambient and diffuse-only directional lights.
+                if (value.get(value.position()) != 0) throw unavailable("nonzero ambient/specular");
+            }
+            default -> throw unavailable("light parameter " + name);
+        }
+    }
+    public static void glLightModel(int name, FloatBuffer value) {
+        if (name != GL_LIGHT_MODEL_AMBIENT) throw unavailable("light model " + name);
+        readVector(value, scene().world.ambient);
+    }
+    public static void glLineWidth(float width) { scene().world.lineWidth = width; }
+    public static void glPolygonOffset(float factor, float units) {
+        var w = scene().world;
+        w.factor = factor;
+        w.units = units;
+    }
+    public static void glPopAttrib() { scene().world.pop(); }
+    public static void glPushAttrib(int mask) { var s = scene(); s.world.push(s, mask); }
+    public static void glTexGeni(int coord, int name, int value) {
+        if (name != GL_TEXTURE_GEN_MODE) throw unavailable("texture generator " + name);
+        scene().world.generators[coord - GL_S] = value;
+    }
+    public static void glTexGen(int coord, int name, FloatBuffer value) {
+        var s = scene();
+        int axis = coord - GL_S;
+        var plane = readVector(value, new Vector4f());
+        if (name == GL_EYE_PLANE && s.world.generators[axis] == GL_EYE_LINEAR)
+            new org.joml.Matrix4f(s.model).invert().transpose().transform(plane);
+        else if (name != GL_OBJECT_PLANE || s.world.generators[axis] != GL_OBJECT_LINEAR)
+            throw unavailable("texture plane " + name);
+        s.world.planes.setRow(axis, plane);
+    }
 }

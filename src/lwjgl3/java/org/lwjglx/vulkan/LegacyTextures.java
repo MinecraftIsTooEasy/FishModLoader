@@ -14,7 +14,7 @@ import static org.lwjgl.vulkan.VK14.*;
 import static org.lwjglx.vulkan.VulkanContext.check;
 
 /** Base-level BGRA images used by MITE's texture manager. Queue writes in draw order. */
-final class MenuTextures implements AutoCloseable {
+final class LegacyTextures implements AutoCloseable {
     private final LegacyScene scene;
     private final VulkanContext vk;
     private final Map<Integer, Texture> textures = new HashMap<>();
@@ -22,7 +22,7 @@ final class MenuTextures implements AutoCloseable {
     private final int[] bound = new int[2];
     final boolean[] enabled = new boolean[2];
     private long pool;
-    long layout;
+    long layout, stateLayout;
     private int next = 1;
     int proxyWidth;
     private final Texture white = new Texture();
@@ -66,7 +66,7 @@ final class MenuTextures implements AutoCloseable {
         long descriptor(int flags) {
             return sets.computeIfAbsent(flags, key -> {
                 try (var stack = MemoryStack.stackPush()) {
-                    long sampler = samplers.computeIfAbsent(key, MenuTextures.this::sampler);
+                    long sampler = samplers.computeIfAbsent(key, LegacyTextures.this::sampler);
                     var alloc = VkDescriptorSetAllocateInfo.calloc(stack).sType$Default()
                             .descriptorPool(pool).pSetLayouts(stack.longs(layout));
                     var out = stack.mallocLong(1);
@@ -100,7 +100,7 @@ final class MenuTextures implements AutoCloseable {
         }
     }
 
-    MenuTextures(LegacyScene scene) {
+    LegacyTextures(LegacyScene scene) {
         this.scene = scene;
         this.vk = scene.vk;
         try (var stack = MemoryStack.stackPush()) {
@@ -111,7 +111,11 @@ final class MenuTextures implements AutoCloseable {
             var out = stack.mallocLong(1);
             check(vkCreateDescriptorSetLayout(vk.device, info, null, out), "Create texture layout");
             layout = out.get(0);
-            var sizes = VkDescriptorPoolSize.calloc(1, stack);
+            binding.get(0).descriptorType(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER).stageFlags(VK_SHADER_STAGE_VERTEX_BIT);
+            check(vkCreateDescriptorSetLayout(vk.device, info, null, out), "Create draw state layout");
+            stateLayout = out.get(0);
+            var sizes = VkDescriptorPoolSize.calloc(2, stack);
+            sizes.get(1).descriptorCount(4).type(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
             sizes.get(0).descriptorCount(4096).type(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
             var poolInfo = VkDescriptorPoolCreateInfo.calloc(stack).sType$Default().maxSets(4096)
                     .flags(VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT).pPoolSizes(sizes);
@@ -148,8 +152,29 @@ final class MenuTextures implements AutoCloseable {
         for (int i = 0; i < bound.length; i++) if (bound[i] == id) bound[i] = 0;
     }
 
-    long descriptor() {
-        Texture texture = enabled[0] ? textures.get(bound[0]) : null;
+    long stateDescriptor(long existing, UploadBuffer buffer) {
+        try (var stack = MemoryStack.stackPush()) {
+            if (existing == 0) {
+                var alloc = VkDescriptorSetAllocateInfo.calloc(stack).sType$Default()
+                        .descriptorPool(pool).pSetLayouts(stack.longs(stateLayout));
+                var out = stack.mallocLong(1);
+                check(vkAllocateDescriptorSets(vk.device, alloc, out), "Allocate draw state descriptor");
+                existing = out.get(0);
+            }
+            var info = VkDescriptorBufferInfo.calloc(1, stack);
+            info.get(0).buffer(buffer.buffer).range(buffer.data.capacity());
+            var write = VkWriteDescriptorSet.calloc(1, stack);
+            write.get(0).sType$Default().dstSet(existing).descriptorCount(1)
+                    .descriptorType(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER).pBufferInfo(info);
+            vkUpdateDescriptorSets(vk.device, write, null);
+            return existing;
+        }
+    }
+
+    void freeState(long set) { vkFreeDescriptorSets(vk.device, pool, set); }
+
+    long descriptor(int unit) {
+        Texture texture = enabled[unit] ? textures.get(bound[unit]) : null;
         if (texture == null || texture.image == null || !texture.image.populated) texture = white;
         return texture.image.descriptor(texture.flags);
     }
@@ -236,6 +261,7 @@ final class MenuTextures implements AutoCloseable {
         for (var texture : textures.values()) if (texture.image != null) texture.image.close();
         if (pool != 0) vkDestroyDescriptorPool(vk.device, pool, null);
         for (long sampler : samplers.values()) vkDestroySampler(vk.device, sampler, null);
+        if (stateLayout != 0) vkDestroyDescriptorSetLayout(vk.device, stateLayout, null);
         if (layout != 0) vkDestroyDescriptorSetLayout(vk.device, layout, null);
     }
 }

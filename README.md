@@ -20,6 +20,9 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 | `bash gradlew runVulkanMenu` | Open the R196 menu in an isolated Vulkan 1.4 client |
 | `bash gradlew smokeVulkanMenu` | Check R196 linkage and detect direct OpenGL calls in Vulkan mode without a window |
 | `bash gradlew testVulkanMenu testOpenGLMenu` | Reload resources and verify mixed Chinese and English text, panorama orientation and F2 screenshots on both backends |
+| `bash gradlew runVulkanWorld` | Try single-player world rendering in an isolated Vulkan 1.4 client |
+| `bash gradlew testVulkanWorld` | Verify terrain, a cross-chunk scene, dimension changes, saving and re-entry on a desktop |
+| `bash gradlew compareWorldFrames -PworldFixture=/path/to/save` | Compare six screenshots from Vulkan and OpenGL using copies of the same save |
 | `bash gradlew testVulkanFallback testVulkanPartialFallback` | Check OpenGL fallback with missing Vulkan bindings and missing VMA on a Vulkan-capable desktop |
 
 ## Client renderer
@@ -30,14 +33,27 @@ also requires transfer-source support on the swapchain and saves a GPU capture
 to `build/reports/vulkan/triangle.png`.
 
 Use `runVulkanMenu` to try the actual MITE menu. It uses `build/menu/runVulkanMenu`
-as the game directory. World entry buttons are disabled until world rendering is
-available. The panorama requires a swapchain that supports transfer reads and
+as the game directory. World entry buttons stay disabled in this menu-only task. The panorama requires a swapchain that supports transfer reads and
 blits into BGRA8 textures. The two menu tests use separate directories under
 `build/menu/` and save their F2 captures in each directory's `screenshots/` folder.
 Only the tests replace a button label with a bilingual sample.
 
+Use `runVulkanWorld` for the experimental world renderer. Its saves live under
+`build/world/runVulkanWorld/`. **Gradle clean deletes these saves.** The world
+preview uses standard resolution by default. Add `-Phidpi=true` for Retina.
+
+The automated world tests use separate directories under `build/world/`. Each run
+resets its own WorldProbe save and screenshots. Supply a save directory containing
+`level.dat` via `-PworldFixture` or let the test generate a world with seed 7837.
+The test mod places a platform across chunk boundaries, aims at glass in front of
+water and gold, checks a portal, switches to the Nether and back, then reloads the
+world. The comparison samples the middle of each frame to exclude the HUD.
+Use a fixed save for comparable camera positions. For R195, also supply
+`-PworldGameJar=/path/to/195.jar` and `-PworldPackDir=/path/to/resourcepacks`
+with the matching MITE resource pack. The default game is R196.
+
 For `runClient`, `-Dfish.renderer=opengl` is the default, `auto` selects OpenGL,
-and forcing `vulkan` directs you to the menu preview.
+and forcing `vulkan` directs you to the isolated world preview.
 
 The existing `lwjgl3` section of `META-INF/fishloader/runtime.json` remains sufficient
 for OpenGL. The optional `vulkan` section lists additional client libraries and

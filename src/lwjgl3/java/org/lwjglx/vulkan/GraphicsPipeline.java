@@ -31,7 +31,7 @@ final class GraphicsPipeline implements AutoCloseable {
         }
     }
 
-    static final int PUSH_SIZE = 84;
+    static final int PUSH_SIZE = 96;
     static final int STAGES = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
 
     private static int factor(int gl) {
@@ -50,7 +50,7 @@ final class GraphicsPipeline implements AutoCloseable {
         };
     }
 
-    void create(int format, LegacyScene.Style style, long textures) {
+    void create(int format, LegacyScene.Style style, LegacyTextures textures) {
         long vert = 0, frag = 0;
         try (var stack = MemoryStack.stackPush()) {
             String name = style == null ? "triangle" : "legacy";
@@ -69,7 +69,7 @@ final class GraphicsPipeline implements AutoCloseable {
             if (style != null) {
                 var constants = VkPushConstantRange.calloc(1, stack);
                 constants.get(0).stageFlags(STAGES).size(PUSH_SIZE);
-                layoutInfo.pPushConstantRanges(constants).pSetLayouts(stack.longs(textures));
+                layoutInfo.pPushConstantRanges(constants).pSetLayouts(stack.longs(textures.layout, textures.layout, textures.stateLayout));
                 int src = factor(style.source()), dst = factor(style.destination());
                 blend.get(0).colorWriteMask(style.colorMask()).blendEnable(src != VK_BLEND_FACTOR_ONE || dst != VK_BLEND_FACTOR_ZERO)
                         .srcColorBlendFactor(src).dstColorBlendFactor(dst).srcAlphaBlendFactor(src).dstAlphaBlendFactor(dst);
@@ -82,10 +82,13 @@ final class GraphicsPipeline implements AutoCloseable {
                 }
                 var binding = VkVertexInputBindingDescription.calloc(1, stack);
                 binding.get(0).stride(VertexArrays.STRIDE).inputRate(VK_VERTEX_INPUT_RATE_VERTEX);
-                var attributes = VkVertexInputAttributeDescription.calloc(3, stack);
+                var attributes = VkVertexInputAttributeDescription.calloc(6, stack);
                 attributes.get(0).location(0).format(VK_FORMAT_R32G32B32_SFLOAT);
                 attributes.get(1).location(1).format(VK_FORMAT_R32G32_SFLOAT).offset(12);
                 attributes.get(2).location(2).format(VK_FORMAT_R8G8B8A8_UNORM).offset(20);
+                attributes.get(3).location(3).format(VK_FORMAT_R8G8B8A8_SNORM).offset(24);
+                attributes.get(4).location(4).format(VK_FORMAT_R16G16_SINT).offset(28);
+                attributes.get(5).location(5).format(VK_FORMAT_R32_SFLOAT).offset(24);
                 input.pVertexBindingDescriptions(binding).pVertexAttributeDescriptions(attributes);
             }
             check(vkCreatePipelineLayout(device, layoutInfo, null, out), "Create pipeline layout");
@@ -93,6 +96,7 @@ final class GraphicsPipeline implements AutoCloseable {
             var info = VkGraphicsPipelineCreateInfo.calloc(1, stack);
             info.get(0).sType$Default().layout(layout).pStages(stages)
                     .pNext(VkPipelineRenderingCreateInfo.calloc(stack).sType$Default()
+                            .depthAttachmentFormat(style == null ? VK_FORMAT_UNDEFINED : DepthTarget.FORMAT)
                             .pColorAttachmentFormats(stack.ints(format)))
                     .pVertexInputState(input)
                     .pInputAssemblyState(VkPipelineInputAssemblyStateCreateInfo.calloc(stack).sType$Default()
@@ -101,14 +105,19 @@ final class GraphicsPipeline implements AutoCloseable {
                             .topology(style == null ? VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST : style.topology()))
                     .pViewportState(VkPipelineViewportStateCreateInfo.calloc(stack).sType$Default()
                             .viewportCount(1).scissorCount(1))
+                    .pDepthStencilState(VkPipelineDepthStencilStateCreateInfo.calloc(stack).sType$Default()
+                            .depthTestEnable(style != null && style.depth() >= 0)
+                            .depthWriteEnable(style != null && style.writeDepth())
+                            .depthCompareOp(style == null ? VK_COMPARE_OP_ALWAYS : Math.max(style.depth(), 0)))
                     .pRasterizationState(VkPipelineRasterizationStateCreateInfo.calloc(stack).sType$Default()
-                            .polygonMode(VK_POLYGON_MODE_FILL).cullMode(VK_CULL_MODE_NONE).lineWidth(1))
+                            .polygonMode(VK_POLYGON_MODE_FILL).cullMode(style == null ? VK_CULL_MODE_NONE : style.cull())
+                            .frontFace(VK_FRONT_FACE_COUNTER_CLOCKWISE).depthBiasEnable(style != null && style.bias()).lineWidth(1))
                     .pMultisampleState(VkPipelineMultisampleStateCreateInfo.calloc(stack).sType$Default()
                             .rasterizationSamples(VK_SAMPLE_COUNT_1_BIT))
                     .pColorBlendState(VkPipelineColorBlendStateCreateInfo.calloc(stack).sType$Default().pAttachments(blend)
                             .blendConstants(2, 1).blendConstants(3, 1))
                     .pDynamicState(VkPipelineDynamicStateCreateInfo.calloc(stack).sType$Default()
-                            .pDynamicStates(stack.ints(VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR)));
+                            .pDynamicStates(stack.ints(VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_DEPTH_BIAS)));
             check(vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, info, null, out), "Create " + name + " pipeline");
             pipeline = out.get(0);
         } finally {
@@ -117,19 +126,37 @@ final class GraphicsPipeline implements AutoCloseable {
         }
     }
 
-    static void begin(VkCommandBuffer cmd, long view, int width, int height, org.joml.Vector4f clear, boolean load) {
+    static void begin(VkCommandBuffer cmd, long view, int width, int height, org.joml.Vector4f clear, boolean load, long depthView) {
         try (var stack = MemoryStack.stackPush()) {
             var color = VkRenderingAttachmentInfo.calloc(1, stack);
             color.get(0).sType$Default().imageView(view).imageLayout(VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
                     .loadOp(load ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_CLEAR).storeOp(VK_ATTACHMENT_STORE_OP_STORE)
                     .clearValue().color().float32(0, clear.x).float32(1, clear.y).float32(2, clear.z).float32(3, clear.w);
             var rendering = VkRenderingInfo.calloc(stack).sType$Default().layerCount(1).pColorAttachments(color);
+            if (depthView != 0) {
+                var depth = VkRenderingAttachmentInfo.calloc(stack).sType$Default().imageView(depthView)
+                        .imageLayout(VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)
+                        .loadOp(load ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_CLEAR)
+                        .storeOp(VK_ATTACHMENT_STORE_OP_STORE);
+                depth.clearValue().depthStencil().depth(1);
+                rendering.pDepthAttachment(depth);
+            }
             rendering.renderArea().extent().set(width, height);
             vkCmdBeginRendering(cmd, rendering);
         }
     }
 
-    void draw(VkCommandBuffer cmd, int width, int height, LegacyScene.Draw draw, long buffer, long offset, long indices) {
+    static void clearDepth(VkCommandBuffer cmd, int width, int height) {
+        try (var stack = MemoryStack.stackPush()) {
+            var attachments = VkClearAttachment.calloc(1, stack);
+            attachments.get(0).aspectMask(VK_IMAGE_ASPECT_DEPTH_BIT).clearValue().depthStencil().depth(1);
+            var rects = VkClearRect.calloc(1, stack);
+            rects.get(0).layerCount(1).rect().extent().set(width, height);
+            vkCmdClearAttachments(cmd, attachments, rects);
+        }
+    }
+
+    void draw(VkCommandBuffer cmd, int width, int height, LegacyScene.Draw draw, long buffer, long offset, long indices, long stateSet) {
         try (var stack = MemoryStack.stackPush()) {
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
             var viewport = VkViewport.calloc(1, stack);
@@ -150,9 +177,12 @@ final class GraphicsPipeline implements AutoCloseable {
             var constants = stack.malloc(PUSH_SIZE);
             draw.mvp().get(0, constants);
             draw.color().get(64, constants);
-            constants.putFloat(80, draw.alpha());
+            float line = draw.lineWidth();
+            constants.putFloat(80, draw.alpha()).putInt(84, draw.index()).putFloat(88, line / width)
+                    .putFloat(92, line / height);
+            if (draw.style().bias()) vkCmdSetDepthBias(cmd, draw.units(), 0, draw.factor());
             vkCmdPushConstants(cmd, layout, STAGES, 0, constants);
-            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, stack.longs(draw.descriptor()), null);
+            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, stack.longs(draw.descriptor(), draw.lightmap(), stateSet), null);
             vkCmdBindVertexBuffers(cmd, 0, stack.longs(buffer), stack.longs(offset));
             if (draw.mesh().mode == org.lwjgl.opengl.GL11.GL_QUADS) {
                 vkCmdBindIndexBuffer(cmd, indices, 0, VK_INDEX_TYPE_UINT32);

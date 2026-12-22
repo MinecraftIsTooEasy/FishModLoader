@@ -1,5 +1,8 @@
 package org.lwjglx.opengl;
 
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL13;
 import org.lwjglx.graphics.RendererMode;
 import org.lwjglx.vulkan.VulkanRenderer;
 
@@ -48,10 +51,86 @@ public final class GeometryProbe {
             assertColor(vk.captureFrame(), 2, 0, 0);
             if (vk.staticUploads() != 2) throw new AssertionError("Incorrect mesh lifetime");
             verifyMenuPixels(vk);
+            verifyWorldPixels(vk);
             System.out.println("Indexed quads, nonzero first, matrix stack, nested display lists, replacement and deletion passed");
         } finally {
             Display.destroy();
         }
+    }
+
+    private static void verifyWorldPixels(VulkanRenderer vk) {
+        glPushMatrix();
+        glTranslatef(2, 3, 4);
+        for (var matrix : new FloatBuffer[]{FloatBuffer.allocate(17), org.lwjgl.BufferUtils.createFloatBuffer(17)}) {
+            matrix.position(1);
+            glGetFloat(GL11.GL_MODELVIEW_MATRIX, matrix);
+            if (matrix.position() != 1 || matrix.get(13) != 2 || matrix.get(14) != 3 || matrix.get(15) != 4)
+                throw new AssertionError("Unexpected matrix or position");
+        }
+        glPopMatrix();
+        glEnable(GL11.GL_DEPTH_TEST);
+        glDepthFunc(GL11.GL_LESS);
+        glColor3f(1, 0, 0);
+        strip(-1, 1);
+        glPushMatrix();
+        glTranslatef(0, 0, -.5f);
+        glColor3f(0, 1, 0);
+        strip(-1, 1);
+        glClear(GL11.GL_DEPTH_BUFFER_BIT);
+        strip(0, 1);
+        glPopMatrix();
+        var depth = vk.captureFrame();
+        assertColor(depth, 1, 255, 0);
+        assertColor(depth, 3, 0, 255);
+        glDisable(GL11.GL_DEPTH_TEST);
+
+        glActiveTexture(GL13.GL_TEXTURE1);
+        int light = glGenTextures();
+        glBindTexture(GL11.GL_TEXTURE_2D, light);
+        glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, 2, 1, 0, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV,
+                IntBuffer.wrap(new int[]{0xffff0000, 0xff00ff00}));
+        glEnable(GL11.GL_TEXTURE_2D);
+        glMatrixMode(GL11.GL_TEXTURE);
+        glScalef(1f/256, 1f/256, 1);
+        glTranslatef(8, 8, 0);
+        glMatrixMode(GL_MODELVIEW);
+        glActiveTexture(GL13.GL_TEXTURE0);
+        glColor3f(1, 1, 1);
+        glMultiTexCoord2f(GL13.GL_TEXTURE1, 0, 0);
+        strip(-1, 0);
+        glMultiTexCoord2f(GL13.GL_TEXTURE1, 240, 0);
+        strip(0, 1);
+        glDeleteTextures(light);
+        var lit = vk.captureFrame();
+        assertColor(lit, 1, 255, 0);
+        assertColor(lit, 3, 0, 255);
+
+        glEnable(GL11.GL_FOG);
+        glFogi(GL11.GL_FOG_MODE, GL11.GL_LINEAR);
+        glFogf(GL11.GL_FOG_START, 0);
+        glFogf(GL11.GL_FOG_END, .25f);
+        glFog(GL11.GL_FOG_COLOR, FloatBuffer.wrap(new float[]{0, 1, 0, 1}));
+        glPushMatrix();
+        glTranslatef(0, 0, -.5f);
+        strip(-1, 1);
+        glPopMatrix();
+        glDisable(GL11.GL_FOG);
+        assertColor(vk.captureFrame(), 2, 0, 255);
+
+        glColor3f(1, 0, 0);
+        glLineWidth(2);
+        glVertexPointer(3, 0, FloatBuffer.wrap(new float[]{-1, 0, 0, 1, 0, 0}));
+        glEnableClientState(GL_VERTEX_ARRAY);
+        glDrawArrays(GL11.GL_LINES, 0, 2);
+        glDisableClientState(GL_VERTEX_ARRAY);
+        var outline = vk.captureFrame();
+        int rows = 0;
+        for (int y = 0; y < outline.height(); y++) {
+            int pos = (y * outline.width() + outline.width() / 2) * 4;
+            if ((outline.pixels()[pos + (outline.bgra() ? 2 : 0)] & 255) == 255) rows++;
+        }
+        if (rows != 2) throw new AssertionError("Expected two-pixel outline, got " + rows);
+        System.out.println("World depth, mid-frame clear, lightmap, fog and selection width passed");
     }
 
     private static void verifyMenuPixels(VulkanRenderer vk) {

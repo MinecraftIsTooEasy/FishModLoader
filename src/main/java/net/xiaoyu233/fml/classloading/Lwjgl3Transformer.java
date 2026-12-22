@@ -23,7 +23,8 @@ import static org.objectweb.asm.Opcodes.PUTFIELD;
 
 /** Adapt game and mod references after Mixin. Unchanged GL/AL calls go directly to LWJGL 3. */
 public final class Lwjgl3Transformer {
-    private static final boolean VULKAN_MENU = Boolean.getBoolean("fish.vulkan.menu")
+    private static final boolean MENU_ONLY = Boolean.getBoolean("fish.vulkan.menu");
+    private static final boolean VULKAN = (MENU_ONLY || Boolean.getBoolean("fish.vulkan.world"))
             && "vulkan".equalsIgnoreCase(System.getProperty("fish.renderer", "").strip());
     private static final String LEGACY_GL = "org/lwjglx/vulkan/LegacyGL";
     private static final String CAPS = "org/lwjglx/vulkan/LegacyCapabilities";
@@ -85,7 +86,7 @@ public final class Lwjgl3Transformer {
                 value = new Handle(h.getTag(), audioOwner(h.getOwner(), h.getName(), h.getDesc()),
                         h.getName(), h.getDesc(), h.isInterface());
             }
-            if (VULKAN_MENU && value instanceof Handle h && h.getTag() == org.objectweb.asm.Opcodes.H_INVOKESTATIC
+            if (VULKAN && value instanceof Handle h && h.getTag() == org.objectweb.asm.Opcodes.H_INVOKESTATIC
                     && legacyCall(h.getOwner(), h.getName())) {
                 value = new Handle(h.getTag(), LEGACY_GL, legacyName(h.getName()), h.getDesc(), false);
             }
@@ -129,8 +130,8 @@ public final class Lwjgl3Transformer {
                      "org/lwjgl/util/glu/Util", "org/lwjgl/util/glu/MipMap", "org/lwjgl/util/glu/Quadric",
                      "org/lwjgl/util/glu/Sphere", "org/lwjgl/util/glu/Cylinder", "org/lwjgl/util/glu/Disk",
                      "org/lwjgl/util/glu/PartialDisk" -> type.replace("org/lwjgl/", "org/lwjglx/");
-                case "org/lwjgl/opengl/GLContext" -> VULKAN_MENU ? CAPS : "org/lwjgl/opengl/GL";
-                case "org/lwjgl/opengl/ContextCapabilities" -> VULKAN_MENU ? CAPS : "org/lwjgl/opengl/GLCapabilities";
+                case "org/lwjgl/opengl/GLContext" -> VULKAN ? CAPS : "org/lwjgl/opengl/GL";
+                case "org/lwjgl/opengl/ContextCapabilities" -> VULKAN ? CAPS : "org/lwjgl/opengl/GLCapabilities";
                 case "org/lwjgl/Sys", "org/lwjgl/LWJGLException",
                      "org/lwjgl/input/Keyboard", "org/lwjgl/input/Mouse",
                      "org/lwjgl/opengl/Display", "org/lwjgl/opengl/DisplayMode", "org/lwjgl/opengl/PixelFormat",
@@ -227,7 +228,7 @@ public final class Lwjgl3Transformer {
                     public void visitMethodInsn(int opcode, String owner, String name, String desc, boolean itf) {
                         // R196 adds only world entry buttons in these two helpers. Disable them at insertion
                         // after the game has applied its own resource pack and Java version checks.
-                        if (VULKAN_MENU && className.equals(MENU)
+                        if (VULKAN && MENU_ONLY && className.equals(MENU)
                                 && (method.equals(WORLD_BUTTONS) || method.equals(DEMO_BUTTONS))
                                 && owner.equals("java/util/List") && name.equals("add") && desc.equals("(Ljava/lang/Object;)Z")) {
                             super.visitInsn(DUP);
@@ -254,7 +255,7 @@ public final class Lwjgl3Transformer {
                             owner = "org/lwjglx/Sys";
                             name = name.equals(GET_CLIPBOARD) ? "getClipboardString" : "setClipboardString";
                         } else if (opcode == INVOKESTATIC && owner.startsWith("org/lwjgl/")) {
-                            if (VULKAN_MENU && legacyCall(owner, name)) {
+                            if (VULKAN && legacyCall(owner, name)) {
                                 name = legacyName(name);
                                 if (name.equals("glViewport")) {
                                     if (panorama) panorama = false;

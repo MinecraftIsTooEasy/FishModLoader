@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "id": "fishloader_world_probe",
+  "version": "1.0.0",
+  "mixins": ["worldprobe.mixins.json"]
+}
