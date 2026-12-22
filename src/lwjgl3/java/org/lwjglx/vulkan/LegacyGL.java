@@ -176,7 +176,10 @@ public final class LegacyGL {
         var s = scene();
         s.command(() -> s.textures.bind(id));
     }
-    public static void glTexParameteri(int target, int name, int value) { scene().textures.parameter(name, value); }
+    public static void glTexParameteri(int target, int name, int value) {
+        var s = scene();
+        s.command(() -> s.textures.parameter(name, value));
+    }
     public static void glTexParameterf(int target, int name, float value) { glTexParameteri(target, name, (int)value); }
     private static void checkPixels(int format, int type) {
         if (format != org.lwjgl.opengl.GL12.GL_BGRA || type != org.lwjgl.opengl.GL12.GL_UNSIGNED_INT_8_8_8_8_REV)
@@ -195,16 +198,30 @@ public final class LegacyGL {
     public static void glTexImage2D(int target, int level, int internal, int w, int h, int border,
                                     int format, int type, IntBuffer pixels) {
         checkPixels(format, type);
-        scene().textures.allocate(w, h);
-        if (pixels != null) scene().textures.upload(0, 0, w, h, pixels);
+        var s = scene();
+        var data = textureData(s, pixels, w, h);
+        s.command(() -> {
+            s.textures.allocate(w, h);
+            if (data != null) s.textures.upload(0, 0, w, h, data);
+        });
     }
     public static void glTexSubImage2D(int target, int level, int x, int y, int w, int h,
                                        int format, int type, IntBuffer pixels) {
         checkPixels(format, type);
-        scene().textures.upload(x, y, w, h, pixels);
+        var s = scene();
+        var data = textureData(s, pixels, w, h);
+        s.command(() -> s.textures.upload(x, y, w, h, data));
+    }
+
+    // GL_COMPILE stores the pixels now, but resolves the active unit and binding on every replay.
+    private static IntBuffer textureData(LegacyScene s, IntBuffer pixels, int w, int h) {
+        if (pixels == null || !s.isRecording()) return pixels;
+        var source = pixels.slice(pixels.position(), Math.multiplyExact(w, h));
+        return IntBuffer.allocate(source.remaining()).put(source).flip();
     }
     public static void glCopyTexSubImage2D(int target, int level, int dx, int dy, int x, int y, int w, int h) {
-        scene().textures.copy(dx, dy, x, y, w, h);
+        var s = scene();
+        s.command(() -> s.textures.copy(dx, dy, x, y, w, h));
     }
     public static void glPixelStorei(int name, int value) {
         if ((name != GL_PACK_ALIGNMENT && name != GL_UNPACK_ALIGNMENT) || (value != 1 && value != 4))
