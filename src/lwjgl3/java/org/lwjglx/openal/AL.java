@@ -1,32 +1,47 @@
 package org.lwjglx.openal;
 
-import org.lwjgl.openal.ALC;
+import org.lwjgl.system.MemoryStack;
 import org.lwjglx.LWJGLException;
 
-import java.nio.ByteBuffer;
-import java.nio.IntBuffer;
-
 import static org.lwjgl.openal.ALC10.*;
+import static org.lwjglx.openal.ALC10.*;
 
 /** Paulscode creates a single process-wide context and uses it from its sound threads. */
 public final class AL {
-    private static long device, context;
+    private static ALCdevice device;
+    private static ALCcontext context;
+    private static boolean initialized;
 
     private AL() {}
 
-    public static synchronized boolean isCreated() { return context != 0; }
+    public static synchronized boolean isCreated() { return initialized && (context == null || context.isValid()); }
+    public static synchronized ALCdevice getDevice() { return device; }
+    public static synchronized ALCcontext getContext() { return context; }
 
-    public static synchronized void create() throws LWJGLException {
+    public static void create() throws LWJGLException { create(null, -1, 0, false); }
+
+    public static void create(String name, int frequency, int refresh, boolean sync) throws LWJGLException {
+        create(name, frequency, refresh, sync, true);
+    }
+
+    public static synchronized void create(String name, int frequency, int refresh, boolean sync, boolean openDevice)
+            throws LWJGLException {
         if (isCreated()) return;
-        device = alcOpenDevice((ByteBuffer) null);
-        if (device == 0) throw new LWJGLException("Could not open default OpenAL device");
-        try {
-            var caps = ALC.createCapabilities(device);
-            context = alcCreateContext(device, (IntBuffer) null);
-            if (context == 0 || !alcMakeContextCurrent(context)) {
+        if (context != null) destroy();
+        if (!openDevice) {
+            org.lwjgl.openal.ALC.getFunctionProvider();
+            initialized = true;
+            return;
+        }
+        device = ALC10.alcOpenDevice(name);
+        if (device == null) throw new LWJGLException("Could not open OpenAL device: " + name);
+        try (var stack = MemoryStack.stackPush()) {
+            var attributes = frequency == -1 ? null : stack.ints(ALC_FREQUENCY, frequency,
+                    ALC_REFRESH, refresh, ALC_SYNC, sync ? ALC_TRUE : ALC_FALSE, 0);
+            context = alcCreateContext(device, attributes);
+            if (context == null || alcMakeContextCurrent(context) == 0)
                 throw new LWJGLException("Could not activate OpenAL context");
-            }
-            org.lwjgl.openal.AL.createCapabilities(caps);
+            initialized = true;
         } catch (Throwable failure) {
             destroy();
             throw failure;
@@ -34,15 +49,11 @@ public final class AL {
     }
 
     public static synchronized void destroy() {
-        if (context != 0) {
-            alcMakeContextCurrent(0);
-            org.lwjgl.openal.AL.setCurrentProcess(null);
-            alcDestroyContext(context);
-            context = 0;
-        }
-        if (device != 0) {
-            alcCloseDevice(device);
-            device = 0;
-        }
+        if (context != null) alcDestroyContext(context);
+        context = null;
+        if (device != null && device.isValid() && !alcCloseDevice(device))
+            throw new IllegalStateException("OpenAL device still in use");
+        device = null;
+        initialized = false;
     }
 }

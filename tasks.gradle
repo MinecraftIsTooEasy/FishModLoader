@@ -169,6 +169,15 @@ tasks.register('smokeLwjgl3', JavaExec) {
     args namedGame.absolutePath
 }
 
+tasks.register('testLegacyAudio', JavaExec) {
+    group = 'verification'
+    description = 'Run a transformed LWJGL 2 sound fixture on the default OpenAL device using silent PCM.'
+    classpath = files(sourceSets.lwjglCheck.runtimeClasspath, hostNatives)
+    mainClass = 'compat.BridgeCheck'
+    args 'audio'
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
 tasks.register('testLwjgl3Window', JavaExec) {
     group = 'verification'
     description = 'Exercise SDL3, input, OpenGL and OpenAL on a graphical desktop.'

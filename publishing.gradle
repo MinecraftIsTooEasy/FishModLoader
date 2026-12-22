@@ -64,8 +64,9 @@ def checkPublication = tasks.register('checkPublication') {
     def artifacts = project.publishing.publications.loader.artifacts
     def javaTrees = [sourceSets.main.java, sourceSets.bootstrap.java]
     def clientSources = sourceSets.lwjgl3.java
+    def clientNotices = sourceSets.lwjgl3.resources.matching { include "META-INF/LICENSE-lwjgl-util.txt" }
     def clientClasses = sourceSets.lwjgl3.output.classesDirs.asFileTree
-    inputs.files(pomTask, bundle, loaderSources, javaTrees, lwjgl3, lwjgl3Sources, clientSources, clientClasses)
+    inputs.files(pomTask, bundle, loaderSources, javaTrees, lwjgl3, lwjgl3Sources, clientSources, clientClasses, clientNotices)
     doLast {
         def pom = new XmlSlurper().parse(pomTask.get().destination)
         if (pom.groupId.text() != 'org.moddedmite' || pom.artifactId.text() != 'fishloader' ||
@@ -94,7 +95,7 @@ def checkPublication = tasks.register('checkPublication') {
         // Match every file against the corresponding source set, including nested classes.
         [
                 [sources, javaTrees, '.java', ''],
-                [bridge, [clientClasses], '.class', 'org/lwjglx/'],
+                [bridge, [clientClasses, clientNotices], '.class', 'org/lwjglx/'],
                 [bridgeSources, [clientSources], '.java', 'org/lwjglx/']
         ].each { file, trees, suffix, prefix ->
             new JarFile(file).withCloseable { archive ->
@@ -102,7 +103,8 @@ def checkPublication = tasks.register('checkPublication') {
                 archive.entries().each { entry ->
                     def path = entry.name
                     if (entry.directory || path == 'META-INF/MANIFEST.MF') return
-                    if (!names.add(path) || !path.endsWith(suffix) || !path.startsWith(prefix) || path.startsWith('net/minecraft/') ||
+                    boolean notice = file == bridge && path == 'META-INF/LICENSE-lwjgl-util.txt'
+                    if (!names.add(path) || (!notice && (!path.endsWith(suffix) || !path.startsWith(prefix))) || path.startsWith('net/minecraft/') ||
                             path.startsWith('smoke/') || !path.contains('/')) {
                         throw new GradleException("Unexpected entry in ${file.name}: $path")
                     }

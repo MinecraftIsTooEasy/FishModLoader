@@ -1,6 +1,9 @@
 package org.lwjglx;
 
-public final class LWJGLException extends Exception {
+public class LWJGLException extends Exception {
+    public LWJGLException() {}
+    public LWJGLException(Throwable cause) { super(cause); }
+    public LWJGLException(String message, Throwable cause) { super(message, cause); }
     public LWJGLException(String message) {
         super(message);
     }

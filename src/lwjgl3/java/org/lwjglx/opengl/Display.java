@@ -26,13 +26,27 @@ import static org.lwjgl.sdl.SDLVideo.*;
 public final class Display {
     private static long window, context, nextFrame;
     private static boolean initialized, resizable, fullscreen, closeRequested, resized;
+    private static boolean dirty;
+    private static Integer swapInterval;
+    private static int x = -1, y = -1;
     private static String title = "Minecraft";
     private static DisplayMode mode = new DisplayMode(854, 480);
+    private static DisplayMode windowedMode = mode;
     private static ByteBuffer[] icons;
     // Minecraft and SDL input use window coordinates. OpenGL uses framebuffer pixels.
     private static int width, height, framebufferWidth, framebufferHeight;
 
     private Display() {}
+
+    /** Non-game callers cannot take ownership of the main SDL window. */
+    public static final class Shared {
+        private Shared() {}
+        public static void create() throws LWJGLException {
+            if (!isCurrent()) throw new LWJGLException("Minecraft display is not current on this thread");
+        }
+        public static void create(PixelFormat ignored) throws LWJGLException { create(); }
+        public static void destroy() { /* Only Minecraft releases the shared context. */ }
+    }
 
     private static void initVideo() {
         if (initialized) return;
@@ -79,6 +93,28 @@ public final class Display {
         resized = false;
         return result;
     }
+    public static boolean isCreated() { return context != 0; }
+    public static boolean isCurrent() { return context != 0 && SDL_GL_GetCurrentContext() == context; }
+    public static boolean isResizable() { return resizable; }
+    public static boolean isFullscreen() { return fullscreen; }
+    public static boolean isVisible() {
+        return window != 0 && (SDL_GetWindowFlags(window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN)) == 0;
+    }
+    public static boolean isDirty() {
+        boolean result = dirty;
+        dirty = false;
+        return result;
+    }
+    public static float getPixelScaleFactor() { return width == 0 ? 1f : (float) framebufferWidth / width; }
+    public static int getX() { return x; }
+    public static int getY() { return y; }
+    public static void setLocation(int left, int top) {
+        x = left;
+        y = top;
+        if (window != 0 && !fullscreen) SDL_SetWindowPosition(window, x, y);
+    }
+    public static String getAdapter() { return isCurrent() ? GL11.glGetString(GL11.GL_RENDERER) : null; }
+    public static String getVersion() { return isCurrent() ? GL11.glGetString(GL11.GL_VERSION) : null; }
     public static boolean isActive() { return window != 0 && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0; }
 
     public static void setTitle(String value) {
@@ -92,7 +128,12 @@ public final class Display {
     }
 
     public static void setVSyncEnabled(boolean enabled) {
-        if (context != 0) SDL_GL_SetSwapInterval(enabled ? 1 : 0);
+        setSwapInterval(enabled ? 1 : 0);
+    }
+
+    public static void setSwapInterval(int interval) {
+        swapInterval = interval;
+        if (context != 0) SDL_GL_SetSwapInterval(interval);
     }
 
     public static int setIcon(ByteBuffer[] images) {
@@ -113,20 +154,42 @@ public final class Display {
     }
 
     public static void setDisplayMode(DisplayMode value) {
+        if (value.width() <= 0 || value.height() <= 0) throw new IllegalArgumentException("Invalid window dimensions");
         mode = value;
-        if (window != 0 && !fullscreen) SDL_SetWindowSize(window, mode.width(), mode.height());
-    }
-
-    public static void setFullscreen(boolean enabled) throws LWJGLException {
-        if (window == 0) {
-            if (enabled) mode = getDesktopDisplayMode();
-        } else {
-            if (!SDL_SetWindowFullscreen(window, enabled)) throw new LWJGLException(SDL_GetError());
-            if (!enabled) SDL_SetWindowSize(window, mode.width(), mode.height());
+        if (!value.isFullscreenCapable()) windowedMode = value;
+        if (window != 0 && !fullscreen) {
+            if (!SDL_SetWindowSize(window, mode.width(), mode.height())) throw new IllegalStateException(SDL_GetError());
             SDL_SyncWindow(window);
             measure();
             resized = true;
         }
+    }
+
+    public static void setDisplayModeAndFullscreen(DisplayMode value) throws LWJGLException {
+        if (value.isFullscreenCapable()) {
+            // Use SDL desktop fullscreen without changing the monitor's video mode.
+            setFullscreen(true);
+        } else {
+            setDisplayMode(value);
+            setFullscreen(false);
+        }
+    }
+
+    public static void setFullscreen(boolean enabled) throws LWJGLException {
+        if (fullscreen == enabled) return;
+        DisplayMode target = enabled ? getDesktopDisplayMode() : windowedMode;
+        if (window != 0) {
+            if (enabled && width > 0 && height > 0) windowedMode = new DisplayMode(width, height);
+            if (!SDL_SetWindowFullscreen(window, enabled)) throw new LWJGLException(SDL_GetError());
+            SDL_SyncWindow(window);
+            if (!enabled) {
+                SDL_SetWindowSize(window, target.width(), target.height());
+                SDL_SyncWindow(window);
+            }
+            measure();
+            dirty = resized = true;
+        }
+        mode = target;
         fullscreen = enabled;
     }
 
@@ -138,7 +201,16 @@ public final class Display {
         try {
             // MITE uses display lists, matrix stacks and client-side vertex arrays.
             SDL_GL_ResetAttributes();
+            if (format.bits() > 0) SDL_GL_SetAttribute(SDL_GL_BUFFER_SIZE, format.bits());
+            SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, format.alpha());
             SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, format.depthBits());
+            SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, format.stencil());
+            if (format.samples() > 0) {
+                SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
+                SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, format.samples());
+            }
+            if (format.stereo()) SDL_GL_SetAttribute(SDL_GL_STEREO, 1);
+            if (format.srgb()) SDL_GL_SetAttribute(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, 1);
             SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
             long flags = SDL_WINDOW_OPENGL | (resizable ? SDL_WINDOW_RESIZABLE : 0)
                     | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0);
@@ -147,9 +219,12 @@ public final class Display {
             }
             window = SDL_CreateWindow(title, mode.width(), mode.height(), flags);
             if (window == 0) throw new LWJGLException("SDL window: " + SDL_GetError());
+            if (!fullscreen && (x != -1 || y != -1)) SDL_SetWindowPosition(window, x, y);
             context = SDL_GL_CreateContext(window);
             if (context == 0) throw new LWJGLException("OpenGL context: " + SDL_GetError());
             GL.createCapabilities();
+            if (swapInterval != null) SDL_GL_SetSwapInterval(swapInterval);
+            dirty = true;
             System.out.println("FishLoader SDL3 / OpenGL " + GL11.glGetString(GL11.GL_VERSION)
                     + " / " + GL11.glGetString(GL11.GL_RENDERER));
             if (icons != null) setIcon(icons);
@@ -170,6 +245,10 @@ public final class Display {
         try (var stack = MemoryStack.stackPush()) {
             var w = stack.callocInt(1);
             var h = stack.callocInt(1);
+            if (SDL_GetWindowPosition(window, w, h)) {
+                x = w.get(0);
+                y = h.get(0);
+            }
             if (!SDL_GetWindowSize(window, w, h) || w.get(0) <= 0 || h.get(0) <= 0) return;
             int logicalWidth = w.get(0), logicalHeight = h.get(0);
             if (!SDL_GetWindowSizeInPixels(window, w, h) || w.get(0) <= 0 || h.get(0) <= 0) return;
@@ -180,18 +259,35 @@ public final class Display {
         }
     }
 
-    public static void update() {
+    public static void swapBuffers() throws LWJGLException {
+        if (!isCurrent()) throw new LWJGLException("Display context is not current");
+        if (!SDL_GL_SwapWindow(window)) throw new LWJGLException(SDL_GetError());
+    }
+
+    public static void update() { update(true); }
+
+    public static void update(boolean pumpEvents) {
         if (window == 0) return;
         SDL_GL_SwapWindow(window);
+        if (pumpEvents) processMessages();
+    }
+
+    public static void processMessages() {
+        if (window == 0) return;
         try (var stack = MemoryStack.stackPush()) {
             SDL_Event event = SDL_Event.malloc(stack);
             while (SDL_PollEvent(event)) {
                 switch (event.type()) {
                     case SDL_EVENT_QUIT, SDL_EVENT_WINDOW_CLOSE_REQUESTED -> closeRequested = true;
-                    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED, SDL_EVENT_WINDOW_RESIZED,
+                    case SDL_EVENT_WINDOW_MOVED -> {
+                        x = event.window().data1();
+                        y = event.window().data2();
+                    }
+                    case SDL_EVENT_WINDOW_EXPOSED -> dirty = true;
+                    case SDL_EVENT_WINDOW_RESTORED, SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED, SDL_EVENT_WINDOW_RESIZED,
                          SDL_EVENT_WINDOW_DISPLAY_CHANGED, SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED -> {
                         measure();
-                        resized = true;
+                        dirty = resized = true;
                     }
                     case SDL_EVENT_WINDOW_FOCUS_LOST -> {
                         Keyboard.reset();
@@ -228,6 +324,9 @@ public final class Display {
     }
 
     public static void destroy() {
+        if (fullscreen) mode = windowedMode;
+        dirty = resized = closeRequested = fullscreen = false;
+        nextFrame = 0;
         width = height = framebufferWidth = framebufferHeight = 0;
         Keyboard.reset();
         Mouse.reset();

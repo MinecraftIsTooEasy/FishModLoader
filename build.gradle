@@ -110,6 +110,7 @@ configurations {
     launchLibs
     legacyRuntime.extendsFrom launchLibs
     lwjgl3Natives
+    legacyUtilitySources { transitive = false; canBeConsumed = false }
 }
 
 // Keep both launch graphs independently locked, including optional development libraries.
@@ -194,6 +195,7 @@ dependencies {
 
     // MITE 196 signatures use the original API. Never resolve LWJGL 2 natives or launch with it.
     compileOnly(libs.lwjgl) { transitive = false }
+    legacyUtilitySources("org.lwjgl.lwjgl:lwjgl_util:${libs.versions.lwjgl.get()}:sources")
     compileOnly(libs.lwjglUtil) { transitive = false }
     compileOnly(libs.jinput) { transitive = false }
 
@@ -355,3 +357,35 @@ tasks.register('checkLegacyInput', JavaExec) {
     mainClass = 'compat.BridgeCheck'
 }
 tasks.named('check') { dependsOn 'checkLegacyInput' }
+
+// Compile only the Java math and GLU helpers. Never put LWJGL 2 bindings on the client classpath.
+def legacyUtilities = tasks.register('prepareLegacyUtilities', Sync) {
+    def archive = configurations.legacyUtilitySources
+    from({ zipTree(archive.singleFile) }) {
+        include 'org/lwjgl/util/vector/*.java'
+        ['Cylinder', 'Sphere', 'Disk', 'Quadric', 'PartialDisk', 'Project', 'Registry',
+         'MipMap', 'Util', 'PixelStoreState'].each { include "org/lwjgl/util/glu/${it}.java" }
+        includeEmptyDirs = false
+        eachFile { path = path.replace('org/lwjgl/util/', 'org/lwjglx/util/') }
+        filteringCharset = 'UTF-8'
+        filter { String line ->
+            line.replace('org.lwjgl.util.', 'org.lwjglx.util.')
+                .replace('glMultMatrix(matrix)', 'glMultMatrixf(matrix)')
+                .replace('glGetInteger(what, scratch)', 'org.lwjgl.opengl.GL11.glGetIntegerv(what, scratch)')
+        }
+    }
+    into layout.buildDirectory.dir('generated/sources/legacyUtilities')
+}
+sourceSets.lwjgl3.java.srcDir(legacyUtilities)
+
+[checkLegacyGl: 'GlLinkCheck', checkLegacyAudio: 'AudioLinkCheck'].each { taskName, probe ->
+    def verify = tasks.register(taskName, JavaExec) {
+        group = 'verification'
+        classpath = sourceSets.lwjglCheck.runtimeClasspath
+        mainClass = "net.xiaoyu233.fml.classloading.$probe"
+        def bindings = configurations.lwjglCheckCompileClasspath.filter { it.name == "lwjgl-${libs.versions.lwjgl.get()}.jar" }
+        inputs.files(bindings)
+        doFirst { args bindings.singleFile }
+    }
+    tasks.named('check') { dependsOn verify }
+}

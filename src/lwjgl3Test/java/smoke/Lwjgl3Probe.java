@@ -114,6 +114,10 @@ public final class Lwjgl3Probe {
         var projection = FloatBuffer.wrap(new float[]{2,0,0,0, 0,2,0,0, 0,0,1,0, 0,0,0,1});
         var viewport = IntBuffer.wrap(new int[]{10, 20, 800, 600});
         var result = FloatBuffer.allocate(3);
+        var screen = FloatBuffer.allocate(4).position(1);
+        if (!GLU.gluProject(-1.75f, 3, -5, model, projection, viewport, screen)
+                || screen.position() != 1 || screen.get(1) != 610 || screen.get(2) != 320 || screen.get(3) != 0)
+            throw new AssertionError("Invalid GLU projection");
         if (!GLU.gluUnProject(610, 320, 0, model, projection, viewport, result)
                 || result.get(0) != -1.75f || result.get(1) != 3 || result.get(2) != -5
                 || GLU.gluUnProject(0, 0, 0, model, FloatBuffer.allocate(16), viewport, result)) {

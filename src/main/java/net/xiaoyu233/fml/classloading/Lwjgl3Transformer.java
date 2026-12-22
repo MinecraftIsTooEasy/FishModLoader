@@ -6,6 +6,7 @@ import net.xiaoyu233.fml.mapping.RuntimeNamespace;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.Remapper;
@@ -56,20 +57,83 @@ public final class Lwjgl3Transformer {
 
     private static final Remapper TYPES = new Remapper(ASM9) {
         @Override
+        public Object mapValue(Object value) {
+            if (value instanceof Handle h && h.getTag() == org.objectweb.asm.Opcodes.H_INVOKESTATIC
+                    && h.getOwner().startsWith("org/lwjgl/openal/")) {
+                value = new Handle(h.getTag(), audioOwner(h.getOwner(), h.getName(), h.getDesc()),
+                        h.getName(), h.getDesc(), h.isInterface());
+            }
+            return super.mapValue(value);
+        }
+
+        @Override
+        public String mapMethodName(String owner, String name, String descriptor) {
+            if (owner.startsWith("org/lwjgl/openal/AL")) {
+                return switch (owner + "." + name + descriptor) {
+                    case "org/lwjgl/openal/AL10.alListener(ILjava/nio/FloatBuffer;)V",
+                         "org/lwjgl/openal/AL10.alGetListener(ILjava/nio/FloatBuffer;)V",
+                         "org/lwjgl/openal/AL10.alSource(IILjava/nio/FloatBuffer;)V",
+                         "org/lwjgl/openal/AL10.alGetSource(IILjava/nio/FloatBuffer;)V",
+                         "org/lwjgl/openal/AL11.alBuffer(IILjava/nio/FloatBuffer;)V",
+                         "org/lwjgl/openal/AL11.alGetBuffer(IILjava/nio/FloatBuffer;)V" -> name + "fv";
+                    case "org/lwjgl/openal/AL11.alSource(IILjava/nio/IntBuffer;)V",
+                         "org/lwjgl/openal/AL11.alBuffer(IILjava/nio/IntBuffer;)V",
+                         "org/lwjgl/openal/AL11.alGetBuffer(IILjava/nio/IntBuffer;)V" -> name + "iv";
+                    case "org/lwjgl/openal/AL10.alSourceStop(Ljava/nio/IntBuffer;)V",
+                         "org/lwjgl/openal/AL10.alSourcePlay(Ljava/nio/IntBuffer;)V",
+                         "org/lwjgl/openal/AL10.alSourcePause(Ljava/nio/IntBuffer;)V",
+                         "org/lwjgl/openal/AL10.alSourceRewind(Ljava/nio/IntBuffer;)V",
+                         "org/lwjgl/openal/AL10.alGetDouble(ILjava/nio/DoubleBuffer;)V",
+                         "org/lwjgl/openal/AL10.alGetInteger(ILjava/nio/IntBuffer;)V",
+                         "org/lwjgl/openal/AL10.alGetFloat(ILjava/nio/FloatBuffer;)V" -> name + "v";
+                    default -> name;
+                };
+            }
+            return owner.startsWith("org/lwjgl/opengl/GL")
+                    ? LegacyGlMethods.map(owner, name, descriptor) : name;
+        }
+
+        @Override
         public String map(String type) {
+            if (type.startsWith("org/lwjgl/util/vector/")) {
+                return type.replace("org/lwjgl/", "org/lwjglx/");
+            }
             return switch (type) {
-                case "org/lwjgl/util/glu/Project" -> "org/lwjglx/util/glu/GLU";
+                case "org/lwjgl/util/glu/GLU", "org/lwjgl/util/glu/Project", "org/lwjgl/util/glu/Registry",
+                     "org/lwjgl/util/glu/Util", "org/lwjgl/util/glu/MipMap", "org/lwjgl/util/glu/Quadric",
+                     "org/lwjgl/util/glu/Sphere", "org/lwjgl/util/glu/Cylinder", "org/lwjgl/util/glu/Disk",
+                     "org/lwjgl/util/glu/PartialDisk" -> type.replace("org/lwjgl/", "org/lwjglx/");
                 case "org/lwjgl/opengl/GLContext" -> "org/lwjgl/opengl/GL";
                 case "org/lwjgl/opengl/ContextCapabilities" -> "org/lwjgl/opengl/GLCapabilities";
-                case "org/lwjgl/util/vector/Quaternion", "org/lwjgl/Sys", "org/lwjgl/LWJGLException",
+                case "org/lwjgl/Sys", "org/lwjgl/LWJGLException",
                      "org/lwjgl/input/Keyboard", "org/lwjgl/input/Mouse",
                      "org/lwjgl/opengl/Display", "org/lwjgl/opengl/DisplayMode", "org/lwjgl/opengl/PixelFormat",
-                     "org/lwjgl/openal/AL", "org/lwjgl/util/glu/GLU" ->
+                     "org/lwjgl/openal/ALCcontext", "org/lwjgl/openal/ALCdevice" ->
                         type.replace("org/lwjgl/", "org/lwjglx/");
                 default -> type;
             };
         }
     };
+
+    private static String audioOwner(String owner, String name, String desc) {
+        // Keep native LWJGL 3 calls (long handles) and their capability APIs untouched.
+        if (owner.equals("org/lwjgl/openal/ALC10") && (desc.contains("Lorg/lwjgl/openal/ALCdevice;")
+                || desc.contains("Lorg/lwjgl/openal/ALCcontext;"))) return "org/lwjglx/openal/ALC10";
+        if (owner.equals("org/lwjgl/openal/AL")) {
+            return switch (name) {
+                case "create", "destroy", "isCreated", "getDevice", "getContext" -> "org/lwjglx/openal/AL";
+                default -> owner;
+            };
+        }
+        return switch (owner + "." + name + desc) {
+            case "org/lwjgl/openal/AL10.alIsExtensionPresent(Ljava/lang/String;)Z",
+                 "org/lwjgl/openal/AL10.alGetEnumValue(Ljava/lang/String;)I",
+                 "org/lwjgl/openal/AL11.alGetBufferi(II)I",
+                 "org/lwjgl/openal/AL11.alGetBufferf(II)F",
+                 "org/lwjgl/openal/AL11.alGetListeneri(ILjava/nio/FloatBuffer;)V" -> "org/lwjglx/openal/AudioCompat";
+            default -> owner;
+        };
+    }
 
     private Lwjgl3Transformer() {}
 
@@ -155,24 +219,18 @@ public final class Lwjgl3Transformer {
                             owner = "org/lwjglx/Sys";
                             name = name.equals(GET_CLIPBOARD) ? "getClipboardString" : "setClipboardString";
                         } else if (opcode == INVOKESTATIC && owner.startsWith("org/lwjgl/")) {
+                            if (owner.startsWith("org/lwjgl/openal/")) owner = audioOwner(owner, name, desc);
                             switch (owner + "." + name + desc) {
+                                // Minecraft owns the SDL window. Legacy helpers may only borrow it.
+                                case "org/lwjgl/opengl/Display.destroy()V",
+                                     "org/lwjgl/opengl/Display.create()V",
+                                     "org/lwjgl/opengl/Display.create(Lorg/lwjgl/opengl/PixelFormat;)V" -> {
+                                    if (!game) owner = DISPLAY + "$Shared";
+                                }
                                 case "org/lwjgl/opengl/GL11.glViewport(IIII)V" -> {
                                     if (panorama) panorama = false;
                                     else if (game) owner = "org/lwjglx/opengl/GL11Compat";
                                 }
-                                case "org/lwjgl/opengl/GL11.glLoadMatrix(Ljava/nio/FloatBuffer;)V",
-                                     "org/lwjgl/opengl/GL11.glMultMatrix(Ljava/nio/FloatBuffer;)V" -> name += "f";
-                                case "org/lwjgl/opengl/GL11.glGetDouble(ILjava/nio/DoubleBuffer;)V" -> name += "v";
-                                case "org/lwjgl/opengl/GL11.glTexEnv(IILjava/nio/FloatBuffer;)V",
-                                     "org/lwjgl/opengl/GL11.glFog(ILjava/nio/FloatBuffer;)V",
-                                     "org/lwjgl/opengl/GL11.glLight(IILjava/nio/FloatBuffer;)V",
-                                     "org/lwjgl/opengl/GL11.glLightModel(ILjava/nio/FloatBuffer;)V",
-                                     "org/lwjgl/opengl/GL11.glTexGen(IILjava/nio/FloatBuffer;)V",
-                                     "org/lwjgl/openal/AL10.alListener(ILjava/nio/FloatBuffer;)V",
-                                     "org/lwjgl/openal/AL10.alSource(IILjava/nio/FloatBuffer;)V" -> name += "fv";
-                                case "org/lwjgl/opengl/GL11.glGetFloat(ILjava/nio/FloatBuffer;)V",
-                                     "org/lwjgl/opengl/GL11.glGetInteger(ILjava/nio/IntBuffer;)V",
-                                     "org/lwjgl/openal/AL10.alSourceStop(Ljava/nio/IntBuffer;)V" -> name += "v";
                                 case "org/lwjgl/opengl/ARBOcclusionQuery.glGetQueryObjectuARB(IILjava/nio/IntBuffer;)V" ->
                                         name = "glGetQueryObjectuivARB";
                                 case "org/lwjgl/opengl/GL11.glColorPointer(IZILjava/nio/ByteBuffer;)V",
