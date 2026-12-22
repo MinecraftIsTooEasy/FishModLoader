@@ -68,6 +68,7 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 	// Publish the transformer only after both transformation stages are ready.
 	private volatile IMixinTransformer mixinTransformer;
 	private boolean lwjgl3;
+	private boolean dedicatedServer;
 	private volatile Set<Path> codeSources = Collections.emptySet();
 	private volatile Set<Path> validParentCodeSources = Collections.emptySet();
 	private volatile AsmTransformer asmTransformer;
@@ -110,7 +111,8 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 		if (transformer.getExtensions() instanceof Extensions extensions) {
 			extensions.add(new DumpClassExtension());
 		}
-		lwjgl3 = Boolean.getBoolean("fish.lwjgl3") && !FishLoader.isServer();
+		dedicatedServer = FishLoader.isServer();
+		lwjgl3 = Boolean.getBoolean("fish.lwjgl3") && !dedicatedServer;
 		mixinTransformer = transformer;
 	}
 
@@ -335,8 +337,11 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 		if (input == null) input = getPostMixinClassByteArray(name, source);
 		if (input == null) return null;
 		// Keep the original LWJGL descriptors available to Mixin injection points.
-		if (lwjgl3 && (name.startsWith("net.minecraft.") || name.startsWith("paulscode.sound."))) {
+		if (lwjgl3 && (name.startsWith("net.minecraft.") || name.startsWith("paulscode.sound.")
+				|| name.equals(Lwjgl3Transformer.GL_HELPER))) {
 			input = Lwjgl3Transformer.transform(input);
+		} else if (dedicatedServer && name.equals(Lwjgl3Transformer.CLIENT_CLASS)) {
+			input = Lwjgl3Transformer.transformServerClientClass(input);
 		}
 
 		// The class we're currently loading could have been loaded already during Mixin initialization triggered by `getPostMixinClassByteArray`.

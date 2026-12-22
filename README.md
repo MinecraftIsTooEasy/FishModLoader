@@ -30,6 +30,18 @@ and game class names before skipping the production game remap.
 The default namespace is `intermediary` (MCP). Setting `named` without the
 development flag is an error.
 
+Fish Loom uses its own dev launch injector and passes the side-specific
+entry point from the runtime descriptor. The legacy FML injector remains
+available to older projects. The client transformer follows the mapped
+OpenGlHelper class even when Yarn moves it to the Blaze3D package.
+R196 initializes Minecraft client statics during dedicated server startup.
+Knot adapts the display size values and the unused display exception handler
+in that class so the server needs no graphics JARs.
+
+With a local publication, run `./gradlew :verifyFishServer :verifyFishClient`
+in the sibling Fish Loom checkout to exercise both real game entry points
+in isolated directories. The client test opens an SDL3 window.
+
 Use `FishLoader.getMappingResolver()` for class and member names stored as
 strings. For example, `mapClassName("intermediary", "net.minecraft.EnumChatFormatting")`
 returns `net.minecraft.util.Formatting` in a Yarn development run. Method and

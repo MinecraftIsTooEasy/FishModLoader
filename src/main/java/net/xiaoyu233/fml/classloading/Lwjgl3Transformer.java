@@ -6,6 +6,7 @@ import net.xiaoyu233.fml.mapping.RuntimeNamespace;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Type;
 import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.Remapper;
 
@@ -25,6 +26,8 @@ public final class Lwjgl3Transformer {
     private static final MappingResolver MAPPINGS = RuntimeNamespace.current() == RuntimeNamespace.NAMED
             ? FishLoader.getMappingResolver() : null;
     private static final String CLIENT = type("Minecraft");
+    static final String CLIENT_CLASS = CLIENT.replace('/', '.');
+    static final String GL_HELPER = type("OpenGlHelper").replace('/', '.');
     private static final String MENU = type("GuiMainMenu");
     private static final String SCREEN = type("GuiScreen");
     private static final String CONFIRM = type("GuiConfirmOpenLink");
@@ -69,6 +72,27 @@ public final class Lwjgl3Transformer {
     };
 
     private Lwjgl3Transformer() {}
+
+    // R196's dedicated server reads static fields on Minecraft before the first tick.
+    // The verifier resolves the exception handler in its unused display setup method,
+    // and the static initializer creates two display sizes. Neither needs a graphics API.
+    public record DisplaySize(int width, int height) {}
+
+    static byte[] transformServerClientClass(byte[] bytes) {
+        ClassReader reader = new ClassReader(bytes);
+        ClassWriter writer = new ClassWriter(reader, 0);
+        reader.accept(new ClassRemapper(writer, new Remapper(ASM9) {
+            @Override
+            public String map(String type) {
+                return switch (type) {
+                    case "org/lwjgl/LWJGLException" -> "java/lang/Exception";
+                    case "org/lwjgl/opengl/DisplayMode" -> Type.getInternalName(DisplaySize.class);
+                    default -> type;
+                };
+            }
+        }), 0);
+        return writer.toByteArray();
+    }
 
     public static byte[] transform(byte[] bytes) {
         ClassReader reader = new ClassReader(bytes);
