@@ -43,3 +43,21 @@ python3 -B -m unittest discover -s tools
 | 停车恢复 ms | 100 / 111 / 100 | 100 / 109 / 100 |
 
 中位数 P99 下降约 25%，1% Low 提升约 28%，最老任务等待增加 18.64 ms，超过 8.33 ms 的目标。默认关闭，只供显式试验。复现时在阶段 0 原调度命令后加上述 JVM 属性，`-PchunkBudgetUs=0` 保留测试观察器，其报告的 Budget yields 只统计测试调度。实际调度看 Production terrain calls 和 yields。60 FPS 下连续 12 帧需要 200 ms，跨过周期性更新导致停车超时，改用连续 6 帧，维持约 100 ms 的判断窗口。
+
+## 2　预构建可行性
+
+`-PmeshCoverage` 仅在独立地形测试模组中安装远处调用探针，限定在 R196 的 rebuild 到 cleanup 之间。原方法仍执行一次。每批最多预测一个候选，提前两次选择，用两个线程、最多四个候选。快照含两格边界、完整 ID、元数据、方块光、天空光和生物群系。每个快照的数组为 32,000 字节。后台只读数组做面计数，无游戏引用、等待或 GPU 写入。选择前逐项比对数组，给每次就绪且相符的候选记入原重建全部耗时作为理论节省上限。这个估计省略了 UV、着色、模组适配、资源代次检查与网格安装的成本。
+
+| 测试 | 提交 | 及时且相符 | 输入改变 | 迟到 | 捕获与选择 ms | 复验 ms | 最多可省 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 相机往返 | 4184 | 4181 | 2 | 1 | 325.65 | 169.79 | 382.78 |
+| 服务端移动玩家 | 9786 | 9773 | 0 | 13 | 952.27 | 621.98 | 1357.73 |
+
+数据覆盖一次完整启动至退出，含预热。相机路线仅采样段的 3643 次远处选择中，1558 次通过宽松的不透明筛选。即使完全省掉就绪任务的同步重建，主线程仍多花约 113 ms 和 217 ms。按退出条件停止，未安装生产 M2/M3，未交付后台网格替换，也没有 `meshPrefetch` 生产开关。可用以下命令重测。
+
+```sh
+bash gradlew benchmarkVulkanTerrain -PworldFixture=/path/to/save -PprofileFrames=1550 -PchunkBudgetUs=0 -Dfish.vulkan.terrainBudget=true -PmeshCoverage
+bash gradlew benchmarkVulkanTerrain -PworldFixture=/path/to/save -PprofileFrames=1550 -PprofileWorld=capped -PprofileRoute=player -Dfish.vulkan.terrainBudget=true -PmeshCoverage
+```
+
+60 FPS 补测发现连续 6 帧空队列依然无法保证。停车后 600 帧中 156 帧队列为空，第一轮清空在第 2 帧，随后周期性出现新工作。生产预算未触发，不能宣称有收益。60 FPS 记录首次排空与稳定超时两种结果，可加 `-PrequireRecovery` 强制超时失败。120 FPS 仍要求稳定排空。另一次跳过帧末等待的 3000 帧移动试验中，生产调度让出 83 次，P99 为 12.39 ms，1% Low 为 75.61 FPS。

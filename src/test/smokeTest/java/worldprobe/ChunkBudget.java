@@ -29,6 +29,9 @@ public final class ChunkBudget {
     static boolean yielded, stopped;
     private static int stopTick = -1, quiet, recoveryFrames, initialQuiet;
     private static long recoveryNanos;
+    private static int firstEmpty;
+    private static long drainNanos;
+    static boolean settled() { return quiet >= QUIET_FRAMES; }
 
     private ChunkBudget() {}
 
@@ -90,13 +93,19 @@ public final class ChunkBudget {
         if (!stopped) return true;
         recoveryNanos += wall;
         quiet = !interrupted && backlog == 0 ? quiet + 1 : 0;
-        if (++recoveryFrames > TIMEOUT) throw new AssertionError("Chunk queue did not settle after travel");
+        recoveryFrames++;
+        if (firstEmpty == 0 && quiet != 0) {
+            firstEmpty = recoveryFrames;
+            drainNanos = recoveryNanos;
+        }
+        if (recoveryFrames >= TIMEOUT) return false;
         return quiet < QUIET_FRAMES;
     }
 
     static String report(boolean activated) {
         if (BASE > 0 && !activated) throw new AssertionError("Budget never activated during terrain sampling");
-        if (quiet < QUIET_FRAMES) throw new AssertionError("Missing post-travel recovery");
+        if (!settled()) return "No sustained recovery in " + recoveryFrames + " frames. First empty queue at frame "
+                + firstEmpty + " (" + drainNanos / 1e6 + " ms)";
         return String.format(java.util.Locale.ROOT,
                 "Chunk budget %d us, finish tail %s, stopped at tick %d, recovery to %d empty frames %.2f ms (%d frames)",
                 MICROS, FINISH_TAIL, stopTick, QUIET_FRAMES, recoveryNanos / 1e6, recoveryFrames);

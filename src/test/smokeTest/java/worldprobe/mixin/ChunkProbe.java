@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import worldprobe.ChunkBudget;
+import worldprobe.MeshTrial;
 import worldprobe.WorldProfile;
 
 import java.util.List;
@@ -25,6 +26,7 @@ public class ChunkProbe {
     @Inject(method = "updateRenderers", at = @At("HEAD"))
     private void beforeChunks(EntityLivingBase viewer, boolean all, CallbackInfoReturnable<Boolean> ci) {
         if (!FrameMetrics.DETAIL) return;
+        if (MeshTrial.ENABLED && !all) MeshTrial.offer(worldRenderersToUpdate, viewer);
         probeUpdated = WorldRenderer.chunksUpdated;
         probeStart = System.nanoTime();
     }

@@ -574,6 +574,7 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
                     throw new GradleException('profileRoute must be static, travel, turn or player')
                 systemProperty 'probe.route', route
                 systemProperty 'probe.terrainOnly', terrain
+                systemProperty 'probe.meshCoverage', terrain && providers.gradleProperty('meshCoverage').isPresent()
                 if (providers.gradleProperty('profileJfr').isPresent()) {
                     def recording = new File(folder, 'profile.jfr')
                     doFirst { project.delete(recording) }
@@ -584,6 +585,8 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
                 int distance = providers.gradleProperty('profileDistance').getOrElse('2').toInteger()
                 if (!(cap in [60, 120]) || !(distance in 0..3)) throw new GradleException('Invalid profileCap or profileDistance')
                 systemProperty 'probe.cap', cap
+                // At 60 Hz even vanilla can get new work before six consecutive idle frames.
+                systemProperty 'probe.requireRecovery', cap == 120 || providers.gradleProperty('requireRecovery').isPresent()
                 systemProperty 'probe.distance', distance
                 doFirst {
                     def config = new File(folder, 'config/fishmodloader.json')
@@ -624,7 +627,13 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
                     project.delete(new File(folder, 'frames.csv'), new File(folder, 'profile.txt'), new File(folder, 'trace.csv'))
                     project.sync {
                         from(sourceSets.smokeTest.output.classesDirs) { include 'worldprobe/**' }
-                        from 'src/test/smokeTest/world'
+                        from('src/test/smokeTest/world') {
+                            if (terrain && providers.gradleProperty('meshCoverage').isPresent()) {
+                                filesMatching('worldprobe.mixins.json') {
+                                    filter { line -> line.replace('"ChunkProbe"', '"ChunkProbe", "MeshProbe"') }
+                                }
+                            }
+                        }
                         into probe
                     }
                     def target = new File(folder, 'MITE/saves/1.6.4/WorldProbe')
