@@ -20,13 +20,15 @@ final class Swapchain implements AutoCloseable {
     private boolean canRead, canBlit;
     private final Frame[] frames = { new Frame(), new Frame() };
     private int current;
+    private LayerPresenter layer;
+    private boolean offscreen;
 
     Swapchain(VulkanContext vk) {
         this.vk = vk;
         this.pipeline = new GraphicsPipeline(vk.device);
     }
 
-    boolean create(int pixelWidth, int pixelHeight, boolean vsync) {
+    boolean create(long window, int pixelWidth, int pixelHeight, boolean vsync) {
         try (var stack = MemoryStack.stackPush()) {
             var caps = VkSurfaceCapabilitiesKHR.malloc(stack);
             check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vk.physical, vk.surface, caps), "Get surface capabilities");
@@ -46,6 +48,8 @@ final class Swapchain implements AutoCloseable {
             if ((caps.supportedUsageFlags() & usage) == 0) throw new IllegalStateException("No color attachment support");
             canRead = (caps.supportedUsageFlags() & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
             if (canRead) usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+            boolean copy = !vsync && VulkanContext.COPY && (caps.supportedUsageFlags() & VK_IMAGE_USAGE_TRANSFER_DST_BIT) != 0;
+            if (copy) usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
             var features = VkFormatProperties.malloc(stack);
             vkGetPhysicalDeviceFormatProperties(vk.physical, format, features);
             canBlit = (features.optimalTilingFeatures() & VK_FORMAT_FEATURE_BLIT_SRC_BIT) != 0;
@@ -82,6 +86,21 @@ final class Swapchain implements AutoCloseable {
             }
             pipeline.create(format, null, null);
             for (var frame : frames) frame.create(vk);
+            if (!vsync && (VulkanContext.LAYER || copy)) {
+                try {
+                    if (VulkanContext.LAYER && (!vk.metalObjects || format != VK_FORMAT_B8G8R8A8_UNORM))
+                        throw new IllegalStateException("Missing VK_EXT_metal_objects or BGRA8");
+                    if (VulkanContext.LAYER) LayerPresenter.checkExtent(width, height);
+                    for (var frame : frames) frame.color.create(vk, width, height, format);
+                    if (VulkanContext.LAYER) layer = LayerPresenter.create(vk.device, window, width, height);
+                    offscreen = true;
+                } catch (RuntimeException | LinkageError failure) {
+                    for (var frame : frames) frame.color.close(vk);
+                    System.err.println("Using direct swapchain: " + failure);
+                }
+            }
+            FrameMetrics.presenter = layer != null ? "IOSurface" : offscreen ? "copy" : "direct";
+            System.out.println("FishLoader Vulkan presenter " + FrameMetrics.presenter);
             System.out.println("FishLoader Vulkan swapchain " + width + "x" + height + ", images=" + images.length
                     + ", presentMode=" + presentMode + ", format=" + format);
             return true;
@@ -128,6 +147,10 @@ final class Swapchain implements AutoCloseable {
         }
     }
 
+    void publishCompleted() {
+        if (layer != null) layer.publishCompleted();
+    }
+
     /** False requests recreation on the next non-minimized frame. */
     boolean draw(Readback capture, LegacyScene scene) {
         if (scene != null && !canBlit) throw new IllegalStateException("Surface does not support panorama blits");
@@ -139,15 +162,20 @@ final class Swapchain implements AutoCloseable {
             if (FrameMetrics.DETAIL) FrameMetrics.fence += System.nanoTime() - start;
             var index = stack.mallocInt(1);
             if (FrameMetrics.DETAIL) start = System.nanoTime();
-            int acquired = vkAcquireNextImageKHR(vk.device, handle, -1L, frame.acquired, 0, index);
+            int acquired = VK_SUCCESS;
+            if (layer == null) acquired = vkAcquireNextImageKHR(vk.device, handle, -1L, frame.acquired, 0, index);
+            else index.put(0, layer.acquire()); // drain completed fences before resetting this slot
+
             if (FrameMetrics.DETAIL) FrameMetrics.acquire += System.nanoTime() - start;
             if (acquired == VK_ERROR_OUT_OF_DATE_KHR) return false;
             if (acquired != VK_SUBOPTIMAL_KHR) check(acquired, "Acquire image");
             int i = index.get(0);
             if (FrameMetrics.DETAIL) start = System.nanoTime();
-            frame.begin(vk, images[i]);
+            long image = offscreen ? frame.color.image : images[i];
+            long view = offscreen ? frame.color.view : views[i];
+            frame.begin(vk, image);
             if (scene == null) {
-                GraphicsPipeline.begin(frame.cmd, views[i], width, height, new org.joml.Vector4f(.01f,.02f,.04f,1), false, 0);
+                GraphicsPipeline.begin(frame.cmd, view, width, height, new org.joml.Vector4f(.01f,.02f,.04f,1), false, 0);
                 pipeline.draw(frame.cmd, width, height, null, 0, 0, 0, 0);
             } else {
                 long before = FrameMetrics.DETAIL ? System.nanoTime() : 0;
@@ -162,16 +190,16 @@ final class Swapchain implements AutoCloseable {
                     if (transfers != null) {
                         if (d != 0) {
                             vkCmdEndRendering(frame.cmd);
-                            Frame.transition(frame.cmd, images[i], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                            Frame.transition(frame.cmd, image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                                     VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
                                     VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
                                     VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
                         }
-                        for (var transfer : transfers) transfer.record(frame.cmd, images[i], width, height);
+                        for (var transfer : transfers) transfer.record(frame.cmd, image, width, height);
                     }
                     if (d == 0 || transfers != null) {
                         frame.depth.begin(vk, frame.cmd, width, height, d != 0);
-                        GraphicsPipeline.begin(frame.cmd, views[i], width, height, scene.clear, d != 0, frame.depth.view);
+                        GraphicsPipeline.begin(frame.cmd, view, width, height, scene.clear, d != 0, frame.depth.view);
                     }
                     if (d != 0 && scene.depthClears.get(d)) GraphicsPipeline.clearDepth(frame.cmd, width, height);
                     if (d == scene.draws.size()) break;
@@ -190,16 +218,28 @@ final class Swapchain implements AutoCloseable {
                 }
             }
             vkCmdEndRendering(frame.cmd);
-            if (capture != null) capture.record(vk, frame.cmd, images[i], width, height, format);
+            if (capture != null) capture.record(vk, frame.cmd, image, width, height, format);
+            long destination = layer == null ? images[i] : i < 0 ? 0 : layer.images[i];
+            if (offscreen && destination != 0) frame.color.copy(frame.cmd, destination, width, height, capture != null);
             if (FrameMetrics.DETAIL) FrameMetrics.record += System.nanoTime() - start;
-            frame.submit(vk, images[i], ready[i], capture != null);
+            frame.submit(vk, destination, layer == null ? ready[i] : 0, capture != null, offscreen);
             if (scene != null) scene.transfers.clear();
             current = (current + 1) % frames.length;
+            if (layer != null) {
+                if (i >= 0) layer.submitted(i, frame.fence);
+                else FrameMetrics.dropped++;
+                if (capture != null) {
+                    frame.waitForCompletion(vk);
+                    capture.copy();
+                }
+                layer.publishCompleted();
+                return true;
+            }
             var info = VkPresentInfoKHR.calloc(stack).sType$Default().pWaitSemaphores(stack.longs(ready[i]))
                     .swapchainCount(1).pSwapchains(stack.longs(handle)).pImageIndices(index);
             if (FrameMetrics.DETAIL) start = System.nanoTime();
             int result = vkQueuePresentKHR(vk.presentation, info);
-            if (FrameMetrics.ENABLED && (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR)) FrameMetrics.publication++;
+            if (FrameMetrics.ENABLED && (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR)) FrameMetrics.published(FrameMetrics.sceneStart, FrameMetrics.submission);
             if (FrameMetrics.DETAIL) FrameMetrics.present += System.nanoTime() - start;
             if (capture != null) {
                 frame.waitForCompletion(vk);
@@ -214,6 +254,10 @@ final class Swapchain implements AutoCloseable {
     @Override public void close() {
         // Only teardown/recreation waits for both the graphics and present queues.
         if (handle != 0) vkDeviceWaitIdle(vk.device);
+        if (layer != null) {
+            layer.publishCompleted();
+            layer.destroy();
+        }
         for (var frame : frames) frame.destroy(vk);
         pipelines.values().forEach(GraphicsPipeline::close);
         pipeline.close();

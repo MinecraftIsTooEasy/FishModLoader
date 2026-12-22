@@ -61,3 +61,23 @@ bash gradlew benchmarkVulkanTerrain -PworldFixture=/path/to/save -PprofileFrames
 ```
 
 60 FPS 补测发现连续 6 帧空队列依然无法保证。停车后 600 帧中 156 帧队列为空，第一轮清空在第 2 帧，随后周期性出现新工作。生产预算未触发，不能宣称有收益。60 FPS 记录首次排空与稳定超时两种结果，可加 `-PrequireRecovery` 强制超时失败。120 FPS 仍要求稳定排空。另一次跳过帧末等待的 3000 帧移动试验中，生产调度让出 83 次，P99 为 12.39 ms，1% Low 为 75.61 FPS。
+
+## 3　macOS 呈现
+
+视距设置 1、854×480、VSync 关闭、跳过帧末等待、静止场景、两帧在途。初次较远视距样本的提交 P50 为 1.17 ms，命令录制 P50 为 1.10 ms，值得分别试验。每轮预热 600 帧，采 3000 帧。前三组轮换启动顺序。每列按独立启动顺序列出三次结果。发布指成功的 KHR 呈现请求或设置 CALayer 内容并提交事务，无法据此推断物理刷新。延迟从输入所在游戏循环开始计至该场景发布，包含游戏逻辑，不含外设、桌面合成与显示器延迟。
+
+| 路径 | 发布次数/s | 帧 P99 ms | 循环到发布 P95 ms |
+|---|---|---|---|
+| 原交换链 | 215.57 / 216.94 / 217.33 | 14.88 / 15.31 / 15.45 | 13.14 / 13.33 / 13.39 |
+| 离屏再复制到交换链 | 220.77 / 223.55 / 218.64 | 15.57 / 15.83 / 15.98 | 13.29 / 12.73 / 13.60 |
+| IOSurface，只在交换时发布 | 291.91 / 283.64 / 285.27 | 13.53 / 14.58 / 13.65 | 15.73 / 16.13 / 15.97 |
+| IOSurface，区块构建和回放中也检查完成 | 281.14 / 282.33 / 281.17 | 12.98 / 13.88 / 14.31 | 14.45 / 14.18 / 14.47 |
+
+初版延迟中位数增加 2.64 ms。最后一组为随后独立启动的三轮，发布吞吐中位数比直接交换链提高 29.6%，延迟增加 1.12 ms，稍超 1 ms 目标，默认仍用交换链。最后三轮均无表面池耗尽或丢弃。SDL3 单独创建 Metal 视图，池内 8 个表面加 2 个在途颜色目标，按保守行宽估算超过 384 MiB 则回退。使用栅栏和 IOSurfaceIsInUse 双重判断，窗口重建前等待设备空闲。图像回读覆盖渲染目标，无法验证显示器最终合成的每个像素。
+
+```sh
+bash gradlew benchmarkVulkanTerrain -PworldFixture=/path/to/save -PprofileWorld=bypass -PprofileDistance=1 -PprofileFrames=3000
+bash gradlew testVulkanWindow -Dfish.vulkan.macPresenter=true -PprobeMinimize
+```
+
+基准命令分别不加开关、加 `-Dfish.vulkan.offscreen=true`、加 `-Dfish.vulkan.macPresenter=true`。检查 profile.txt 的 Presenter 与实际路径一致。窗口用例覆盖 HiDPI、缩放、最小化恢复、全屏、VSync 和销毁后重建。两种离屏路径都单独跑过同步验证。Khronos 层 1.4.363.0 需要相匹配的 SPIRV-Tools 动态库。

@@ -27,6 +27,11 @@ final class VulkanContext implements AutoCloseable {
     private long messenger;
     private volatile boolean validationError;
     private boolean loaded;
+    boolean metalObjects;
+    static final boolean MAC = org.lwjglx.graphics.RendererMode.isR196()
+            && org.lwjgl.system.Platform.get() == org.lwjgl.system.Platform.MACOSX;
+    static final boolean LAYER = MAC && Boolean.getBoolean("fish.vulkan.macPresenter");
+    static final boolean COPY = MAC && Boolean.getBoolean("fish.vulkan.offscreen");
     private VkInstance instance;
     long surface, allocator, timestampMask;
     double timestampPeriod;
@@ -147,11 +152,15 @@ final class VulkanContext implements AutoCloseable {
 
             check(vkEnumerateDeviceExtensionProperties(gpu, (ByteBuffer) null, count, null), "Count device extensions");
             // Extension lists on desktop drivers can exceed the thread-local stack.
-            var extensions = stack.mallocPointer(2);
+            var extensions = stack.mallocPointer(3);
             try (var available = VkExtensionProperties.malloc(count.get(0))) {
                 check(vkEnumerateDeviceExtensionProperties(gpu, (ByteBuffer) null, count, available), "List device extensions");
                 for (var ext : available) {
                     String id = ext.extensionNameString();
+                    if (LAYER && id.equals("VK_EXT_metal_objects")) {
+                        metalObjects = true;
+                        extensions.put(stack.UTF8(id));
+                    }
                     if (id.equals(VK_KHR_SWAPCHAIN_EXTENSION_NAME) || id.equals(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME))
                         extensions.put(stack.UTF8(id));
                 }

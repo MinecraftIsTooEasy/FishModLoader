@@ -20,7 +20,12 @@ public final class VulkanRenderer implements Renderer {
         LegacyGL.attach(scene);
     }
 
-    public void beginChunkList(int id, int type) { scene.beginChunkList(id, type); }
+    void publishCompleted() { chain.publishCompleted(); }
+
+    public void beginChunkList(int id, int type) {
+        if (VulkanContext.LAYER) publishCompleted();
+        scene.beginChunkList(id, type);
+    }
     public void releaseChunks() { scene.releaseChunks(); }
 
     public int staticUploads() { return scene.uploads; }
@@ -54,7 +59,7 @@ public final class VulkanRenderer implements Renderer {
         if (width <= 0 || height <= 0) return false;
         if (chain != null) chain.close();
         chain = new Swapchain(vk);
-        rebuild = !chain.create(width, height, vsync);
+        rebuild = !chain.create(window, width, height, vsync);
         return !rebuild;
     }
 

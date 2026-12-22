@@ -30,6 +30,8 @@ public final class WorldProfile {
     private static final StringBuilder report = new StringBuilder();
     private static final List<Sample> samples = new ArrayList<>(RUNS * FRAMES);
     private static final List<Sample> trace = new ArrayList<>();
+    private static final Map<Long, Long> latency = new HashMap<>();
+    private static long loopStart;
     private static final Map<Long, Long> gpu = new HashMap<>();
 
     public static long tickStart, tickNanos, cameraStart, cameraNanos, chunkNanos;
@@ -43,7 +45,7 @@ public final class WorldProfile {
             + "sync_ns,tick_ns,camera_ns,chunk_ns,chunk_calls,updated,backlog,chunk_record_ns,chunk_replay_ns,"
             + "records,replays,upload_ns,uploads,upload_bytes,fence_ns,acquire_ns,geometry_ns,record_ns,submit_ns,"
             + "present_ns,draws,vertex_snapshot_ns,vertex_bytes,texture_bytes,publication,far_calls,eligible_calls,far_ns,eligible_ns,inspect_ns,interrupted,route_tick,"
-            + "budget_ns,yielded,oldest_pending_ns,stopped\n";
+            + "budget_ns,yielded,oldest_pending_ns,stopped,loop_to_publish_ns,dropped\n";
 
     private static final class Sample {
         final long frame = FrameMetrics.frame, submission = FrameMetrics.submission;
@@ -60,6 +62,7 @@ public final class WorldProfile {
                 MeshCoverage.selected, MeshCoverage.eligible, MeshCoverage.selectedNanos,
                 MeshCoverage.eligibleNanos, MeshCoverage.inspectNanos};
         final double pathTick = routeTick;
+        final long dropped = FrameMetrics.dropped;
         final long budget = ChunkBudget.limit, oldest = ChunkBudget.oldest;
         final boolean yielded = ChunkBudget.yielded, stopped = ChunkBudget.stopped && pathTick >= 0;
         final boolean bypass = unpaced;
@@ -83,15 +86,18 @@ public final class WorldProfile {
             for (long n : counters) csv.append(',').append(n);
             csv.append(',').append(interrupted ? 1 : 0).append(',').append(pathTick)
                     .append(',').append(budget).append(',').append(yielded ? 1 : 0)
-                    .append(',').append(oldest).append(',').append(stopped ? 1 : 0).append('\n');
+                    .append(',').append(oldest).append(',').append(stopped ? 1 : 0)
+                    .append(',').append(latency.getOrDefault(submission, -1L)).append(',').append(dropped).append('\n');
         }
     }
 
     static {
+        FrameMetrics.publicationResult = latency::put;
         FrameMetrics.gpuResult = (id, nanos) -> gpu.put(id, nanos);
     }
 
     public static void begin() {
+        loopStart = System.nanoTime();
         loop++;
         routeTick = -1;
         priorFrame = FrameMetrics.frame;
@@ -105,6 +111,7 @@ public final class WorldProfile {
     }
 
     public static void camera() {
+        FrameMetrics.sceneStart = loopStart;
         FrameMetrics.sceneLoop = loop;
         if (FrameMetrics.DETAIL) cameraStart = System.nanoTime();
     }
@@ -176,6 +183,7 @@ public final class WorldProfile {
                     Display.getFramebufferHeight(), presentation, ORDER, FrameMetrics.DETAIL);
             line("Cap %d, distance %d, VSync %s", Integer.getInteger("probe.cap", 120), net.minecraft.Minecraft.getMinecraft().gameSettings.getRenderDistance(), net.minecraft.Minecraft.getMinecraft().gameSettings.isVsyncEnabled());
             line("Route %s, terrain only %s", ROUTE, Scenario.TERRAIN_ONLY);
+            line("Presenter %s", FrameMetrics.presenter);
             line("Display.create to first present %.2f ms", FrameMetrics.firstPresent / 1e6);
         }
         if (FrameMetrics.liveChunks != 0) throw new AssertionError("Retained chunk buffers " + FrameMetrics.liveChunks);
@@ -276,6 +284,7 @@ public final class WorldProfile {
             double slow = Arrays.stream(times, FRAMES - (int)Math.ceil(FRAMES * .01), FRAMES).average().orElseThrow();
             line("Run %d %s wall %s CPU %s GPU %s 1%% low %.2f FPS", i + 1, batch.getFirst().mode(),
                     percentiles(batch, s -> s.wall), percentiles(batch, s -> s.cpu), percentiles(batch, Sample::gpuTime), 1e9 / slow);
+            line("Loop to publish %s, drops %d", percentiles(batch, s -> latency.getOrDefault(s.submission, -1L)), batch.getLast().dropped - batch.getFirst().dropped);
             line("Sync %s, chunk updates %s, >16.67 ms %.2f%%, >33.33 ms %.2f%%",
                     percentiles(batch, s -> s.sync), FrameMetrics.DETAIL ? percentiles(batch, s -> s.chunks) : "n/a",
                     100.0 * Arrays.stream(times).filter(t -> t > 16_666_666).count() / FRAMES,

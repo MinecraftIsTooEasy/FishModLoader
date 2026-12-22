@@ -18,6 +18,7 @@ import static org.lwjglx.vulkan.LegacyGL.*;
 
 public final class GeometryProbe {
     public static void main(String[] args) throws Exception {
+        RendererMode.configureRelease(196);
         Display.setDisplayMode(new DisplayMode(480, 320));
         try {
             var vk = (VulkanRenderer) Display.create(new PixelFormat(), RendererMode.VULKAN);

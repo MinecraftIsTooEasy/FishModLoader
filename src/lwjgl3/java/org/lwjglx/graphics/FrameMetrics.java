@@ -14,6 +14,15 @@ public final class FrameMetrics {
     // A game loop normally presents the previous camera pass before building the next one.
     // GPU timestamps are keyed by submission, including submissions made for readback.
     public static long terrainCalls, terrainYields;
+    public static String presenter = "direct";
+    public static long sceneStart, dropped;
+    public static BiConsumer<Long, Long> publicationResult = (id, nanos) -> {};
+
+    public static void published(long start, long id) {
+        publication++;
+        if (start != 0) publicationResult.accept(id, System.nanoTime() - start);
+    }
+
     public static long publication, submission, sceneLoop, submittedScene;
     public static int presentMode = -1, swapInterval = Integer.MIN_VALUE;
     public static long fence, acquire, geometry, record, submit, present;

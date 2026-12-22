@@ -76,7 +76,7 @@ final class OpenGLRenderer implements Renderer {
         long start = FrameMetrics.DETAIL ? System.nanoTime() : 0;
         boolean result = SDL_GL_SwapWindow(window);
         if (FrameMetrics.DETAIL) FrameMetrics.present += System.nanoTime() - start;
-        if (result) FrameMetrics.publication++;
+        if (result) FrameMetrics.published(FrameMetrics.sceneStart, id);
         if (queries == null) return result;
         int query = queries[current];
         if (pending[current] != 0 && glGetQueryObjecti(query, GL_QUERY_RESULT_AVAILABLE) != 0) {

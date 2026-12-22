@@ -256,6 +256,7 @@ tasks.named('check') { dependsOn checkRendererModes }
         }
         if (name == 'runVulkanPreview') args 'preview'
         if (name == 'testVulkanWindow') {
+            systemProperty 'probe.minimize', providers.gradleProperty('probeMinimize').isPresent()
             systemProperty 'fish.profile', 'true'
             args layout.buildDirectory.file('reports/vulkan/triangle.png').get().asFile
             systemProperty 'java.awt.headless', 'true'
@@ -678,7 +679,10 @@ tasks.register('compareWorldFrames', JavaExec) {
 
 // Pass only explicitly requested renderer experiments to client JVMs.
 tasks.withType(JavaExec).configureEach {
-    if (name == 'runClient' || name.endsWith('World') || name.endsWith('Terrain') && name.startsWith('benchmark')) {
-        systemProperty 'fish.vulkan.terrainBudget', providers.systemProperty('fish.vulkan.terrainBudget').getOrElse('false')
+    if (name == 'runClient' || name in ['testVulkanWindow', 'testVulkanGeometry'] || name.endsWith('World') || name.endsWith('Terrain') && name.startsWith('benchmark')) {
+        ['terrainBudget', 'macPresenter', 'offscreen'].each { flag ->
+            def key = "fish.vulkan.${flag}"
+            systemProperty key, providers.systemProperty(key).getOrElse('false')
+        }
     }
 }

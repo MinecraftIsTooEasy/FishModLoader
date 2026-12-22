@@ -68,6 +68,19 @@ per-platform natives for `auto` and `vulkan`. Resolve the listed coordinates
 without transitive dependencies. Only macOS needs the MoltenVK native JAR.
 Dedicated servers use neither section.
 
+### R196 Vulkan experiments
+
+These switches default to off. Add them individually to the client JVM or the
+Gradle command, for example
+`bash gradlew runClient -Dfish.renderer=vulkan -Dfish.vulkan.terrainBudget=true`.
+Restart without the switches to restore normal rendering.
+
+| JVM property | Effect |
+|---|---|
+| `-Dfish.vulkan.terrainBudget=true` | Limit repeated terrain work within a frame. May increase the age of queued updates. |
+| `-Dfish.vulkan.macPresenter=true` | Try an SDL Metal overlay with a bounded IOSurface pool on macOS with VSync off. |
+| `-Dfish.vulkan.offscreen=true` | Copy an offscreen target into the macOS swapchain for comparison. Use separately from the overlay. |
+
 ## Desktop verification
 
 Run `bash gradlew testVulkanWindow testVulkanGeometry testVulkanMenu testVulkanWorld -PvulkanValidation`
@@ -81,8 +94,9 @@ separately. Each backend warms up for 600 frames, measures three consecutive
 180-frame terrain samples and checks five departures from the world. VSync is
 off, the view distance setting is 2 and the client uses clear skies at tick 6000
 during the terrain test. Each test writes `frames.csv` and `profile.txt` under
-`build/world/testOpenGLWorld/` or `build/world/testVulkanWorld/`. Copy the reports
-before the next world test. See the [desktop results](docs/vulkan-p5.md).
+`build/world/testOpenGLWorld/` or `build/world/testVulkanWorld/`. Independent archives including screenshots and traces
+are created under `build/reports/vulkan/`. See the [P5 results](docs/vulkan-p5.md)
+and [R196 experiments and limitations](docs/vulkan-r196-results.md).
 
 ## License
 

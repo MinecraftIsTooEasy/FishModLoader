@@ -4,6 +4,7 @@ import org.lwjglx.graphics.RendererMode;
 import org.lwjglx.vulkan.VulkanRenderer;
 
 import javax.imageio.ImageIO;
+import static org.lwjgl.sdl.SDLVideo.*;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,6 +12,7 @@ import java.nio.file.Path;
 /** Standalone SDL window. No game classes, GL context or legacy rendering calls. */
 public final class VulkanWindowProbe {
     public static void main(String[] args) throws Exception {
+        RendererMode.configureRelease(196);
         boolean preview = args.length != 0 && args[0].equals("preview");
         Display.setDisplayMode(new DisplayMode(640, 400));
         Display.setTitle("FishLoader · Vulkan 1.4");
@@ -31,6 +33,19 @@ public final class VulkanWindowProbe {
             Display.setDisplayMode(new DisplayMode(512, 352));
             Display.setVSyncEnabled(false);
             verify(vk);
+            if (Boolean.getBoolean("probe.minimize")) {
+                var windows = SDL_GetWindows();
+                if (windows == null || windows.remaining() != 1) throw new AssertionError("Expected one SDL window");
+                long window = windows.get(0);
+                org.lwjgl.sdl.SDLStdinc.SDL_free(windows);
+                if (!SDL_MinimizeWindow(window)) throw new AssertionError(org.lwjgl.sdl.SDLError.SDL_GetError());
+                awaitVisibility(false);
+                Display.update();
+                if (!SDL_RestoreWindow(window)) throw new AssertionError(org.lwjgl.sdl.SDLError.SDL_GetError());
+                awaitVisibility(true);
+                verify(vk);
+                System.out.println("Minimize and restore passed");
+            }
             Display.setFullscreen(true);
             verify(vk);
             Display.setFullscreen(false);
@@ -47,6 +62,16 @@ public final class VulkanWindowProbe {
             Display.destroy();
         }
         System.out.println("Vulkan rendering, readback, fullscreen, VSync and recreation passed");
+    }
+
+    private static void awaitVisibility(boolean visible) throws InterruptedException {
+        // Cocoa finishes the Dock animation asynchronously. Keep pumping SDL while it runs.
+        for (int i = 0; i < 300; i++) {
+            Display.processMessages();
+            if (Display.isVisible() == visible) return;
+            Thread.sleep(10);
+        }
+        throw new AssertionError("Timed out waiting for visible=" + visible);
     }
 
     private static void writeCapture(VulkanRenderer.Capture frame, Path path) throws Exception {

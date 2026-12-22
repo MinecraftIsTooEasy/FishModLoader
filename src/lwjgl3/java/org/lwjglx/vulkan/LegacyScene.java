@@ -87,6 +87,7 @@ final class LegacyScene implements AutoCloseable {
     private DisplayList recording;
     private int recordingId, nextList = 1, depth;
     private long recordingStart;
+    private int replayCount;
     int uploads, mode = GL_MODELVIEW, unit, source = GL_ONE, destination = GL_ZERO, mask = 15;
     float alpha;
     View view;
@@ -214,6 +215,8 @@ final class LegacyScene implements AutoCloseable {
         command(() -> {
             var list = lists.get(id);
             if (list == null) return;
+            // Give the compositor finished work during long CPU passes, before the next swap.
+            if (VulkanContext.LAYER && (++replayCount & 63) == 0) renderer.publishCompleted();
             if (depth == 64) throw new IllegalStateException("Recursive display list " + id);
             boolean measure = FrameMetrics.DETAIL && list.chunk && depth == 0;
             long start = measure ? System.nanoTime() : 0;

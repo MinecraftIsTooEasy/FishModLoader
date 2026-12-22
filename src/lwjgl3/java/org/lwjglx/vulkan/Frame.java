@@ -10,11 +10,13 @@ import static org.lwjglx.vulkan.VulkanContext.check;
 
 /** Resources reused together after the graphics submission fence signals. */
 final class Frame {
+    final ColorTarget color = new ColorTarget();
     final DepthTarget depth = new DepthTarget();
     final FrameGeometry geometry = new FrameGeometry();
     VkCommandBuffer cmd;
     long acquired;
-    private long pool, fence, queries;
+    long fence;
+    private long pool, queries;
     private long submitted = -1;
 
     void create(VulkanContext vk) {
@@ -84,23 +86,29 @@ final class Frame {
         }
     }
 
-    void submit(VulkanContext vk, long image, long ready, boolean copied) {
+    void submit(VulkanContext vk, long image, long ready, boolean copied, boolean offscreen) {
         try (var stack = MemoryStack.stackPush()) {
-            transition(cmd, image, copied ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            if (ready != 0 && offscreen) {
+                transition(cmd, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                        VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_NONE, 0);
+            } else if (ready != 0) transition(cmd, image, copied ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                     VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
                     copied ? VK_PIPELINE_STAGE_2_COPY_BIT : VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
                     copied ? VK_ACCESS_2_TRANSFER_READ_BIT : VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_NONE, 0);
             if (queries != 0) vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT, queries, 1);
             check(vkEndCommandBuffer(cmd), "End frame");
-            var wait = VkSemaphoreSubmitInfo.calloc(1, stack);
-            wait.get(0).sType$Default().semaphore(acquired).stageMask(VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT);
-            var signal = VkSemaphoreSubmitInfo.calloc(1, stack);
-            signal.get(0).sType$Default().semaphore(ready).stageMask(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT);
             var commands = VkCommandBufferSubmitInfo.calloc(1, stack);
             commands.get(0).sType$Default().commandBuffer(cmd);
             var submit = VkSubmitInfo2.calloc(1, stack);
-            submit.get(0).sType$Default().pWaitSemaphoreInfos(wait)
-                    .pCommandBufferInfos(commands).pSignalSemaphoreInfos(signal);
+            submit.get(0).sType$Default().pCommandBufferInfos(commands);
+            if (ready != 0) {
+                var wait = VkSemaphoreSubmitInfo.calloc(1, stack);
+                wait.get(0).sType$Default().semaphore(acquired).stageMask(offscreen
+                        ? VK_PIPELINE_STAGE_2_COPY_BIT : VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT);
+                var signal = VkSemaphoreSubmitInfo.calloc(1, stack);
+                signal.get(0).sType$Default().semaphore(ready).stageMask(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT);
+                submit.get(0).pWaitSemaphoreInfos(wait).pSignalSemaphoreInfos(signal);
+            }
             // Do not reset until acquire succeeded, otherwise OUT_OF_DATE would strand the fence.
             check(vkResetFences(vk.device, fence), "Reset frame fence");
             long start = FrameMetrics.DETAIL ? System.nanoTime() : 0;
@@ -114,6 +122,7 @@ final class Frame {
     }
 
     void destroy(VulkanContext vk) {
+        color.close(vk);
         depth.close(vk);
         geometry.close();
         if (queries != 0) vkDestroyQueryPool(vk.device, queries, null);
