@@ -43,7 +43,8 @@ public final class WorldProfile {
     private static final String HEADER = "frame,wall_ns,thread_cpu_ns,gpu_ns,loop,scene_loop,submission,step,mode,group,"
             + "sync_ns,tick_ns,camera_ns,chunk_ns,chunk_calls,updated,backlog,chunk_record_ns,chunk_replay_ns,"
             + "records,replays,upload_ns,uploads,upload_bytes,fence_ns,acquire_ns,geometry_ns,record_ns,submit_ns,"
-            + "present_ns,draws,vertex_snapshot_ns,vertex_bytes,texture_bytes,interrupted,route_tick\n";
+            + "present_ns,draws,vertex_snapshot_ns,vertex_bytes,texture_bytes,interrupted,route_tick,"
+            + "budget_ns,yielded,oldest_pending_ns,stopped\n";
 
     private static final class Sample {
         final long frame = FrameMetrics.frame, submission = FrameMetrics.submission;
@@ -58,6 +59,8 @@ public final class WorldProfile {
                 FrameMetrics.present, FrameMetrics.draws, FrameMetrics.vertexSnapshot,
                 FrameMetrics.vertexBytes, FrameMetrics.textureBytes};
         final double pathTick = routeTick;
+        final long budget = ChunkBudget.limit, oldest = ChunkBudget.oldest;
+        final boolean yielded = ChunkBudget.yielded, stopped = ChunkBudget.stopped && pathTick >= 0;
         final boolean bypass = unpaced;
         final boolean hidden = !Display.isVisible(), readback = FrameMetrics.readback, rebuild = FrameMetrics.rebuild;
         final boolean interrupted = readback || rebuild || hidden || frame != priorFrame + 1
@@ -77,7 +80,9 @@ public final class WorldProfile {
             for (long n : stages) csv.append(',').append(n);
             csv.append(',').append(mode()).append(',').append(group);
             for (long n : counters) csv.append(',').append(n);
-            csv.append(',').append(interrupted ? 1 : 0).append(',').append(pathTick).append('\n');
+            csv.append(',').append(interrupted ? 1 : 0).append(',').append(pathTick)
+                    .append(',').append(budget).append(',').append(yielded ? 1 : 0)
+                    .append(',').append(oldest).append(',').append(stopped ? 1 : 0).append('\n');
         }
     }
 
@@ -91,6 +96,7 @@ public final class WorldProfile {
         priorFrame = FrameMetrics.frame;
         priorSubmission = FrameMetrics.submission;
         FrameMetrics.beginLoop();
+        if (ChunkBudget.ENABLED) ChunkBudget.begin();
         tickNanos = cameraNanos = chunkNanos = syncNanos = 0;
         chunkCalls = updated = fps = syncCalls = 0;
         backlog = -1;
@@ -105,6 +111,7 @@ public final class WorldProfile {
     public static void renderTerrain(EntityLivingBase view, EntityRenderer renderer, float partial) {
         if (startTick < 0) startTick = view.ticksExisted;
         routeTick = view.ticksExisted - startTick + partial;
+        if (ChunkBudget.ENABLED) routeTick = ChunkBudget.cameraTick(routeTick, samples.size() == FRAMES);
         if (ROUTE.equals("static")) {
             renderer.updateCameraAndRender(partial);
             return;
@@ -144,6 +151,7 @@ public final class WorldProfile {
     public static void frame() {
         long now = System.nanoTime();
         long thread = CPU.isCurrentThreadCpuTimeSupported() ? CPU.getCurrentThreadCpuTime() : -1;
+        if (ChunkBudget.ENABLED) ChunkBudget.observe(now);
         if (lastWall != 0) {
             current = new Sample(now - lastWall, thread < 0 ? -1 : thread - lastCpu);
             trace.add(current);
@@ -175,7 +183,7 @@ public final class WorldProfile {
         int group = samples.size() / FRAMES;
         if (group == RUNS) {
             unpaced = false;
-            return false;
+            return ChunkBudget.ENABLED && ChunkBudget.recovering(current.wall, current.queued, current.interrupted);
         }
         boolean bypass = ORDER.equals("bypass") || (ORDER.equals("paired") && group == 1)
                 || (ORDER.equals("reverse") && group == 0);
@@ -246,6 +254,17 @@ public final class WorldProfile {
                 trace.size(), trace.stream().filter(s -> s.readback).count(), trace.stream().filter(s -> s.rebuild).count(),
                 trace.stream().filter(s -> s.hidden).count(), skipped);
         if (FrameMetrics.DETAIL) reportQueue();
+        if (ChunkBudget.ENABLED) {
+            for (var sample : samples) {
+                if (sample.stopped || sample.calls == 0 || (sample.yielded &&
+                        (sample.budget <= 0 || sample.chunks < sample.budget || sample.queued <= 0)))
+                    throw new AssertionError("Invalid chunk budget sample at frame " + sample.frame);
+            }
+            line("%s", ChunkBudget.report(samples.stream().anyMatch(s -> s.budget > 0)));
+            line("Budget yields %d, oldest pending %s, peak age %.2f ms",
+                    samples.stream().filter(s -> s.yielded).count(), percentiles(samples, s -> s.oldest),
+                    samples.stream().mapToLong(s -> s.oldest).max().orElseThrow() / 1e6);
+        }
         line("Terrain after %d frames, P50/P95/P99 in ms", WARMUP);
         for (int i = 0; i < RUNS; i++) {
             var batch = samples.subList(i * FRAMES, (i + 1) * FRAMES);

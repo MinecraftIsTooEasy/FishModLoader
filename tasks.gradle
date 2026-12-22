@@ -539,7 +539,10 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
         if (verify) {
             timeout = java.time.Duration.ofSeconds(profile ? 300 : world ? 150 : 75)
             if (profile) {
-                def policy = providers.gradleProperty('profileWorld').getOrElse('paired')
+                def budget = providers.gradleProperty('chunkBudgetUs')
+                if (!budget.isPresent() && providers.gradleProperty('chunkTail').isPresent())
+                    throw new GradleException('chunkTail requires -PchunkBudgetUs')
+                def policy = providers.gradleProperty('profileWorld').getOrElse(budget.isPresent() ? 'capped' : 'paired')
                 if (!(policy in ['', 'true', 'paired', 'reverse', 'capped', 'bypass']))
                     throw new GradleException('Expected -PprofileWorld or one of paired, reverse, capped, bypass')
                 def order = policy in ['', 'true'] ? 'legacy' : policy
@@ -548,7 +551,15 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
                 timeout = java.time.Duration.ofSeconds(300 + (long) (count / 10))
                 systemProperty 'fish.profile', 'true'
                 systemProperty 'fish.profile.minimal', providers.gradleProperty('profileMinimal').isPresent()
-                def route = providers.gradleProperty('profileRoute').getOrElse('static')
+                def route = providers.gradleProperty('profileRoute').getOrElse(budget.isPresent() ? 'travel' : 'static')
+                if (budget.isPresent()) {
+                    int micros = budget.get().toInteger()
+                    if (!terrain || order != 'capped' || route != 'travel' || providers.gradleProperty('profileMinimal').isPresent())
+                        throw new GradleException('chunkBudgetUs requires a detailed, capped terrain benchmark with the travel route')
+                    if (micros < 0 || micros > 16000) throw new GradleException('chunkBudgetUs must be 0..16000')
+                    systemProperty 'probe.chunkBudgetUs', micros
+                    systemProperty 'probe.chunkTail', providers.gradleProperty('chunkTail').isPresent()
+                }
                 if (!(route in ['static', 'travel', 'turn']))
                     throw new GradleException('profileRoute must be static, travel or turn')
                 systemProperty 'probe.route', route

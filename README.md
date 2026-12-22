@@ -93,6 +93,12 @@ The terrain tasks exit after one world and write `frames.csv`, `trace.csv`
 and `profile.txt` under `build/world/<taskName>/`. See the
 [P6 measurements](docs/vulkan-p6.md) for camera routes and timing boundaries.
 
+To compare chunk scheduling use `benchmarkVulkanTerrain` with a fixed save
+and `-PchunkBudgetUs=0` for the control, then repeat with
+`-PchunkBudgetUs=7000 -PchunkTail`. Each run measures travel at the normal
+frame cap and checks the pending update queue after the camera stops.
+These [experiments](docs/vulkan-p61.md) only affect the isolated benchmark.
+
 ## License
 
 FishLoader is licensed under the [GNU General Public License v3.0](LICENSE) (GPL-3.0-only). Third-party components retain their respective licenses.
