@@ -53,6 +53,10 @@ def arch = providers.systemProperty('os.arch').get()
 def platform = osName.startsWith('mac') ? 'macos' : osName.startsWith('windows') ? 'windows' : 'linux'
 def classifier = platform + (arch in ['aarch64', 'arm64'] ? '-arm64' : '')
 def hostNatives = configurations.lwjgl3Natives.filter { it.name.endsWith("-natives-${classifier}.jar") }
+def renderer = providers.systemProperty('fish.renderer').orElse('opengl').get().trim().toLowerCase(Locale.ROOT)
+def hostVulkanNatives = configurations.vulkanNatives.filter { it.name.endsWith("-natives-${classifier}.jar") }
+def vulkanFiles = files(configurations.vulkanLibraries, hostVulkanNatives)
+def useVulkanLibraries = renderer in ['auto', 'vulkan']
 def lwjgl3Jar = tasks.register('lwjgl3Jar', Jar) {
     group = 'fishloader'
     archiveClassifier = 'lwjgl3'
@@ -60,6 +64,7 @@ def lwjgl3Jar = tasks.register('lwjgl3Jar', Jar) {
 }
 def serverFiles = files(shadowJar.archiveFile, tasks.named('prepareMite').flatMap { it.outputJar }, launchLibraries)
 def clientFiles = files(serverFiles, lwjgl3Jar, configurations.lwjgl3RuntimeClasspath, hostNatives)
+if (useVulkanLibraries) clientFiles.from(vulkanFiles)
 
 // R196 looks for this ZIP by name, even when no optional resource packs are selected.
 def packName = 'MITE Resource Pack 1.6.4'
@@ -97,6 +102,7 @@ tasks.register('runClient', JavaExec) {
     }
     systemProperty 'fish.lwjgl3.hidpi', providers.gradleProperty('hidpi').getOrElse('true')
     systemProperty 'log.file.prefix', 'client-lwjgl3'
+    systemProperty 'fish.renderer', renderer
     args(runConfig.gameArgs)
     workingDir = runConfig.workingDir
 }
@@ -182,12 +188,23 @@ tasks.register('testLegacyAudio', JavaExec) {
     jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
 
+def checkRendererModes = tasks.register('checkRendererModes', JavaExec) {
+    group = 'verification'
+    description = 'Check startup policy and optional Vulkan libraries without initializing SDL or a GPU.'
+    classpath = files(sourceSets.lwjgl3Test.output, sourceSets.lwjgl3.runtimeClasspath, vulkanFiles)
+    mainClass = 'org.lwjglx.graphics.RendererModeProbe'
+    systemProperty 'fish.renderer', 'vulkan'
+}
+tasks.named('check') { dependsOn checkRendererModes }
+
 tasks.register('testLwjgl3Window', JavaExec) {
     group = 'verification'
     description = 'Exercise SDL3, input, OpenGL and OpenAL on a graphical desktop.'
     dependsOn lwjgl3TestClasses
     classpath = files(sourceSets.lwjgl3Test.output, sourceSets.lwjgl3.runtimeClasspath, hostNatives)
     mainClass = 'smoke.WindowProbe'
+    systemProperty 'fish.renderer', renderer
+    if (useVulkanLibraries) classpath vulkanFiles
     systemProperty 'fish.lwjgl3.hidpi', providers.gradleProperty('hidpi').getOrElse('true')
     jvmArgs '--enable-native-access=ALL-UNNAMED'
     if (platform == 'macos') jvmArgs '-XstartOnFirstThread'
@@ -337,7 +354,7 @@ tasks.register('checkLaunchClasspath', JavaExec) {
     dependsOn shadowJar, prepareMite, smokeTestClasses
     def launchFiles = tasks.named('runClient', JavaExec).get().classpath
     def serverLaunchFiles = tasks.named('runServer', JavaExec).get().classpath
-    inputs.files(serverLaunchFiles)
+    inputs.files(serverLaunchFiles, vulkanFiles)
     inputs.files(launchFiles)
     classpath = files(sourceSets.smokeTest.output, launchFiles)
     mainClass = 'smoke.LaunchClasspathProbe'
@@ -346,7 +363,11 @@ tasks.register('checkLaunchClasspath', JavaExec) {
         assert launchFiles.files == clientFiles.files
         assert !serverLaunchFiles.files.any { it.name.startsWith('lwjgl') || it.name.contains('-lwjgl3') ||
                 it.name.startsWith('jinput-') || it.name.contains('-natives-') }
-        assert launchFiles.files.count { it.name.endsWith("-natives-${classifier}.jar") } == 4
+        assert serverLaunchFiles.files.disjoint(vulkanFiles.files)
+        def expectedNatives = hostNatives.files + (useVulkanLibraries ? hostVulkanNatives.files : [])
+        assert launchFiles.files.findAll { it.name.contains('-natives-') } == expectedNatives
+        if (useVulkanLibraries) assert launchFiles.files.containsAll(vulkanFiles.files)
+        else assert launchFiles.files.disjoint(vulkanFiles.files)
         args launchFiles.files.toList()
     }
 }

@@ -116,5 +116,13 @@ public final class WindowProbe {
             Display.destroy();
             if (Display.isCreated() || Display.isCurrent() || Display.isVisible()) throw new AssertionError("Display leaked");
         }
+        try {
+            Display.create();
+            if (!Display.isCurrent() || Display.getAdapter() == null) throw new AssertionError("Display recreation failed");
+            Display.setVSyncEnabled(false);
+            Display.swapBuffers();
+        } finally {
+            Display.destroy();
+        }
     }
 }

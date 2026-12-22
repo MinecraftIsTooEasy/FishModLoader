@@ -22,6 +22,7 @@ librarylwjglopenal = "20100824"
 log4j = "2.25.6"
 lwjgl = "2.9.3"
 lwjgl3 = "3.4.3"
+joml = "1.10.8"
 mappingIo = "0.9.2"
 miteInstaller = "1.6.4-R196"
 mixinextras = "0.5.5"
@@ -61,6 +62,7 @@ librarylwjglopenal = { module = "com.paulscode:librarylwjglopenal", version.ref 
 log4jApi = { module = "org.apache.logging.log4j:log4j-api", version.ref = "log4j" }
 log4jCore = { module = "org.apache.logging.log4j:log4j-core", version.ref = "log4j" }
 lwjgl = { module = "org.lwjgl.lwjgl:lwjgl", version.ref = "lwjgl" }
+joml = { module = "org.joml:joml", version.ref = "joml" }
 lwjglUtil = { module = "org.lwjgl.lwjgl:lwjgl_util", version.ref = "lwjgl" }
 mappingIo = { module = "net.fabricmc:mapping-io", version.ref = "mappingIo" }
 miteInstaller = { module = "org.moddedmite:mite-installer", version.ref = "miteInstaller" }

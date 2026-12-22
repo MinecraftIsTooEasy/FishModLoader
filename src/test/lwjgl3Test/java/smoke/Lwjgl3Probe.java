@@ -11,8 +11,12 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.jar.JarFile;
 
 import static org.objectweb.asm.Opcodes.*;
@@ -21,6 +25,7 @@ import static org.objectweb.asm.Opcodes.*;
 public final class Lwjgl3Probe {
     private static final ClassLoader LOADER = Lwjgl3Probe.class.getClassLoader();
     private static final Set<String> checked = new HashSet<>();
+    private static final Map<String, Integer> glCalls = new TreeMap<>();
     private static int panoramaCalls, windowCalls, screenshotWidths, screenshotHeights;
 
     public static void main(String[] args) throws Exception {
@@ -29,6 +34,7 @@ public final class Lwjgl3Probe {
             throw new AssertionError("LWJGL 2 leaked onto the client classpath");
         }
         verifyJar(new File(args[0]), "net/minecraft/");
+        verifyGlBaseline();
         if (panoramaCalls != 1 || windowCalls != 8 || screenshotWidths != 2 || screenshotHeights != 2) {
             throw new AssertionError("Unexpected MITE 196 viewport or screenshot call sites: "
                     + panoramaCalls + "/" + windowCalls + "/" + screenshotWidths + "/" + screenshotHeights);
@@ -45,7 +51,9 @@ public final class Lwjgl3Probe {
             for (var entry : java.util.Collections.list(jar.entries())) {
                 if (!entry.getName().startsWith(prefix) || !entry.getName().endsWith(".class")) continue;
                 try (var in = jar.getInputStream(entry)) {
-                    byte[] bytes = Lwjgl3Transformer.transform(in.readAllBytes());
+                    byte[] input = in.readAllBytes();
+                    if (prefix.equals("net/minecraft/")) collectGlCalls(input);
+                    byte[] bytes = Lwjgl3Transformer.transform(input);
                     new ClassReader(bytes).accept(new ClassVisitor(ASM9) {
                         @Override
                         public MethodVisitor visitMethod(int access, String method, String descriptor,
@@ -84,6 +92,42 @@ public final class Lwjgl3Probe {
             }
         }
         if (checked.size() == before) throw new AssertionError("No references in " + file);
+    }
+
+    // Measure original game calls before the bridge changes owners and overloads.
+    private static void collectGlCalls(byte[] input) {
+        new ClassReader(input).accept(new ClassVisitor(ASM9) {
+            @Override
+            public MethodVisitor visitMethod(int access, String method, String descriptor,
+                                             String signature, String[] exceptions) {
+                return new MethodVisitor(ASM9) {
+                    @Override
+                    public void visitMethodInsn(int op, String owner, String name, String desc, boolean itf) {
+                        if (owner.startsWith("org/lwjgl/opengl/") && name.startsWith("gl")) {
+                            String key = owner.substring(owner.lastIndexOf('/') + 1) + "." + name + desc;
+                            glCalls.merge(key, 1, Integer::sum);
+                        }
+                    }
+                };
+            }
+        }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+    }
+
+    private static void verifyGlBaseline() throws Exception {
+        try (var in = LOADER.getResourceAsStream("mite-gl.txt")) {
+            if (in == null) throw new AssertionError("Missing MITE GL baseline");
+            var missing = new TreeSet<>(new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList());
+            var unexpected = new TreeSet<String>();
+            glCalls.forEach((key, count) -> {
+                String line = key + " " + count;
+                if (!missing.remove(line)) unexpected.add(line);
+            });
+            if (!missing.isEmpty() || !unexpected.isEmpty()) {
+                throw new AssertionError("MITE GL calls changed: missing=" + missing + ", unexpected=" + unexpected);
+            }
+        }
+        System.out.println("Verified " + glCalls.size() + " legacy GL signatures across "
+                + glCalls.values().stream().mapToInt(Integer::intValue).sum() + " calls");
     }
 
     private static void check(int op, String owner, String name, String desc) {

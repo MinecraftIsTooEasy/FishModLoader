@@ -1,0 +1,58 @@
+package org.lwjglx.graphics;
+
+import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GL11;
+import org.lwjglx.LWJGLException;
+import org.lwjglx.opengl.PixelFormat;
+
+import static org.lwjgl.sdl.SDLError.SDL_GetError;
+import static org.lwjgl.sdl.SDLVideo.*;
+
+final class OpenGLRenderer implements Renderer {
+    private long window;
+    private long context;
+
+    @Override
+    public long prepareWindow(PixelFormat format) {
+        // MITE uses display lists, matrix stacks and client-side vertex arrays.
+        SDL_GL_ResetAttributes();
+        if (format.bits() > 0) SDL_GL_SetAttribute(SDL_GL_BUFFER_SIZE, format.bits());
+        SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, format.alpha());
+        SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, format.depthBits());
+        SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, format.stencil());
+        if (format.samples() > 0) {
+            SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
+            SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, format.samples());
+        }
+        if (format.stereo()) SDL_GL_SetAttribute(SDL_GL_STEREO, 1);
+        if (format.srgb()) SDL_GL_SetAttribute(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, 1);
+        SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+        return SDL_WINDOW_OPENGL;
+    }
+
+    @Override
+    public void create(long window) throws LWJGLException {
+        this.window = window;
+        context = SDL_GL_CreateContext(window);
+        if (context == 0) throw new LWJGLException("OpenGL context: " + SDL_GetError());
+        GL.createCapabilities();
+        System.out.println("FishLoader SDL3 / OpenGL " + version() + " / " + adapter());
+    }
+
+    // The game updates its own GL viewport, including the fixed-size panorama.
+    @Override public void resize(int pixelWidth, int pixelHeight) {}
+    @Override public void setSwapInterval(int interval) { SDL_GL_SetSwapInterval(interval); }
+    @Override public boolean present() { return SDL_GL_SwapWindow(window); }
+    @Override public boolean isCurrent() { return context != 0 && SDL_GL_GetCurrentContext() == context; }
+    @Override public String adapter() { return GL11.glGetString(GL11.GL_RENDERER); }
+    @Override public String version() { return GL11.glGetString(GL11.GL_VERSION); }
+
+    @Override
+    public void close() {
+        if (context == 0) return;
+        GL.setCapabilities(null);
+        SDL_GL_DestroyContext(context);
+        context = 0;
+        window = 0;
+    }
+}

@@ -19,6 +19,8 @@ def base = coordinates(configurations.launchLibs.incoming.artifacts)
 def optional = coordinates(configurations.legacyRuntime.incoming.artifacts)
 def bundled = coordinates(configurations.shaded.incoming.artifacts)
 def graphics = coordinates(configurations.lwjgl3RuntimeClasspath.incoming.artifacts)
+def vulkan = coordinates(configurations.vulkanLibraries.incoming.artifacts)
+def vulkanPlatforms = vulkanModules
 def platforms = lwjgl3Platforms.sort(false)
 def path = 'META-INF/fishloader/runtime.json'
 def loaderVersion = project.version.toString()
@@ -40,7 +42,7 @@ def generate = tasks.register('generateFishLoaderRuntimeMetadata') {
     def output = layout.buildDirectory.dir('generated/resources/fishloaderRuntime')
     inputs.properties(loaderVersion: loaderVersion, installer: installerVersion, javaVersion: javaVersion,
             compatibility: compatibility, platforms: platforms, mixin: mixinVersion, base: base, optional: optional,
-            bundled: bundled, graphics: graphics)
+            bundled: bundled, graphics: graphics, vulkan: vulkan, vulkanPlatforms: vulkanPlatforms)
     outputs.dir(output)
     doLast {
         def installer = installerVersion =~ /^([0-9.]+)-R([1-9][0-9]*)$/
@@ -63,6 +65,15 @@ def generate = tasks.register('generateFishLoaderRuntimeMetadata') {
                 libraries: base.get(),
                 bundledLibraries: bundled.get(),
                 legacyLibraries: optional.get() - base.get(),
+                // Schema 1 consumers require symmetric natives for every module in lwjgl3.
+                // Keep optional Vulkan dependencies separate so existing GL clients still work.
+                vulkan: [
+                        libraries: vulkan.get(),
+                        natives: platforms.collectEntries { platform ->
+                            def libraries = vulkan.get().findAll { vulkanPlatforms[it.split(':')[1]]?.contains(platform) }
+                            [(platform): libraries.collect { "${it}:natives-$platform" }]
+                        }
+                ],
                 lwjgl3: [
                         compatibility: compatibility,
                         libraries: modules,
@@ -85,8 +96,9 @@ def verify = tasks.register('checkFishLoaderRuntimeMetadata') {
     description = 'Check the packaged runtime descriptor against the locked launch graphs.'
     def bundle = tasks.named('shadowJar', Jar).flatMap { it.archiveFile }
     def natives = configurations.lwjgl3Natives
-    inputs.files(bundle, natives)
-    inputs.properties(base: base, optional: optional, bundled: bundled, graphics: graphics)
+    def vkNatives = configurations.vulkanNatives
+    inputs.files(bundle, natives, vkNatives)
+    inputs.properties(base: base, optional: optional, bundled: bundled, graphics: graphics, vulkan: vulkan)
     doLast {
         new JarFile(bundle.get().asFile).withCloseable { jar ->
             def entry = jar.getJarEntry(path)
@@ -111,19 +123,30 @@ def verify = tasks.register('checkFishLoaderRuntimeMetadata') {
             assert data.lwjgl3.libraries.every { it.startsWith('org.lwjgl:') && it.split(':')[2].startsWith('3.') }
             assert data.lwjgl3.libraries.collect { it.split(':')[1] }.containsAll(
                     ['lwjgl', 'lwjgl-sdl', 'lwjgl-opengl', 'lwjgl-openal'])
-            def all = data.libraries + data.legacyLibraries + data.bundledLibraries + data.lwjgl3.libraries
+            assert data.vulkan.libraries == vulkan.get()
+            assert data.vulkan.libraries.collect { it.split(':')[1] }.sort() == ['joml', 'lwjgl-vma', 'lwjgl-vulkan']
+            def all = data.libraries + data.legacyLibraries + data.bundledLibraries + data.lwjgl3.libraries + data.vulkan.libraries
             assert !all.any { it.startsWith('org.lwjgl.lwjgl:') || it.startsWith('net.java.jinput:') }
             assert all.collect { it.substring(0, it.lastIndexOf(':')) }.toSet().size() == all.size()
-            assert data.lwjgl3.natives.keySet().sort() == platforms
-            def expected = data.lwjgl3.natives.collectMany { platform, entries ->
-                entries.collect { coordinate ->
-                    def (groupId, module, version, classifier) = coordinate.split(':')
-                    assert groupId == 'org.lwjgl' && classifier == "natives-$platform"
-                    "${module}-${version}-${classifier}.jar".toString()
+            def verifyNatives = { section, artifacts ->
+                assert section.natives.keySet().sort() == platforms
+                def expected = section.natives.collectMany { platform, entries ->
+                    entries.collect { coordinate ->
+                        def (groupId, module, version, classifier) = coordinate.split(':')
+                        assert groupId == 'org.lwjgl' && classifier == "natives-$platform"
+                        assert section.libraries.contains("${groupId}:${module}:${version}".toString())
+                        "${module}-${version}-${classifier}.jar".toString()
+                    }
                 }
+                assert expected.sort() == artifacts.files*.name.sort()
             }
-            assert expected.sort() == natives.files*.name.sort()
-            logger.lifecycle("Verified ${data.game.version} runtime with ${expected.size()} LWJGL 3 native artifacts")
+            verifyNatives(data.lwjgl3, natives)
+            verifyNatives(data.vulkan, vkNatives)
+            data.vulkan.natives.each { platform, entries ->
+                def modules = platform.startsWith('macos') ? ['lwjgl-vma', 'lwjgl-vulkan'] : ['lwjgl-vma']
+                assert entries.collect { it.split(':')[1] }.sort() == modules
+            }
+            logger.lifecycle("Verified ${data.game.version} runtime with ${natives.files.size()} base and ${vkNatives.files.size()} optional natives")
         }
     }
 }

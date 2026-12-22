@@ -112,13 +112,17 @@ configurations {
     launchLibs
     legacyRuntime.extendsFrom launchLibs
     lwjgl3Natives
+    vulkanLibraries { transitive = false; canBeConsumed = false }
+    vulkanNatives { transitive = false; canBeConsumed = false }
+    lwjgl3CompileOnly.extendsFrom vulkanLibraries
     legacyUtilitySources { transitive = false; canBeConsumed = false }
 }
 
 // Keep both launch graphs independently locked, including optional development libraries.
 def lockedConfigurations = ['miteInstaller', 'miteMappings', 'miteTools', 'shaded', 'compileClasspath',
                             'runtimeClasspath', 'launchLibs', 'legacyRuntime',
-                            'lwjgl3CompileClasspath', 'lwjgl3RuntimeClasspath', 'lwjgl3Natives'].collect {
+                            'lwjgl3CompileClasspath', 'lwjgl3RuntimeClasspath', 'lwjgl3Natives',
+                            'vulkanLibraries', 'vulkanNatives'].collect {
     configurations.getByName(it)
 }
 lockedConfigurations.each { it.resolutionStrategy.activateDependencyLocking() }
@@ -174,6 +178,8 @@ mitePatcher {
 }
 
 ext.lwjgl3Platforms = ['windows', 'windows-arm64', 'linux', 'linux-arm64', 'macos', 'macos-arm64']
+// The Vulkan loader comes from the driver, except for MoltenVK on macOS.
+ext.vulkanModules = ['lwjgl-vma': lwjgl3Platforms, 'lwjgl-vulkan': lwjgl3Platforms.findAll { it.startsWith('macos') }]
 
 dependencies {
     miteMappings 'org.moddedmite:intermediary:196:v2'
@@ -219,7 +225,13 @@ dependencies {
         }
     }
 
-    //---------------------------------//
+    vulkanLibraries(libs.joml) { transitive = false }
+    vulkanModules.each { module, platforms ->
+        def coordinate = "org.lwjgl:${module}:${libs.versions.lwjgl3.get()}"
+        vulkanLibraries coordinate
+        platforms.each { platform -> vulkanNatives "${coordinate}:natives-${platform}" }
+    }
+
     // MITE's SimpleResource closes metadata readers through Commons IO.
     launchLibs libs.commonsIo
     // Older mods use FastUtil directly on the shared game classpath.

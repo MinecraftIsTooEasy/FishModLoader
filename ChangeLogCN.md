@@ -1,5 +1,11 @@
 # FishLoader 更新日志
 
+## v4.1.0（开发中）
+
+- 将 OpenGL 上下文管理与 SDL3 窗口管理分离，默认继续使用 OpenGL。
+- 新增客户端参数 `-Dfish.renderer=opengl|auto|vulkan`。当前仅完成 Vulkan 1.4 依赖和启动配置，`auto` 会提示并使用 OpenGL，强制选择 `vulkan` 会明确报错。
+- 运行时清单新增可选的 `vulkan` 依赖列表。原有 OpenGL 客户端和独立服务端的运行库保持不变。
+
 ## v4.0.2
 
 - 游戏内容和事件 API 已移至 RustedIronCore 1.7.0，原包名保持不变。

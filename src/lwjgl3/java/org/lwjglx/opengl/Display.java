@@ -1,12 +1,12 @@
 package org.lwjglx.opengl;
 
-import org.lwjgl.opengl.GL;
-import org.lwjgl.opengl.GL11;
 import org.lwjgl.sdl.SDL_DisplayMode;
 import org.lwjgl.sdl.SDL_Event;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.Platform;
 import org.lwjglx.LWJGLException;
+import org.lwjglx.graphics.Renderer;
+import org.lwjglx.graphics.RendererMode;
 import org.lwjglx.input.Keyboard;
 import org.lwjglx.input.Mouse;
 
@@ -24,7 +24,8 @@ import static org.lwjgl.sdl.SDLVideo.*;
 
 /** MITE 196 calls the display API on the thread running Minecraft.main. */
 public final class Display {
-    private static long window, context, nextFrame;
+    private static Renderer renderer;
+    private static long window, nextFrame;
     private static boolean initialized, resizable, fullscreen, closeRequested, resized;
     private static boolean dirty;
     private static Integer swapInterval;
@@ -33,7 +34,7 @@ public final class Display {
     private static DisplayMode mode = new DisplayMode(854, 480);
     private static DisplayMode windowedMode = mode;
     private static ByteBuffer[] icons;
-    // Minecraft and SDL input use window coordinates. OpenGL uses framebuffer pixels.
+    // Minecraft and SDL input use window coordinates. The renderer uses framebuffer pixels.
     private static int width, height, framebufferWidth, framebufferHeight;
 
     private Display() {}
@@ -93,8 +94,8 @@ public final class Display {
         resized = false;
         return result;
     }
-    public static boolean isCreated() { return context != 0; }
-    public static boolean isCurrent() { return context != 0 && SDL_GL_GetCurrentContext() == context; }
+    public static boolean isCreated() { return renderer != null && window != 0; }
+    public static boolean isCurrent() { return isCreated() && renderer.isCurrent(); }
     public static boolean isResizable() { return resizable; }
     public static boolean isFullscreen() { return fullscreen; }
     public static boolean isVisible() {
@@ -113,8 +114,8 @@ public final class Display {
         y = top;
         if (window != 0 && !fullscreen) SDL_SetWindowPosition(window, x, y);
     }
-    public static String getAdapter() { return isCurrent() ? GL11.glGetString(GL11.GL_RENDERER) : null; }
-    public static String getVersion() { return isCurrent() ? GL11.glGetString(GL11.GL_VERSION) : null; }
+    public static String getAdapter() { return isCurrent() ? renderer.adapter() : null; }
+    public static String getVersion() { return isCurrent() ? renderer.version() : null; }
     public static boolean isActive() { return window != 0 && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0; }
 
     public static void setTitle(String value) {
@@ -133,7 +134,7 @@ public final class Display {
 
     public static void setSwapInterval(int interval) {
         swapInterval = interval;
-        if (context != 0) SDL_GL_SetSwapInterval(interval);
+        if (isCreated()) renderer.setSwapInterval(interval);
     }
 
     public static int setIcon(ByteBuffer[] images) {
@@ -197,22 +198,10 @@ public final class Display {
 
     public static void create(PixelFormat format) throws LWJGLException {
         if (window != 0) throw new IllegalStateException("Display already created");
-        initVideo();
         try {
-            // MITE uses display lists, matrix stacks and client-side vertex arrays.
-            SDL_GL_ResetAttributes();
-            if (format.bits() > 0) SDL_GL_SetAttribute(SDL_GL_BUFFER_SIZE, format.bits());
-            SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, format.alpha());
-            SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, format.depthBits());
-            SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, format.stencil());
-            if (format.samples() > 0) {
-                SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
-                SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, format.samples());
-            }
-            if (format.stereo()) SDL_GL_SetAttribute(SDL_GL_STEREO, 1);
-            if (format.srgb()) SDL_GL_SetAttribute(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, 1);
-            SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-            long flags = SDL_WINDOW_OPENGL | (resizable ? SDL_WINDOW_RESIZABLE : 0)
+            renderer = RendererMode.requested().newRenderer();
+            initVideo();
+            long flags = renderer.prepareWindow(format) | (resizable ? SDL_WINDOW_RESIZABLE : 0)
                     | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0);
             if (Platform.get() == Platform.MACOSX && Boolean.parseBoolean(System.getProperty("fish.lwjgl3.hidpi", "true"))) {
                 flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
@@ -220,13 +209,9 @@ public final class Display {
             window = SDL_CreateWindow(title, mode.width(), mode.height(), flags);
             if (window == 0) throw new LWJGLException("SDL window: " + SDL_GetError());
             if (!fullscreen && (x != -1 || y != -1)) SDL_SetWindowPosition(window, x, y);
-            context = SDL_GL_CreateContext(window);
-            if (context == 0) throw new LWJGLException("OpenGL context: " + SDL_GetError());
-            GL.createCapabilities();
-            if (swapInterval != null) SDL_GL_SetSwapInterval(swapInterval);
+            renderer.create(window);
+            if (swapInterval != null) renderer.setSwapInterval(swapInterval);
             dirty = true;
-            System.out.println("FishLoader SDL3 / OpenGL " + GL11.glGetString(GL11.GL_VERSION)
-                    + " / " + GL11.glGetString(GL11.GL_RENDERER));
             if (icons != null) setIcon(icons);
             SDL_StartTextInput(window);
             closeRequested = false;
@@ -254,21 +239,24 @@ public final class Display {
             if (!SDL_GetWindowSizeInPixels(window, w, h) || w.get(0) <= 0 || h.get(0) <= 0) return;
             width = logicalWidth;
             height = logicalHeight;
-            framebufferWidth = w.get(0);
-            framebufferHeight = h.get(0);
+            if (framebufferWidth != w.get(0) || framebufferHeight != h.get(0)) {
+                framebufferWidth = w.get(0);
+                framebufferHeight = h.get(0);
+                renderer.resize(framebufferWidth, framebufferHeight);
+            }
         }
     }
 
     public static void swapBuffers() throws LWJGLException {
         if (!isCurrent()) throw new LWJGLException("Display context is not current");
-        if (!SDL_GL_SwapWindow(window)) throw new LWJGLException(SDL_GetError());
+        if (!renderer.present()) throw new LWJGLException(SDL_GetError());
     }
 
     public static void update() { update(true); }
 
     public static void update(boolean pumpEvents) {
         if (window == 0) return;
-        SDL_GL_SwapWindow(window);
+        renderer.present();
         if (pumpEvents) processMessages();
     }
 
@@ -330,10 +318,9 @@ public final class Display {
         width = height = framebufferWidth = framebufferHeight = 0;
         Keyboard.reset();
         Mouse.reset();
-        if (context != 0) {
-            GL.setCapabilities(null);
-            SDL_GL_DestroyContext(context);
-            context = 0;
+        if (renderer != null) {
+            renderer.close();
+            renderer = null;
         }
         if (window != 0) {
             SDL_DestroyWindow(window);
