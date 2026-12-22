@@ -4,6 +4,7 @@ import net.minecraft.*;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import worldprobe.Scenario;
@@ -18,15 +19,52 @@ import java.nio.file.Path;
 public class WorldProbe {
     private int probeFrames, probeRuns, probeWait;
 
-    // Keep the benchmark sky and precipitation identical without changing the server's clock.
-    @Inject(method = "runGameLoop", at = @At(value = "INVOKE",
+    @Inject(method = "runGameLoop", at = @At("HEAD"))
+    private void startLoop(CallbackInfo ci) {
+        if (FrameMetrics.ENABLED) {
+            WorldProfile.begin();
+            FrameMetrics.readback = ((Minecraft)(Object)this).take_screenshot_next_tick;
+        }
+    }
+
+    @Inject(method = "runTick", at = @At("HEAD"))
+    private void startTick(CallbackInfo ci) {
+        if (FrameMetrics.DETAIL) WorldProfile.tickStart = System.nanoTime();
+    }
+
+    @Inject(method = "runTick", at = @At("RETURN"))
+    private void endTick(CallbackInfo ci) {
+        if (FrameMetrics.DETAIL) WorldProfile.tickNanos += System.nanoTime() - WorldProfile.tickStart;
+    }
+
+    // Keep limitFramerate=3 so EntityRenderer still uses its original chunk update deadline.
+    @Redirect(method = "runGameLoop", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/Display;sync(I)V"))
+    private void paceClient(int fps) {
+        if (FrameMetrics.ENABLED) WorldProfile.sync(fps);
+        else org.lwjglx.opengl.Display.sync(fps);
+    }
+
+    @Redirect(method = "runGameLoop", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/EntityRenderer;updateCameraAndRender(F)V"))
-    private void fixBenchmarkWeather(CallbackInfo ci) {
-        if (!FrameMetrics.ENABLED || Scenario.requested != 0) return;
+    private void renderProbeCamera(EntityRenderer renderer, float partial) {
+        if (!FrameMetrics.ENABLED) {
+            renderer.updateCameraAndRender(partial);
+            return;
+        }
         Minecraft mc = (Minecraft)(Object)this;
-        if (mc.theWorld == null) return;
-        mc.theWorld.setTotalWorldTime(6000L);
-        mc.prev_raining_strength_for_render_view_entity = mc.raining_strength_for_render_view_entity = 0;
+        WorldProfile.camera();
+        if (Scenario.requested == 0 && mc.theWorld != null) {
+            // Freeze the rendered sky, leaving the server clock and player movement untouched.
+            mc.theWorld.setTotalWorldTime(6000L);
+            mc.prev_raining_strength_for_render_view_entity = mc.raining_strength_for_render_view_entity = 0;
+        }
+        try {
+            if (Scenario.requested == 0 && mc.theWorld != null && probeFrames >= 150 && mc.renderViewEntity != null)
+                WorldProfile.renderTerrain(mc.renderViewEntity, renderer, partial);
+            else renderer.updateCameraAndRender(partial);
+        } finally {
+            if (FrameMetrics.DETAIL) WorldProfile.cameraNanos += System.nanoTime() - WorldProfile.cameraStart;
+        }
     }
 
     @Inject(method = "runGameLoop", at = @At("RETURN"))
@@ -39,10 +77,11 @@ public class WorldProbe {
             if (org.lwjglx.opengl.Display.isVulkan() != Boolean.getBoolean("probe.expectVulkan"))
                 throw new AssertionError("Unexpected world renderer");
             if (FrameMetrics.ENABLED) WorldProfile.menu(probeRuns);
-            if (probeRuns == (FrameMetrics.ENABLED ? 5 : 2)) {
+            boolean terrain = FrameMetrics.ENABLED && WorldProfile.TERRAIN_ONLY;
+            if (probeRuns == (terrain ? 1 : FrameMetrics.ENABLED ? 5 : 2)) {
                 if (FrameMetrics.ENABLED) WorldProfile.finish();
-                Scenario.checkScreenshots();
-                Files.writeString(Path.of("verified.txt"), "World re-entry passed");
+                if (!terrain) Scenario.checkScreenshots();
+                Files.writeString(Path.of("verified.txt"), terrain ? "Terrain benchmark passed" : "World re-entry passed");
                 mc.shutdown();
                 return;
             }
@@ -70,7 +109,7 @@ public class WorldProbe {
         }
         if (probeFrames >= 120) {
             if (FrameMetrics.ENABLED && step == 0 && (probeFrames < WorldProfile.WARMUP || WorldProfile.sample())) return;
-            if (step < 4) {
+            if (step < 4 && !(FrameMetrics.ENABLED && WorldProfile.TERRAIN_ONLY)) {
                 probeFrames = 0;
                 Scenario.requested = step + 1;
                 return;

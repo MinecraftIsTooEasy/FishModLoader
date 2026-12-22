@@ -2,6 +2,7 @@ package org.lwjglx.vulkan;
 
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.vulkan.*;
+import org.lwjglx.graphics.FrameMetrics;
 
 import static org.lwjgl.vulkan.KHRSurface.*;
 import static org.lwjgl.vulkan.KHRSwapchain.*;
@@ -40,6 +41,7 @@ final class Swapchain implements AutoCloseable {
             if (caps.maxImageCount() > 0) count = Math.min(count, caps.maxImageCount());
             format = chooseFormat(stack);
             int presentMode = choosePresentMode(stack, vsync);
+            if (FrameMetrics.ENABLED) FrameMetrics.presentMode = presentMode;
             int usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
             if ((caps.supportedUsageFlags() & usage) == 0) throw new IllegalStateException("No color attachment support");
             canRead = (caps.supportedUsageFlags() & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
@@ -132,18 +134,28 @@ final class Swapchain implements AutoCloseable {
         if ((capture != null || scene != null) && !canRead) throw new IllegalStateException("Surface does not support image readback");
         try (var stack = MemoryStack.stackPush()) {
             Frame frame = frames[current];
+            long start = FrameMetrics.DETAIL ? System.nanoTime() : 0;
             frame.waitForCompletion(vk);
+            if (FrameMetrics.DETAIL) FrameMetrics.fence += System.nanoTime() - start;
             var index = stack.mallocInt(1);
+            if (FrameMetrics.DETAIL) start = System.nanoTime();
             int acquired = vkAcquireNextImageKHR(vk.device, handle, -1L, frame.acquired, 0, index);
+            if (FrameMetrics.DETAIL) FrameMetrics.acquire += System.nanoTime() - start;
             if (acquired == VK_ERROR_OUT_OF_DATE_KHR) return false;
             if (acquired != VK_SUBOPTIMAL_KHR) check(acquired, "Acquire image");
             int i = index.get(0);
+            if (FrameMetrics.DETAIL) start = System.nanoTime();
             frame.begin(vk, images[i]);
             if (scene == null) {
                 GraphicsPipeline.begin(frame.cmd, views[i], width, height, new org.joml.Vector4f(.01f,.02f,.04f,1), false, 0);
                 pipeline.draw(frame.cmd, width, height, null, 0, 0, 0, 0);
             } else {
+                long before = FrameMetrics.DETAIL ? System.nanoTime() : 0;
                 frame.geometry.prepare(scene);
+                if (FrameMetrics.DETAIL) {
+                    FrameMetrics.geometry += System.nanoTime() - before;
+                    FrameMetrics.draws += scene.draws.size();
+                }
                 int offset = 0;
                 for (int d = 0; d <= scene.draws.size(); d++) {
                     var transfers = scene.transfers.get(d);
@@ -179,12 +191,15 @@ final class Swapchain implements AutoCloseable {
             }
             vkCmdEndRendering(frame.cmd);
             if (capture != null) capture.record(vk, frame.cmd, images[i], width, height, format);
+            if (FrameMetrics.DETAIL) FrameMetrics.record += System.nanoTime() - start;
             frame.submit(vk, images[i], ready[i], capture != null);
             if (scene != null) scene.transfers.clear();
             current = (current + 1) % frames.length;
             var info = VkPresentInfoKHR.calloc(stack).sType$Default().pWaitSemaphores(stack.longs(ready[i]))
                     .swapchainCount(1).pSwapchains(stack.longs(handle)).pImageIndices(index);
+            if (FrameMetrics.DETAIL) start = System.nanoTime();
             int result = vkQueuePresentKHR(vk.presentation, info);
+            if (FrameMetrics.DETAIL) FrameMetrics.present += System.nanoTime() - start;
             if (capture != null) {
                 frame.waitForCompletion(vk);
                 capture.copy();

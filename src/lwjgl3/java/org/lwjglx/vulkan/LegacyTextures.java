@@ -3,6 +3,7 @@ package org.lwjglx.vulkan;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.util.vma.*;
 import org.lwjgl.vulkan.*;
+import org.lwjglx.graphics.FrameMetrics;
 
 import java.nio.IntBuffer;
 import java.util.HashMap;
@@ -213,6 +214,7 @@ final class LegacyTextures implements AutoCloseable {
         scene.retired.add(staging::close);
         staging.data.asIntBuffer().put(pixels.slice(pixels.position(), count));
         staging.flush(count * 4);
+        if (FrameMetrics.DETAIL) FrameMetrics.textureBytes += (long) count * 4;
         dst.populated = true;
         scene.transfer((cmd, image, width, height) -> dst.transfer(cmd, () -> {
             try (var stack = MemoryStack.stackPush()) {

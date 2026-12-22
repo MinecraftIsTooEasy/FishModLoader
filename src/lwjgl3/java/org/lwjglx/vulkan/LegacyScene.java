@@ -45,11 +45,17 @@ final class LegacyScene implements AutoCloseable {
         // WorldRenderer compiles invisible chunks and occlusion boxes. Allocate only on first replay.
         void prepare(LegacyScene scene) {
             if (!compiled || fixed != null) return;
+            long start = FrameMetrics.DETAIL && chunk ? System.nanoTime() : 0;
             fixed = new UploadBuffer(scene.vk, dynamic.length, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
             fixed.data.put(dynamic);
             fixed.flush(dynamic.length);
             scene.uploads++;
             if (FrameMetrics.ENABLED && chunk) {
+                if (FrameMetrics.DETAIL) {
+                    FrameMetrics.upload += System.nanoTime() - start;
+                    FrameMetrics.uploads++;
+                    FrameMetrics.uploadedBytes += dynamic.length;
+                }
                 FrameMetrics.chunkUploads++;
                 FrameMetrics.liveChunks++;
                 FrameMetrics.chunkBytes += dynamic.length;
@@ -80,6 +86,7 @@ final class LegacyScene implements AutoCloseable {
     private final Map<Integer, DisplayList> lists = new HashMap<>();
     private DisplayList recording;
     private int recordingId, nextList = 1, depth;
+    private long recordingStart;
     int uploads, mode = GL_MODELVIEW, unit, source = GL_ONE, destination = GL_ZERO, mask = 15;
     float alpha;
     View view;
@@ -188,11 +195,16 @@ final class LegacyScene implements AutoCloseable {
     void beginChunkList(int id, int type) {
         beginList(id, type);
         recording.chunk = true;
+        if (FrameMetrics.DETAIL) recordingStart = System.nanoTime();
     }
 
     void endList() {
         if (recording == null) throw new IllegalStateException("No active display list");
         release(lists.put(recordingId, recording));
+        if (FrameMetrics.DETAIL && recording.chunk) {
+            FrameMetrics.listRecord += System.nanoTime() - recordingStart;
+            FrameMetrics.recordings++;
+        }
         recording = null;
     }
 
@@ -201,9 +213,15 @@ final class LegacyScene implements AutoCloseable {
             var list = lists.get(id);
             if (list == null) return;
             if (depth == 64) throw new IllegalStateException("Recursive display list " + id);
+            boolean measure = FrameMetrics.DETAIL && list.chunk && depth == 0;
+            long start = measure ? System.nanoTime() : 0;
             depth++;
             try { list.commands.forEach(Runnable::run); }
             finally { depth--; }
+            if (measure) {
+                FrameMetrics.listReplay += System.nanoTime() - start;
+                FrameMetrics.replays++;
+            }
         });
     }
 

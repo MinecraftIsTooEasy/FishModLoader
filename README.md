@@ -84,6 +84,15 @@ during the terrain test. Each test writes `frames.csv` and `profile.txt` under
 `build/world/testOpenGLWorld/` or `build/world/testVulkanWorld/`. Copy the reports
 before the next world test. See the [desktop results](docs/vulkan-p5.md).
 
+For longer runs use `bash gradlew benchmarkVulkanTerrain -PworldFixture=/path/to/save`
+or `benchmarkOpenGLTerrain`. The default records 3,000 frames per group with
+the normal 120 FPS cap, then 3,000 with only the final `Display.sync` skipped.
+Use `-PprofileWorld=reverse` to swap the order, or `capped` or `bypass` to test
+one group per launch. The same options work with `compareWorldFrames`.
+The terrain tasks exit after one world and write `frames.csv`, `trace.csv`
+and `profile.txt` under `build/world/<taskName>/`. See the
+[P6 measurements](docs/vulkan-p6.md) for camera routes and timing boundaries.
+
 ## License
 
 FishLoader is licensed under the [GNU General Public License v3.0](LICENSE) (GPL-3.0-only). Third-party components retain their respective licenses.
