@@ -14,8 +14,9 @@ import static org.lwjglx.vulkan.VulkanContext.check;
 final class GraphicsPipeline implements AutoCloseable {
     private final VkDevice device;
     private long layout, pipeline;
+    private final boolean batch;
 
-    GraphicsPipeline(VkDevice device) { this.device = device; }
+    GraphicsPipeline(VulkanContext vk) { this.device = vk.device; this.batch = vk.maxBatch > 1; }
 
     private long shader(String name) {
         try (var stream = GraphicsPipeline.class.getResourceAsStream(name);
@@ -56,7 +57,7 @@ final class GraphicsPipeline implements AutoCloseable {
         long vert = 0, frag = 0;
         try (var stack = MemoryStack.stackPush()) {
             String name = style == null ? "triangle" : "legacy";
-            vert = shader(name + ".vert.spv");
+            vert = shader(style != null && batch ? "legacy-batch.vert.spv" : name + ".vert.spv");
             frag = shader(name + ".frag.spv");
             var stages = VkPipelineShaderStageCreateInfo.calloc(2, stack);
             var entry = stack.UTF8("main");
@@ -162,7 +163,8 @@ final class GraphicsPipeline implements AutoCloseable {
         }
     }
 
-    void draw(VkCommandBuffer cmd, int width, int height, LegacyScene.Draw draw, long buffer, long offset, long indices, long stateSet) {
+    void draw(VkCommandBuffer cmd, int width, int height, LegacyScene.Draw draw, long buffer, long offset,
+              long indices, long stateSet, long commands, int count) {
         try (var stack = MemoryStack.stackPush()) {
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
             var viewport = VkViewport.calloc(1, stack);
@@ -180,11 +182,15 @@ final class GraphicsPipeline implements AutoCloseable {
                 vkCmdDraw(cmd, 3, 1, 0, 0);
                 return;
             }
+            if (FrameMetrics.DETAIL) {
+                FrameMetrics.drawCommands++;
+                if (count > 1) FrameMetrics.batchedDraws += count;
+            }
             var constants = stack.malloc(PUSH_SIZE);
             draw.mvp().get(0, constants);
             draw.color().get(64, constants);
             float line = draw.lineWidth();
-            constants.putFloat(80, draw.alpha()).putInt(84, draw.index()).putFloat(88, line / width)
+            constants.putFloat(80, draw.alpha()).putInt(84, count > 1 ? 0 : draw.index()).putFloat(88, line / width)
                     .putFloat(92, line / height);
             if (draw.style().bias()) vkCmdSetDepthBias(cmd, draw.units(), 0, draw.factor());
             vkCmdPushConstants(cmd, layout, STAGES, 0, constants);
@@ -192,7 +198,9 @@ final class GraphicsPipeline implements AutoCloseable {
             vkCmdBindVertexBuffers(cmd, 0, stack.longs(buffer), stack.longs(offset));
             if (draw.mesh().mode == org.lwjgl.opengl.GL11.GL_QUADS) {
                 vkCmdBindIndexBuffer(cmd, indices, 0, VK_INDEX_TYPE_UINT32);
-                vkCmdDrawIndexed(cmd, draw.mesh().count / 4 * 6, 1, 0, 0, 0);
+                if (count > 1) vkCmdDrawIndexedIndirect(cmd, commands, (long) draw.index() * FrameGeometry.COMMAND_BYTES,
+                        count, FrameGeometry.COMMAND_BYTES);
+                else vkCmdDrawIndexed(cmd, draw.mesh().count / 4 * 6, 1, 0, 0, 0);
             } else vkCmdDraw(cmd, draw.mesh().count, 1, 0, 0);
         }
     }

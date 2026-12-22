@@ -44,7 +44,8 @@ public final class WorldProfile {
     private static final String HEADER = "frame,wall_ns,thread_cpu_ns,gpu_ns,loop,scene_loop,submission,step,mode,group,"
             + "sync_ns,tick_ns,camera_ns,chunk_ns,chunk_calls,updated,backlog,chunk_record_ns,chunk_replay_ns,"
             + "records,replays,upload_ns,uploads,upload_bytes,fence_ns,acquire_ns,geometry_ns,record_ns,submit_ns,"
-            + "present_ns,draws,vertex_snapshot_ns,vertex_bytes,texture_bytes,publication,far_calls,eligible_calls,far_ns,eligible_ns,inspect_ns,interrupted,route_tick,"
+            + "present_ns,draws,vertex_snapshot_ns,vertex_bytes,texture_bytes,publication,draw_commands,batched_draws,"
+            + "far_calls,eligible_calls,far_ns,eligible_ns,inspect_ns,interrupted,route_tick,"
             + "budget_ns,yielded,oldest_pending_ns,stopped,loop_to_publish_ns,dropped\n";
 
     private static final class Sample {
@@ -59,6 +60,7 @@ public final class WorldProfile {
                 FrameMetrics.acquire, FrameMetrics.geometry, FrameMetrics.record, FrameMetrics.submit,
                 FrameMetrics.present, FrameMetrics.draws, FrameMetrics.vertexSnapshot,
                 FrameMetrics.vertexBytes, FrameMetrics.textureBytes, FrameMetrics.publication,
+                FrameMetrics.drawCommands, FrameMetrics.batchedDraws,
                 MeshCoverage.selected, MeshCoverage.eligible, MeshCoverage.selectedNanos,
                 MeshCoverage.eligibleNanos, MeshCoverage.inspectNanos};
         final double pathTick = routeTick;

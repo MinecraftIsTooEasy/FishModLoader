@@ -25,7 +25,7 @@ final class Swapchain implements AutoCloseable {
 
     Swapchain(VulkanContext vk) {
         this.vk = vk;
-        this.pipeline = new GraphicsPipeline(vk.device);
+        this.pipeline = new GraphicsPipeline(vk);
     }
 
     boolean create(long window, int pixelWidth, int pixelHeight, boolean vsync) {
@@ -176,7 +176,7 @@ final class Swapchain implements AutoCloseable {
             frame.begin(vk, image);
             if (scene == null) {
                 GraphicsPipeline.begin(frame.cmd, view, width, height, new org.joml.Vector4f(.01f,.02f,.04f,1), false, 0);
-                pipeline.draw(frame.cmd, width, height, null, 0, 0, 0, 0);
+                pipeline.draw(frame.cmd, width, height, null, 0, 0, 0, 0, 0, 1);
             } else {
                 long before = FrameMetrics.DETAIL ? System.nanoTime() : 0;
                 frame.geometry.prepare(scene);
@@ -205,15 +205,18 @@ final class Swapchain implements AutoCloseable {
                     if (d == scene.draws.size()) break;
                     var draw = scene.draws.get(d);
                     var selected = pipelines.computeIfAbsent(draw.style(), style -> {
-                        var created = new GraphicsPipeline(vk.device);
+                        var created = new GraphicsPipeline(vk);
                         try { created.create(format, style, scene.textures); }
                         catch (Throwable failure) { created.close(); throw failure; }
                         return created;
                     });
                     var mesh = draw.mesh();
                     boolean dynamic = mesh.dynamic != null;
+                    int count = scene.pages == null ? 1 : frame.geometry.group(d);
                     selected.draw(frame.cmd, width, height, draw, dynamic ? frame.geometry.dynamic() : mesh.fixed.buffer,
-                            dynamic ? offset : 0, frame.geometry.indices(), frame.geometry.stateSet);
+                            dynamic ? offset : count > 1 ? 0 : mesh.offset, frame.geometry.indices(), frame.geometry.stateSet,
+                            count > 1 ? frame.geometry.commands() : 0, count);
+                    d += count - 1;
                     if (dynamic) offset += mesh.dynamic.length;
                 }
             }

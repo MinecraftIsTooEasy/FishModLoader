@@ -10,6 +10,7 @@ import javax.imageio.ImageIO;
 
 /** Only loaded by the isolated test mod. Mutate the world exclusively on the server thread. */
 public final class Scenario {
+    public static final boolean STRESS = Boolean.getBoolean("probe.stress");
     public static final boolean TERRAIN_ONLY = Boolean.getBoolean("probe.terrainOnly");
     public static volatile int requested, completed;
     public static volatile boolean movePlayer;
@@ -84,12 +85,22 @@ public final class Scenario {
                 for (int x = 17; x <= 19; x++) for (int z = 17; z <= 19; z++) {
                     if (x != 18 || z != 18) world.setBlock(baseX + x, 150, baseZ + z, Block.fence.blockID);
                 }
+                if (STRESS) {
+                    world.setBlock(baseX + 15, 150, baseZ + 22, Block.glowStone.blockID);
+                    world.setBlock(baseX + 16, 150, baseZ + 22, Block.chest.blockID);
+                }
                 var pig = new EntityPig(world);
                 pig.setLocationAndAngles(baseX + 18.5, 150, baseZ + 18.5, 0, 0);
                 world.spawnEntityInWorld(pig);
                 player.playerNetServerHandler.setPlayerLocation(baseX + 15.5, 150, baseZ + 15.5, 0, 0);
             }
-            case 2 -> player.playerNetServerHandler.setPlayerLocation(baseX + 16.5, 150, baseZ + 16.5, 0, 15);
+            case 2 -> {
+                if (STRESS) {
+                    player.worldObj.setBlockToAir(baseX + 15, 150, baseZ + 22);
+                    player.worldObj.setBlockToAir(baseX + 16, 150, baseZ + 22);
+                }
+                player.playerNetServerHandler.setPlayerLocation(baseX + 16.5, 150, baseZ + 16.5, 0, 15);
+            }
             case 3 -> players.transferPlayerToDimension(player, -1);
             case 4 -> players.transferPlayerToDimension(player, 0);
             default -> throw new AssertionError("Unknown step " + step);

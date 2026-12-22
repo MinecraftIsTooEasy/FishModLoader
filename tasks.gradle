@@ -60,6 +60,7 @@ def useVulkanLibraries = renderer in ['auto', 'vulkan']
 def shaderSources = fileTree('src/lwjgl3/shaders') { include '**/*.vert', '**/*.frag' }
 def shaderOutput = layout.buildDirectory.dir('generated/spirv')
 def shaderPaths = shaderSources.files.collect { shaderSources.dir.toPath().relativize(it.toPath()).toString().replace('\\', '/') }.sort()
+shaderPaths.add('org/lwjglx/vulkan/legacy-batch.vert')
 def compileShaders = tasks.register('compileVulkanShaders', JavaExec) {
     group = 'build'
     classpath = files(sourceSets.shaderCompiler.runtimeClasspath,
@@ -525,6 +526,7 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
     def world = terrain || taskName.endsWith('World')
     def auto = taskName.contains('Auto') || (world && verify && providers.gradleProperty('autoWorld').isPresent())
     def profile = terrain || (world && verify && providers.gradleProperty('profileWorld').isPresent())
+    def stress = world && verify && !terrain && providers.gradleProperty('stressWorld').isPresent()
     def mode = world ? 'world' : 'menu'
     def folder = layout.buildDirectory.dir("${mode}/${taskName}").get().asFile
     def game = world ? providers.gradleProperty('worldGameJar').map { file(it) }.getOrElse(namedGame) : namedGame
@@ -545,6 +547,7 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
         systemProperty 'fish.renderer', auto ? 'auto' : vulkan ? 'vulkan' : 'opengl'
         if (!world && !auto && vulkan) systemProperty 'fish.vulkan.menu', 'true'
         if (verify) systemProperty 'probe.expectVulkan', vulkan
+        if (stress) systemProperty 'probe.stress', 'true'
         systemProperty 'fish.lwjgl3.hidpi', providers.gradleProperty('hidpi').getOrElse(world ? 'false' : 'true')
         args runConfig.gameArgs.collect { it == runDir ? folder : it }
         if (verify) {
@@ -661,7 +664,7 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
                 project.delete(new File(folder, 'screenshots'), new File(folder, 'verified.txt'))
                 def options = new File(folder, 'options.txt')
                 options.text = world ? "lang:en_US\nviewDistance:${profile ? systemProperties['probe.distance'] : 2}\nmusic:0.0\nsound:0.0\n" : "lang:en_US\n"
-                if (profile) options << "enableVsync:false\nfpsLimit:3\n"
+                if (profile || stress) options << "enableVsync:false\nfpsLimit:3\n"
             }
         }
     }
@@ -680,7 +683,7 @@ tasks.register('compareWorldFrames', JavaExec) {
 // Pass only explicitly requested renderer experiments to client JVMs.
 tasks.withType(JavaExec).configureEach {
     if (name == 'runClient' || name in ['testVulkanWindow', 'testVulkanGeometry'] || name.endsWith('World') || name.endsWith('Terrain') && name.startsWith('benchmark')) {
-        ['terrainBudget', 'macPresenter', 'offscreen'].each { flag ->
+        ['terrainBudget', 'macPresenter', 'offscreen', 'terrainBatch'].each { flag ->
             def key = "fish.vulkan.${flag}"
             systemProperty key, providers.systemProperty(key).getOrElse('false')
         }

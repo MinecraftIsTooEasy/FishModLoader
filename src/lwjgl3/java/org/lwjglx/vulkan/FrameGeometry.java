@@ -8,12 +8,62 @@ import static org.lwjgl.vulkan.VK14.*;
 /** Reuse mapped dynamic vertices and quad indices only after the owning frame fence. */
 final class FrameGeometry implements AutoCloseable {
     private final List<Runnable> retired = new ArrayList<>();
-    private UploadBuffer dynamic, indices, states;
+    private UploadBuffer dynamic, indices, states, indirect;
+    private int[] groups = new int[0];
     private LegacyTextures descriptors;
     long stateSet;
 
+    static final int COMMAND_BYTES = 20; // VkDrawIndexedIndirectCommand
+    int group(int index) { return groups[index]; }
+    long commands() { return indirect.buffer; }
+
+    private static boolean opaque(LegacyScene.Draw draw) {
+        var style = draw.style();
+        return draw.mesh().page != null && style.writeDepth() && !style.bias() && !style.selection()
+                && style.source() == org.lwjgl.opengl.GL11.GL_ONE && style.destination() == org.lwjgl.opengl.GL11.GL_ZERO
+                && draw.lineWidth() == 0;
+    }
+
+    private static boolean compatible(LegacyScene.Draw first, LegacyScene.Draw next) {
+        return next.mesh().page == first.mesh().page && first.style().equals(next.style())
+                && first.descriptor() == next.descriptor() && first.lightmap() == next.lightmap()
+                && first.color().equals(next.color()) && first.alpha() == next.alpha()
+                && next.lineWidth() == 0 && java.util.Objects.equals(first.view(), next.view());
+    }
+
+    private void batch(LegacyScene scene) {
+        int count = scene.draws.size();
+        if (groups.length < count) groups = new int[Math.max(1024, count * 2)];
+        int end = 0;
+        for (int i = 0; i < count;) {
+            var first = scene.draws.get(i);
+            int j = i + 1;
+            if (opaque(first)) {
+                while (j < count && j - i < scene.vk.maxBatch && !scene.depthClears.get(j)
+                        && !scene.transfers.containsKey(j) && compatible(first, scene.draws.get(j))) j++;
+            }
+            groups[i] = j - i;
+            if (j > i + 1) {
+                if (indirect == null || indirect.data.capacity() < count * COMMAND_BYTES) {
+                    var next = new UploadBuffer(scene.vk, groups.length * COMMAND_BYTES, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT);
+                    if (indirect != null) indirect.close();
+                    indirect = next;
+                }
+                for (int k = i; k < j; k++) {
+                    var mesh = scene.draws.get(k).mesh();
+                    indirect.data.position(k * COMMAND_BYTES).putInt(mesh.count / 4 * 6).putInt(1)
+                            .putInt(0).putInt(mesh.offset / VertexArrays.STRIDE).putInt(k);
+                }
+                end = j;
+            }
+            i = j;
+        }
+        if (end > 0) indirect.flush(end * COMMAND_BYTES);
+    }
+
     void prepare(LegacyScene scene) {
         reclaim();
+        if (scene.pages != null) batch(scene);
         retired.addAll(scene.retired);
         scene.retired.clear();
         int size = scene.uniforms.position();
@@ -66,6 +116,7 @@ final class FrameGeometry implements AutoCloseable {
 
     @Override public void close() {
         reclaim();
+        if (indirect != null) indirect.close();
         if (indices != null) indices.close();
         if (dynamic != null) dynamic.close();
         if (stateSet != 0) descriptors.freeState(stateSet);

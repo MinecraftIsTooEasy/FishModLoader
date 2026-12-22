@@ -15,7 +15,10 @@ public final class ShaderCompiler {
             shaderc_compile_options_set_target_spirv(options, shaderc_spirv_version_1_6);
             for (int i = 2; i < args.length; i++) {
                 String name = args[i];
-                String text = Files.readString(source.resolve(name)).replace("\r\n", "\n");
+                boolean batch = name.endsWith("/legacy-batch.vert");
+                String input = batch ? name.replace("legacy-batch.vert", "legacy.vert") : name;
+                String text = Files.readString(source.resolve(input)).replace("\r\n", "\n");
+                if (batch) text = text.replace("#version 460", "#version 460\n#define TERRAIN_BATCH");
                 int stage = name.endsWith(".vert") ? shaderc_vertex_shader : shaderc_fragment_shader;
                 long result = shaderc_compile_into_spv(compiler, text, stage, name, "main", options);
                 if (result == 0) throw new IllegalStateException("No output for " + name);

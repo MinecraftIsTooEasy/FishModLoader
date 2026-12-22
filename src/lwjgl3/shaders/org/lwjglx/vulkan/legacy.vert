@@ -28,17 +28,26 @@ struct State {
     vec4 direction1;
     vec4 diffuse1;
     vec4 flags;
+#ifdef TERRAIN_BATCH
+    mat4 mvp;
+#endif
 };
 layout(set = 2, binding = 0, std430) readonly buffer World { State draws[]; };
 layout(push_constant) uniform Draw { mat4 mvp; vec4 modulation; float alpha; uint index; vec2 pixel; } draw;
 
 void main() {
+#ifdef TERRAIN_BATCH
+    State s = draws[draw.index + uint(gl_InstanceIndex)];
+    mat4 transform = s.mvp;
+#else
     State s = draws[draw.index];
+    mat4 transform = draw.mvp;
+#endif
     vec4 vertex = vec4(position, 1);
-    vec4 clip = draw.mvp * vertex;
+    vec4 clip = transform * vertex;
     bool outline = draw.pixel.x > 0;
     if (outline) {
-        vec4 other = draw.mvp * vec4(uv, oppositeZ, 1);
+        vec4 other = transform * vec4(uv, oppositeZ, 1);
         vec2 delta = (other.xy * clip.w - clip.xy * other.w) / draw.pixel;
         vec2 perpendicular = vec2(-delta.y, delta.x) / max(length(delta), 1e-7);
         clip.xy += perpendicular * draw.pixel * clip.w * ((gl_VertexIndex & 1) == 0 ? -1 : 1);

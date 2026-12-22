@@ -29,6 +29,8 @@ final class LegacyScene implements AutoCloseable {
         final boolean compiled, chunk;
         byte[] dynamic;
         UploadBuffer fixed;
+        TerrainPages.Page page;
+        int offset, reserved;
 
         Mesh(LegacyScene scene, int mode, byte[] vertices, boolean colored) {
             this.mode = mode;
@@ -46,9 +48,12 @@ final class LegacyScene implements AutoCloseable {
         void prepare(LegacyScene scene) {
             if (!compiled || fixed != null) return;
             long start = FrameMetrics.DETAIL && chunk ? System.nanoTime() : 0;
-            fixed = new UploadBuffer(scene.vk, dynamic.length, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
-            fixed.data.put(dynamic);
-            fixed.flush(dynamic.length);
+            if (scene.pages == null || !chunk || mode != GL_QUADS || !colored || !light
+                    || !scene.pages.upload(scene.vk, this)) {
+                fixed = new UploadBuffer(scene.vk, dynamic.length, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+                fixed.data.put(dynamic);
+                fixed.flush(dynamic.length);
+            }
             scene.uploads++;
             if (FrameMetrics.ENABLED && chunk) {
                 if (FrameMetrics.DETAIL) {
@@ -73,6 +78,8 @@ final class LegacyScene implements AutoCloseable {
     final Map<Integer, List<Transfer>> transfers = new LinkedHashMap<>();
     final LegacyTextures textures;
     final VulkanContext vk;
+    final TerrainPages pages;
+    private final int stride;
     final WorldState world = new WorldState();
     final BitSet depthClears = new BitSet();
     java.nio.ByteBuffer uniforms = org.lwjgl.BufferUtils.createByteBuffer(1024 * WorldState.STRIDE);
@@ -102,6 +109,8 @@ final class LegacyScene implements AutoCloseable {
     LegacyScene(VulkanContext vk, VulkanRenderer renderer) {
         this.renderer = renderer;
         this.vk = vk;
+        pages = vk.maxBatch > 1 ? new TerrainPages() : null;
+        stride = WorldState.STRIDE + (pages == null ? 0 : 64);
         try { textures = new LegacyTextures(this); }
         catch (Throwable failure) {
             retired.forEach(Runnable::run);
@@ -171,11 +180,16 @@ final class LegacyScene implements AutoCloseable {
             boolean test = enabled.contains(GL_DEPTH_TEST);
             var style = new Style(topology, blend ? source : GL_ONE, blend ? destination : GL_ZERO, mask, selection,
                     test ? depthFunc - GL_NEVER : -1, test && depthMask, faces, enabled.contains(GL_POLYGON_OFFSET_FILL));
-            if (uniforms.remaining() < WorldState.STRIDE) {
+            if (uniforms.remaining() < stride) {
                 uniforms = org.lwjgl.BufferUtils.createByteBuffer(Math.multiplyExact(2, uniforms.capacity())).put(uniforms.flip());
             }
             world.store(this, mesh, uniforms);
-            draws.add(new Draw(mesh, style, view, projection.mul(model, new Matrix4f()),
+            var mvp = projection.mul(model, new Matrix4f());
+            if (pages != null) {
+                mvp.get(uniforms.position(), uniforms);
+                uniforms.position(uniforms.position() + 64);
+            }
+            draws.add(new Draw(mesh, style, view, mvp,
                     mesh.colored || selection ? new Vector4f(1) : new Vector4f(color), enabled.contains(GL_ALPHA_TEST) ? alpha : -1,
                     textures.descriptor(0), textures.descriptor(1), draws.size(), world.factor, world.units,
                     outline ? world.lineWidth : 0));
@@ -251,7 +265,8 @@ final class LegacyScene implements AutoCloseable {
         for (var mesh : list.meshes) {
             if (mesh.fixed == null) continue;
             retired.add(() -> {
-                mesh.fixed.close();
+                if (mesh.page != null) mesh.page.release(mesh.offset, mesh.reserved);
+                else mesh.fixed.close();
                 if (FrameMetrics.ENABLED && mesh.chunk) FrameMetrics.liveChunks--;
             });
         }

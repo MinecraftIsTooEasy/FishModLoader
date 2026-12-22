@@ -97,10 +97,21 @@ public class WorldProbe {
         int step = Scenario.requested;
         if (step != Scenario.completed || mc.thePlayer.dimension != (step == 3 ? -1 : 0)) return;
         probeFrames++;
+        if (Scenario.STRESS && step == 1 && probeFrames == 50) mc.refreshResources();
         if (probeFrames == 100 && probeRuns < 2) {
             mc.take_screenshot_next_tick = true;
         }
         if (probeFrames == 110) {
+            if (Scenario.STRESS && (step == 1 || step == 2)) {
+                int x = Scenario.baseX + 15, z = Scenario.baseZ + 22;
+                int lamp = mc.theWorld.getBlockId(x, 150, z);
+                int chest = mc.theWorld.getBlockId(x + 1, 150, z);
+                boolean entity = mc.theWorld.getBlockTileEntity(x + 1, 150, z) != null;
+                if (lamp != (step == 1 ? Block.glowStone.blockID : 0)
+                        || chest != (step == 1 ? Block.chest.blockID : 0) || entity != (step == 1))
+                    throw new AssertionError("Missing cross-chunk block change at step " + step);
+                System.out.println("Verified cross-chunk light and block entity at step " + step);
+            }
             if (step == 1 && (mc.objectMouseOver == null || !mc.objectMouseOver.isBlockAt(Scenario.baseX + 15, 151, Scenario.baseZ + 17)))
                 throw new AssertionError("Missing selection on glass");
             if (step == 2 && (Math.abs(mc.thePlayer.posX - Scenario.baseX - 16.5) > .01

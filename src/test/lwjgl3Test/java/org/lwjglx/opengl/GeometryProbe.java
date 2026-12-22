@@ -4,6 +4,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjglx.graphics.RendererMode;
+import org.lwjglx.graphics.FrameMetrics;
 import org.lwjglx.vulkan.VulkanRenderer;
 
 import java.nio.FloatBuffer;
@@ -54,6 +55,7 @@ public final class GeometryProbe {
             if (vk.staticUploads() != 2) throw new AssertionError("Incorrect mesh lifetime");
             verifyMenuPixels(vk);
             verifyListTextures(vk);
+            verifyTerrain(vk);
             verifyWorldPixels(vk);
             System.out.println("Indexed quads, nonzero first, matrix stack, nested display lists, replacement and deletion passed");
         } finally {
@@ -105,6 +107,51 @@ public final class GeometryProbe {
         if (pixel.position() != 1) throw new AssertionError("List consumed the source buffer");
         glDisable(target);
         System.out.println("Display-list texture isolation, snapshots and replay passed");
+    }
+
+    private static void verifyTerrain(VulkanRenderer vk) {
+        int list = glGenLists(2);
+        glEnable(GL11.GL_DEPTH_TEST);
+        for (int i = 0; i < 2; i++) {
+            var colors = java.nio.ByteBuffer.allocate(16);
+            for (int v = 0; v < 4; v++) colors.put(v * 4 + i, (byte)255).put(v * 4 + 3, (byte)255);
+            Display.beginChunkList(list + i, GL_COMPILE);
+            glVertexPointer(3, 0, FloatBuffer.wrap(new float[]{-.3f,-.3f,0, .3f,-.3f,0, .3f,.3f,0, -.3f,.3f,0}));
+            glColorPointer(4, true, 0, colors);
+            glClientActiveTexture(GL13.GL_TEXTURE1);
+            glTexCoordPointer(2, 0, java.nio.ShortBuffer.allocate(8));
+            glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+            glEnableClientState(GL11.GL_COLOR_ARRAY);
+            glEnableClientState(GL_VERTEX_ARRAY);
+            glDrawArrays(GL_QUADS, 0, 4);
+            glDisableClientState(GL_VERTEX_ARRAY);
+            glDisableClientState(GL11.GL_COLOR_ARRAY);
+            glDisableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+            glClientActiveTexture(GL13.GL_TEXTURE0);
+            glEndList();
+        }
+        for (int pass = 0; pass < 4; pass++) {
+            long before = FrameMetrics.batchedDraws;
+            // A non-terrain draw forces non-zero state indices. Alternate the order and transforms.
+            glColor3f(0, 0, 0);
+            strip(-.05f, .05f);
+            glPushMatrix();
+            glTranslatef(-.5f, 0, 0);
+            glCallList(list + (pass & 1));
+            if (pass >= 2) glClear(GL11.GL_DEPTH_BUFFER_BIT);
+            glTranslatef(1, 0, 0);
+            glCallList(list + 1 - (pass & 1));
+            glPopMatrix();
+            if (pass == 3) glDeleteLists(list, 2);
+            var frame = vk.captureFrame();
+            assertColor(frame, (pass & 1) == 0 ? 1 : 3, 255, 0);
+            assertColor(frame, (pass & 1) == 0 ? 3 : 1, 0, 255);
+            long expected = pass < 2 && vk.terrainBatching() ? 2 : 0;
+            if (FrameMetrics.DETAIL && FrameMetrics.batchedDraws - before != expected)
+                throw new AssertionError("Incorrect terrain batch boundary");
+        }
+        glDisable(GL11.GL_DEPTH_TEST);
+        System.out.println("Terrain transforms, state indices, depth boundaries and deletion passed");
     }
 
     private static void verifyWorldPixels(VulkanRenderer vk) {

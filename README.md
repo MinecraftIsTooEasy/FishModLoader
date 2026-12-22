@@ -78,6 +78,7 @@ Restart without the switches to restore normal rendering.
 | JVM property | Effect |
 |---|---|
 | `-Dfish.vulkan.terrainBudget=true` | Limit repeated terrain work within a frame. May increase the age of queued updates. |
+| `-Dfish.vulkan.terrainBatch=true` | Batch consecutive compatible terrain draws on GPUs supporting multi-draw indirect with first-instance offsets. |
 | `-Dfish.vulkan.macPresenter=true` | Try an SDL Metal overlay with a bounded IOSurface pool on macOS with VSync off. |
 | `-Dfish.vulkan.offscreen=true` | Copy an offscreen target into the macOS swapchain for comparison. Use separately from the overlay. |
 

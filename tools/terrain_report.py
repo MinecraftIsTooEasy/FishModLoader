@@ -35,6 +35,9 @@ def summarize(folder, ticks):
         result["latency_samples"] = len(timings)
         result["loop_to_publish_p95_ms"] = timings[math.ceil(len(timings) * .95) - 1] / 1e6 if timings else None
         result["drops"] = int(rows[-1]["dropped"]) - int(rows[0]["dropped"])
+    if "draw_commands" in rows[0]:
+        for key in ("draws", "draw_commands", "batched_draws"):
+            result[f"{key}/frame"] = sum(int(r[key]) for r in rows) / len(rows)
     return result
 
 

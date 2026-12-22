@@ -13,6 +13,7 @@ public final class FrameMetrics {
 
     // A game loop normally presents the previous camera pass before building the next one.
     // GPU timestamps are keyed by submission, including submissions made for readback.
+    public static long drawCommands, batchedDraws;
     public static long terrainCalls, terrainYields;
     public static String presenter = "direct";
     public static long sceneStart, dropped;
@@ -33,6 +34,7 @@ public final class FrameMetrics {
     public static void beginLoop() {
         fence = acquire = geometry = record = submit = present = 0;
         listRecord = listReplay = upload = uploadedBytes = uploads = replays = recordings = draws = 0;
+        drawCommands = batchedDraws = 0;
         vertexSnapshot = vertexBytes = textureBytes = 0;
         readback = rebuild = false;
     }
