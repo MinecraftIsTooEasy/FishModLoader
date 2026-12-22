@@ -20,14 +20,14 @@ import static org.objectweb.asm.Opcodes.POP;
 import static org.objectweb.asm.Opcodes.POP2;
 import static org.objectweb.asm.Opcodes.PUTFIELD;
 
-/** Adapt MITE 196 and Paulscode only. Unchanged GL/AL calls go directly to LWJGL 3. */
+/** Adapt game and mod references after Mixin. Unchanged GL/AL calls go directly to LWJGL 3. */
 public final class Lwjgl3Transformer {
     private static final String DISPLAY = "org/lwjglx/opengl/Display";
     private static final MappingResolver MAPPINGS = RuntimeNamespace.current() == RuntimeNamespace.NAMED
             ? FishLoader.getMappingResolver() : null;
     private static final String CLIENT = type("Minecraft");
     static final String CLIENT_CLASS = CLIENT.replace('/', '.');
-    static final String GL_HELPER = type("OpenGlHelper").replace('/', '.');
+    private static final String GL_HELPER = type("OpenGlHelper");
     private static final String MENU = type("GuiMainMenu");
     private static final String SCREEN = type("GuiScreen");
     private static final String CONFIRM = type("GuiConfirmOpenLink");
@@ -61,7 +61,7 @@ public final class Lwjgl3Transformer {
                 case "org/lwjgl/util/glu/Project" -> "org/lwjglx/util/glu/GLU";
                 case "org/lwjgl/opengl/GLContext" -> "org/lwjgl/opengl/GL";
                 case "org/lwjgl/opengl/ContextCapabilities" -> "org/lwjgl/opengl/GLCapabilities";
-                case "org/lwjgl/Sys", "org/lwjgl/LWJGLException",
+                case "org/lwjgl/util/vector/Quaternion", "org/lwjgl/Sys", "org/lwjgl/LWJGLException",
                      "org/lwjgl/input/Keyboard", "org/lwjgl/input/Mouse",
                      "org/lwjgl/opengl/Display", "org/lwjgl/opengl/DisplayMode", "org/lwjgl/opengl/PixelFormat",
                      "org/lwjgl/openal/AL", "org/lwjgl/util/glu/GLU" ->
@@ -95,20 +95,22 @@ public final class Lwjgl3Transformer {
     }
 
     public static byte[] transform(byte[] bytes) {
-        ClassReader reader = new ClassReader(bytes);
-        // Inspect class constants after Mixin, including references added by injections.
-        char[] buffer = new char[reader.getMaxStringLength()];
-        for (int i = 1; i < reader.getItemCount(); i++) {
-            int offset = reader.getItem(i);
-            if (offset != 0 && reader.readByte(offset - 1) == 7
-                    && reader.readUTF8(offset, buffer).startsWith("org/lwjgl/")) {
-                return rewrite(reader);
+        // A descriptor may mention an old type without a CONSTANT_Class entry.
+        // Search UTF-8 bytes before allocating ASM visitors for unrelated mod classes.
+        outer: for (int i = 0; i <= bytes.length - LWJGL.length; i++) {
+            if (bytes[i] != LWJGL[0]) continue;
+            for (int j = 1; j < LWJGL.length; j++) {
+                if (bytes[i + j] != LWJGL[j]) continue outer;
             }
+            return rewrite(new ClassReader(bytes));
         }
         return bytes;
     }
 
+    private static final byte[] LWJGL = "org/lwjgl/".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+
     private static byte[] rewrite(ClassReader reader) {
+        boolean game = reader.getClassName().startsWith("net/minecraft/") || reader.getClassName().equals(GL_HELPER);
         ClassWriter writer = new ClassWriter(reader, 0);
         reader.accept(new ClassRemapper(writer, TYPES) {
             @Override
@@ -122,7 +124,7 @@ public final class Lwjgl3Transformer {
                     public void visitFieldInsn(int opcode, String owner, String name, String desc) {
                         // MITE 196's two exclusive-mode checks exit on focus loss and skip resize events.
                         // SDL desktop fullscreen is still a window and can differ from the desktop size.
-                        if (opcode == GETFIELD && method.equals(GAME_LOOP) && owner.equals(CLIENT)
+                        if (game && opcode == GETFIELD && method.equals(GAME_LOOP) && owner.equals(CLIENT)
                                 && name.equals(FULLSCREEN) && desc.equals("Z")) {
                             super.visitInsn(POP);
                             super.visitInsn(ICONST_0);
@@ -133,13 +135,13 @@ public final class Lwjgl3Transformer {
 
                     @Override
                     public void visitMethodInsn(int opcode, String owner, String name, String desc, boolean itf) {
-                        if (opcode == INVOKESPECIAL && method.equals(TOGGLE)
+                        if (game && opcode == INVOKESPECIAL && method.equals(TOGGLE)
                                 && owner.equals(CLIENT) && name.equals(UPDATE) && desc.equals("()V")) {
                             // MITE 196 otherwise restores the launch size even after the user resized the window.
                             rememberSize(owner, "Width");
                             rememberSize(owner, "Height");
                         }
-                        if (opcode == INVOKESTATIC && owner.equals(SCREENSHOT)
+                        if (game && opcode == INVOKESTATIC && owner.equals(SCREENSHOT)
                                 && name.equals(SAVE) && desc.equals("(Ljava/io/File;II)Ljava/lang/String;")) {
                             // Replace both dimensions before MITE 196 allocates its glReadPixels buffer.
                             super.visitInsn(POP2);
@@ -147,7 +149,7 @@ public final class Lwjgl3Transformer {
                             super.visitMethodInsn(INVOKESTATIC, DISPLAY, "getFramebufferHeight", "()I", false);
                         }
                         // AWT clipboard access is incompatible with macOS first-thread SDL.
-                        if (opcode == INVOKESTATIC && (owner.equals(SCREEN) || owner.equals(CONFIRM))
+                        if (game && opcode == INVOKESTATIC && (owner.equals(SCREEN) || owner.equals(CONFIRM))
                                 && ((name.equals(GET_CLIPBOARD) && desc.equals("()Ljava/lang/String;"))
                                 || (name.equals(SET_CLIPBOARD) && desc.equals("(Ljava/lang/String;)V")))) {
                             owner = "org/lwjglx/Sys";
@@ -156,9 +158,13 @@ public final class Lwjgl3Transformer {
                             switch (owner + "." + name + desc) {
                                 case "org/lwjgl/opengl/GL11.glViewport(IIII)V" -> {
                                     if (panorama) panorama = false;
-                                    else owner = "org/lwjglx/opengl/GL11Compat";
+                                    else if (game) owner = "org/lwjglx/opengl/GL11Compat";
                                 }
-                                case "org/lwjgl/opengl/GL11.glFog(ILjava/nio/FloatBuffer;)V",
+                                case "org/lwjgl/opengl/GL11.glLoadMatrix(Ljava/nio/FloatBuffer;)V",
+                                     "org/lwjgl/opengl/GL11.glMultMatrix(Ljava/nio/FloatBuffer;)V" -> name += "f";
+                                case "org/lwjgl/opengl/GL11.glGetDouble(ILjava/nio/DoubleBuffer;)V" -> name += "v";
+                                case "org/lwjgl/opengl/GL11.glTexEnv(IILjava/nio/FloatBuffer;)V",
+                                     "org/lwjgl/opengl/GL11.glFog(ILjava/nio/FloatBuffer;)V",
                                      "org/lwjgl/opengl/GL11.glLight(IILjava/nio/FloatBuffer;)V",
                                      "org/lwjgl/opengl/GL11.glLightModel(ILjava/nio/FloatBuffer;)V",
                                      "org/lwjgl/opengl/GL11.glTexGen(IILjava/nio/FloatBuffer;)V",

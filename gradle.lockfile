@@ -23,6 +23,7 @@ com.paulscode:soundsystem:20120107=launchLibs,legacyRuntime
 commons-codec:commons-codec:1.23.0=launchLibs,legacyRuntime
 commons-io:commons-io:2.22.0=launchLibs,legacyRuntime
 io.github.llamalad7:mixinextras-common:0.5.5=compileClasspath,runtimeClasspath,shaded
+it.unimi.dsi:fastutil:8.5.12=compileClasspath,launchLibs,legacyRuntime,runtimeClasspath
 net.fabricmc:access-widener:2.1.0=compileClasspath,miteTools,runtimeClasspath,shaded
 net.fabricmc:mapping-io:0.9.2=compileClasspath,miteTools,runtimeClasspath,shaded
 net.fabricmc:tiny-remapper:0.15.0=compileClasspath,miteTools,runtimeClasspath,shaded

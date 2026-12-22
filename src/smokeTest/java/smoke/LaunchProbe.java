@@ -78,10 +78,12 @@ public final class LaunchProbe {
             if (Launch.knotLoader.getCodeSource().contains(rawJar)) {
                 throw new AssertionError("Unmapped game JAR leaked onto Knot's classpath");
             }
-            checkMixin("net.minecraft.Block", "net.xiaoyu233.fml.api.block.IBlock");
-            checkMixin("net.minecraft.Item", "net.xiaoyu233.fml.api.item.IItem");
+            if (FishLoader.hasMod("rusted_iron_core")) {
+                checkMixin("net.minecraft.CraftingManager", "net.xiaoyu233.fml.reload.transform.util.CraftingManagerInvoker");
+                checkMixin("net.minecraft.Block", "net.xiaoyu233.fml.api.block.IBlock");
+                checkMixin("net.minecraft.Item", "net.xiaoyu233.fml.api.item.IItem");
+            }
             checkAccessor("net.minecraft.EntityLivestock", "EntityLivestockAccessor");
-            checkAccessor("net.minecraft.CraftingManager", "CraftingManagerInvoker");
             load("net.minecraft.server.MinecraftServer");
             if (!FishLoader.isServer()) {
                 load("net.minecraft.client.main.Main");
@@ -92,9 +94,7 @@ public final class LaunchProbe {
             if (FishLoader.hasMod("fishloader_lifecycle_probe")) {
                 LoaderProbe.verify();
                 LifecycleProbe.verify(side);
-                RegistrationProbe.verify();
                 MultiBlockProbe.verify();
-                if (FishLoader.isServer()) RecipeProbe.verify();
             } else {
                 if (!FishLoader.hasMod("rusted_iron_core") || !FishLoader.hasEntrypoints("registry")) {
                     throw new AssertionError("RIC discovery failed");

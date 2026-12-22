@@ -9,8 +9,6 @@ import net.minecraft.ResourceLocation;
 import net.minecraft.ResourceManager;
 import net.minecraft.ResourcePack;
 import net.xiaoyu233.fml.FishLoader;
-import net.xiaoyu233.fml.reload.event.LanguageResourceReloadEvent;
-import net.xiaoyu233.fml.reload.event.MITEEvents;
 
 import java.io.BufferedReader;
 import java.io.FileNotFoundException;
@@ -30,13 +28,18 @@ public final class LanguageLoader {
         List<ResourcePack> fishloader$getPacks();
     }
 
+    @FunctionalInterface
+    public interface Listener {
+        void reload(Map<String, String> translations, String language);
+    }
+
     private LanguageLoader() {}
 
     public static void load(ResourceManager manager, List<String> languages, Map<String, String> translations) {
         translations.clear();
         List<ResourcePack> packs = manager instanceof PackSource source ? source.fishloader$getPacks() : List.of();
         for (String language : languages) {
-            MITEEvents.MITE_EVENT_BUS.post(new LanguageResourceReloadEvent(translations, language));
+            FishLoader.invokeEntrypoints("languageReload", Listener.class, listener -> listener.reload(translations, language));
             if (packs.isEmpty()) {
                 // Custom managers may only expose the combined resource view.
                 loadCombined(manager, language, translations);

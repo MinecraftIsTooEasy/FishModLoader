@@ -72,6 +72,7 @@ public final class RicProbe implements Runnable {
         bus.unregister(late);
         bus.unregister(early);
         bus.unregister(events);
+        LegacyApiProbe.verify();
     }
 
     private static void replaceRecipe(CraftingRecipeRegisterEvent event) {

@@ -18,8 +18,13 @@ public class LaunchClassBlocker {
         // These types reference transformed game classes and must share their loader.
         loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.util.");
         loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.utils.");
+        // RIC supplies these legacy packages from its mod JAR.
         loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.event.");
         loader.whitelistClassPrefix("net.xiaoyu233.fml.api.");
+        loader.whitelistClassPrefix("net.xiaoyu233.fml.Translations");
+        loader.whitelistClassPrefix("net.xiaoyu233.fml.util.Utils");
+        loader.whitelistClassPrefix("net.xiaoyu233.fml.util.IdUtil");
+        loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.transform.StringTranslateAccessor");
 
         // Only accessor interfaces are loadable mixins. Static invokers need Knot's proxy transformation.
         for (String accessor : new String[]{"BlockAccessor", "CraftingManagerInvoker", "EntityHumanTrans",

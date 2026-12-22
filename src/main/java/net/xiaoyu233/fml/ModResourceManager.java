@@ -13,6 +13,15 @@ public class ModResourceManager {
     /** @deprecated Mod IDs are registered automatically. Use {@link #getNamespaces()} for lookup. */
     @Deprecated(since = "4.0.0")
     public static final Set<String> namespaces = new CopyOnWriteArraySet<>(List.of("minecraft", Constants.MOD_ID));
+    // These used to be public mutable fields. All resource domains now support JSON.
+    @Deprecated public static final Set<String> resourceDomains = namespaces;
+    @Deprecated public static final Set<String> jsonNamespaces = namespaces;
+
+    @Deprecated
+    public static Set<String> getResourceDomains() {
+        return namespaces;
+    }
+
     private static List<ModContainer> sources = List.of();
 
     static void initialize(List<? extends ModContainer> mods) {

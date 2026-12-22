@@ -18,6 +18,7 @@ public class Configs {
     @Deprecated(since = "4.0.0")
     public static class Fix {
         public static final FieldReference<Boolean> TNT_FIX = LoaderConfig.TNT_FIX.entry.configRef;
+        @Deprecated public static final FieldReference<Boolean> TNTFix = TNT_FIX;
     }
 
     @Deprecated(since = "4.0.0")
@@ -34,6 +35,7 @@ public class Configs {
     public static class Debug {
         public static final FieldReference<Boolean> DEBUG = LoaderConfig.DEBUG.entry.configRef;
         public static final FieldReference<Boolean> DEV_ENV = LoaderConfig.DEV_ENV.entry.configRef;
+        @Deprecated public static final FieldReference<Boolean> DEVENV = DEV_ENV;
         public static final FieldReference<Boolean> PRINT_CLASSLOAD_INFO = LoaderConfig.PRINT_CLASSLOAD_INFO.entry.configRef;
         public static final FieldReference<Boolean> PRINT_ENTITY_DAMAGE_INFO = LoaderConfig.PRINT_ENTITY_DAMAGE_INFO.entry.configRef;
 

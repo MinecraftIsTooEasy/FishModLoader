@@ -337,8 +337,9 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 		if (input == null) input = getPostMixinClassByteArray(name, source);
 		if (input == null) return null;
 		// Keep the original LWJGL descriptors available to Mixin injection points.
-		if (lwjgl3 && (name.startsWith("net.minecraft.") || name.startsWith("paulscode.sound.")
-				|| name.equals(Lwjgl3Transformer.GL_HELPER))) {
+		if (lwjgl3 && !name.startsWith("org.lwjgl.") && !name.startsWith("org.lwjglx.")
+				&& !name.startsWith("org.objectweb.asm.") && !name.startsWith("org.spongepowered.asm.")
+				&& !name.startsWith("net.xiaoyu233.fml.classloading.")) {
 			input = Lwjgl3Transformer.transform(input);
 		} else if (dedicatedServer && name.equals(Lwjgl3Transformer.CLIENT_CLASS)) {
 			input = Lwjgl3Transformer.transformServerClientClass(input);

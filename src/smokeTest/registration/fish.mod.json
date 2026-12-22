@@ -5,6 +5,6 @@
   "depends": { "fishloader_lifecycle_probe": "*" },
   "entrypoints": {
     "main": ["smoke.RegistrationSmoke"],
-    "registry": ["smoke.RegistrationSmoke"]
+    "probe_registry": ["smoke.RegistrationSmoke"]
   }
 }

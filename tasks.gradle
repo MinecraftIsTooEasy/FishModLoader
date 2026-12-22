@@ -277,10 +277,11 @@ tasks.register('smokeRegistration', JavaExec) {
     def classes = sourceSets.smokeTest.output.classesDirs.singleFile
     def metadata = file('src/smokeTest/registration')
     classpath = files(shadowJar.archiveFile, probe, sourceSets.smokeTest.output, runConfig.localJar, launchLibraries)
-    mainClass = 'smoke.RegistrationSmoke'
+    onlyIf { project.hasProperty('ricJar') }
+    mainClass = 'smoke.RegistrationLauncher'
     systemProperty 'java.awt.headless', 'true'
     systemProperty 'minecraft.path', runConfig.localJar.absolutePath
-    systemProperty 'fabric.addMods', files(probe, 'src/smokeTest/lifecycle').asPath
+    systemProperty 'fabric.addMods', files(probe, 'src/smokeTest/lifecycle', project.findProperty('ricJar')).asPath
     doFirst {
         copy {
             from(classes) { include 'smoke/RegistrationSmoke*.class' }

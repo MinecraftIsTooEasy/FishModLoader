@@ -1,5 +1,16 @@
 # FishLoader
 
+### v4.0.3-SNAPSHOT（开发中）
+
+* 恢复旧版资源域和配置字段的别名，旧字段与现有配置共享状态。
+* 恢复 AbstractMod、SystemProperties、ModRemapper 等历史类型。仅恢复旧声明不会自动发现缺少模组元数据的模组。
+* RIC 1.7.0 提供旧版 Utils、Translations、事件 getter、注册方法和访问器。已发布的 FishLoader 4.0.2 也可以加载这部分 RIC 接口。
+
+### v4.0.2
+
+* 游戏内容 API 和事件 API 已迁移到 RustedIronCore 1.7.0，原包名不变。使用这些 API 的模组需要添加 RIC 编译依赖，并在 `fish.mod.json` 的 `depends` 中声明 `"rusted_iron_core": ">=1.7.0"`。
+* 加载器可以独立启动。安装 RIC 后由 RIC 提供物品、方块、实体、配方等注册事件及相关 Mixin。
+
 ### v4.0.1
 
 适用于 **MITE 196**，需要 **Java 25**。沿用 4.0.0 的配置文件、存档格式和联机登录协议。

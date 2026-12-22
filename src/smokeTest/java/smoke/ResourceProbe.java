@@ -1,6 +1,5 @@
 package smoke;
 
-import com.google.common.eventbus.Subscribe;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.ChatAllowedCharacters;
 import net.minecraft.DefaultResourcePack;
@@ -20,8 +19,6 @@ import net.xiaoyu233.fml.config.ModConfig;
 import net.xiaoyu233.fml.config.ValueCodec;
 import net.xiaoyu233.fml.relaunch.Bootstrap;
 import net.xiaoyu233.fml.relaunch.ModEntrypoints;
-import net.xiaoyu233.fml.reload.event.LanguageResourceReloadEvent;
-import net.xiaoyu233.fml.reload.event.MITEEvents;
 import net.xiaoyu233.fml.reload.utils.LanguageLoader;
 
 import java.io.ByteArrayInputStream;
@@ -37,7 +34,7 @@ import java.util.Set;
 
 public final class ResourceProbe implements ModInitializer {
     private static int loaded;
-    private final List<String> events = new ArrayList<>();
+    private static final List<String> events = new ArrayList<>();
 
     public static void main(String[] args) throws Exception {
         Bootstrap.launch("smoke.ResourceProbe$Target", args, false);
@@ -59,9 +56,8 @@ public final class ResourceProbe implements ModInitializer {
         ModResourceManager.addResourcePackDomain("manual");
     }
 
-    @Subscribe
-    public void reload(LanguageResourceReloadEvent event) {
-        events.add(event.languageKey());
+    public static void reload(java.util.Map<String, String> translations, String language) {
+        events.add(language);
     }
 
     public static final class Target {
@@ -71,8 +67,6 @@ public final class ResourceProbe implements ModInitializer {
             if (!domains.containsAll(List.of("minecraft", "fishloader", "test_assets", "manual"))
                     || domains.contains("fishmodloader") || domains.contains("test_alias")
                     || !FishLoader.hasMod("fishmodloader")) throw new AssertionError(domains);
-            var listener = new ResourceProbe();
-            MITEEvents.MITE_EVENT_BUS.register(listener);
             var serializer = new MetadataSerializer();
             serializer.registerMetadataSectionType(new TextureMetadataSectionSerializer(), TextureMetadataSection.class);
             var manager = new SimpleReloadableResourceManager(serializer);
@@ -110,8 +104,8 @@ public final class ResourceProbe implements ModInitializer {
                 }
                 if (player.open != 0) throw new AssertionError("Language streams leaked");
             }
-            if (!listener.events.equals(List.of("en_US", "zh_CN", "en_US", "en_US", "zh_CN", "en_US", "en_US"))) {
-                throw new AssertionError(listener.events);
+            if (!events.equals(List.of("en_US", "zh_CN", "en_US", "en_US", "zh_CN", "en_US", "en_US"))) {
+                throw new AssertionError(events);
             }
             checkFontMapping();
             checkReachNames();

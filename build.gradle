@@ -9,6 +9,10 @@ plugins {
 sourceSets {
     bootstrap
     lwjgl3
+    lwjglCheck {
+        compileClasspath += sourceSets.main.runtimeClasspath
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.lwjgl3.runtimeClasspath
+    }
 }
 
 tasks.named('compileBootstrapJava', JavaCompile) {
@@ -214,6 +218,9 @@ dependencies {
     //---------------------------------//
     // MITE's SimpleResource closes metadata readers through Commons IO.
     launchLibs libs.commonsIo
+    // Older mods use FastUtil directly on the shared game classpath.
+    launchLibs libs.fastutil
+    implementation libs.fastutil
     launchLibs libs.joptSimple
     launchLibs libs.icu4j
     // The bundled loader supplies these libraries for both Mojang dependencies.
@@ -328,3 +335,23 @@ apply from: 'tasks.gradle'
 apply from: 'gradle/runtime-metadata.gradle'
 apply from: 'publishing.gradle'
 apply from: 'reproducibility.gradle'
+
+tasks.register('scanLwjglCompatibility', JavaExec) {
+    group = 'verification'
+    description = 'Check transformed LWJGL calls in mod jars (-PmodsDir=...).'
+    classpath = sourceSets.lwjglCheck.runtimeClasspath
+    mainClass = 'compat.LwjglScan'
+    args file(providers.gradleProperty('modsDir').getOrElse('run/mods'))
+}
+
+dependencies {
+    lwjglCheckCompileOnly(libs.lwjgl) { transitive = false }
+    lwjglCheckCompileOnly(libs.lwjglUtil) { transitive = false }
+}
+
+tasks.register('checkLegacyInput', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.lwjglCheck.runtimeClasspath
+    mainClass = 'compat.BridgeCheck'
+}
+tasks.named('check') { dependsOn 'checkLegacyInput' }

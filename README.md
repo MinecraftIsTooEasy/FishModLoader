@@ -15,9 +15,16 @@ The default uses a staged sibling `../mite-mappings/build/distributions`
 when available, otherwise ModdedMITE public. Until numeric mappings are
 published, follow the bootstrap steps in the mite-mappings README.
 
-## Launching 4.0.1
+## Game APIs in 4.0.2
 
-This checkout builds `org.moddedmite:fishloader:4.0.1`. The original public
+Mods using `net.xiaoyu233.fml.api` or `net.xiaoyu233.fml.reload.event` need
+RustedIronCore 1.7.0 or later at compile time and runtime. Keep the existing
+imports and add `"rusted_iron_core": ">=1.7.0"` to `depends` in `fish.mod.json`.
+Run the integration tests with `bash gradlew smokeClient smokeServer smokeRegistration -PricJar=/path/to/ric.jar`.
+
+## Launching 4.0.2
+
+This checkout builds `org.moddedmite:fishloader:4.0.3-SNAPSHOT`. The published release is `org.moddedmite:fishloader:4.0.2`. The original public
 release uses `org.moddedmite:FishLoader:4.0.1`. Keep the two file repositories
 separate on case-insensitive filesystems and use the matching client bridge.
 
@@ -27,7 +34,7 @@ task delegates to `runClient`. The old JVM switch is optional and setting
 it to false does not enable LWJGL 2.
 
 Third-party launchers should remove LWJGL 2, JInput and their natives.
-Install the matching `fishloader-4.0.1-lwjgl3.jar` on the client together
+Install the matching `fishloader-4.0.2-lwjgl3.jar` on the client together
 with the graphics modules and host natives below. Supply
 `--enable-native-access=ALL-UNNAMED` and, on macOS, `-XstartOnFirstThread`
 and `-Djava.awt.headless=true`. The loader transforms the original game
@@ -114,7 +121,7 @@ The client probe reads the bridge coordinate from the loader, checks the sources
 and links the LWJGL 3 and SDL3 classes without opening a window. The server probe
 checks that the graphics dependencies stay off its classpath.
 
-### Rehearse and publish FishLoader 4.0.1
+### Rehearse and publish FishLoader 4.0.2
 
 Use JDK 25, Python 3 and Maven 3.9 for a local rehearsal. The first command
 stages the main JAR, client bridge, both source JARs and POM. The second tests
@@ -123,13 +130,13 @@ The last command leaves a Maven repository for a consumer build.
 
 ```sh
 sh gradlew verifyChecksums
-python3 -B .github/scripts/test_publication.py 4.0.1
-python3 -B .github/scripts/publish.py 4.0.1 --local-repository build/rehearsal
+python3 -B .github/scripts/test_publication.py 4.0.2
+python3 -B .github/scripts/publish.py 4.0.2 --local-repository build/rehearsal
 ```
 
 For a release, configure the GitHub environment `maven-release` with required
 reviewers and the environment secrets `MAVEN_USERNAME` and `MAVEN_PASSWORD`.
-Create tag `v4.0.1` on a commit merged into `master`. Manually run
+Create tag `v4.0.2` on a commit merged into `master`. Manually run
 [Publish FishLoader to Maven](.github/workflows/release.yml) on that tag.
 CI verifies the Linux candidate and passes its manifest digest to the publish
 job. After approval the job checks the tag and digest, deploys the tested files

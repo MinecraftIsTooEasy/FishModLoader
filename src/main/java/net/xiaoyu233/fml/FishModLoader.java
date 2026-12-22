@@ -97,6 +97,10 @@ public class FishModLoader {
       return FishLoader.hasMod(modid);
    }
 
+   public static boolean isAllowsClientMods() {
+      return net.xiaoyu233.fml.config.LoaderConfig.ALLOW_CLIENT_MODS.get();
+   }
+
    public static boolean isServer() {
       return FishLoader.isServer();
    }

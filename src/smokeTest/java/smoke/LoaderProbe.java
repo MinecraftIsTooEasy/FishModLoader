@@ -7,7 +7,6 @@ import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.LifecyclePhase;
 import net.xiaoyu233.fml.mixin.service.MixinService;
 import net.xiaoyu233.fml.relaunch.Launch;
-import net.xiaoyu233.fml.reload.event.MITEEvents;
 import net.xiaoyu233.fml.reload.utils.LoginPayload;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.FieldNode;
@@ -54,6 +53,14 @@ public final class LoaderProbe implements PreLaunchEntrypoint {
     }
 
     static void verify() throws Exception {
+        var domains = net.xiaoyu233.fml.ModResourceManager.getNamespaces();
+        if (domains != net.xiaoyu233.fml.ModResourceManager.resourceDomains
+                || domains != net.xiaoyu233.fml.ModResourceManager.jsonNamespaces
+                || domains != net.xiaoyu233.fml.ModResourceManager.getResourceDomains()
+                || net.xiaoyu233.fml.config.Configs.Debug.DEVENV != net.xiaoyu233.fml.config.Configs.Debug.DEV_ENV
+                || net.xiaoyu233.fml.config.Configs.Fix.TNTFix != net.xiaoyu233.fml.config.Configs.Fix.TNT_FIX) {
+            throw new AssertionError("Legacy fields must share loader state");
+        }
         var knot = Launch.knotLoader;
         ClassLoader game = knot.getClassLoader();
         ClassLoader parent = FishLoader.class.getClassLoader();
@@ -62,7 +69,7 @@ public final class LoaderProbe implements PreLaunchEntrypoint {
         }
         checkLoader(parent, Launch.class, MixinService.class, MixinEnvironment.class, ClassTinkerers.class,
                 PreLaunchEntrypoint.class, FieldNode.class);
-        checkLoader(game, LoaderProbe.class, LoginPayload.class, MITEEvents.class, net.xiaoyu233.fml.api.block.IBlock.class);
+        checkLoader(game, LoaderProbe.class, LoginPayload.class);
 
         if (FishLoader.getModsMap() != FishLoader.getModsMap()) throw new AssertionError("Mod snapshot rebuilt");
         var provider = org.spongepowered.asm.service.MixinService.getService().getBytecodeProvider();

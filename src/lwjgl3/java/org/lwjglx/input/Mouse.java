@@ -15,15 +15,31 @@ public final class Mouse {
     private static final ArrayDeque<Event> events = new ArrayDeque<>();
     private static final boolean[] pressed = new boolean[16];
     private static Event current = new Event(0, 0, -1, false, 0);
-    private static int x, y;
+    private static int x, y, pendingWheel;
     private static float dx, dy, wheel;
 
     private Mouse() {}
+
+    public static int getButtonCount() { return pressed.length; }
+    public static String getButtonName(int button) {
+        return button >= 0 && button < pressed.length ? "BUTTON" + button : null;
+    }
+    public static int getButtonIndex(String name) {
+        for (int i = 0; i < pressed.length; i++) {
+            if (getButtonName(i).equals(name)) return i;
+        }
+        return -1;
+    }
 
     public static int getX() { return x; }
     public static int getY() { return y; }
     public static int getDX() { int delta = (int) dx; dx -= delta; return delta; }
     public static int getDY() { int delta = (int) dy; dy -= delta; return delta; }
+    public static int getDWheel() {
+        int delta = pendingWheel;
+        pendingWheel = 0;
+        return delta;
+    }
     public static int getEventX() { return current.x; }
     public static int getEventY() { return current.y; }
     public static int getEventDWheel() { return current.wheel; }
@@ -78,6 +94,7 @@ public final class Mouse {
                 wheel += event.wheel().y() * (event.wheel().direction() == SDL_MOUSEWHEEL_FLIPPED ? -120 : 120);
                 scroll = (int) wheel;
                 wheel -= scroll;
+                pendingWheel += scroll;
             }
             default -> { return; }
         }
@@ -89,5 +106,6 @@ public final class Mouse {
         Arrays.fill(pressed, false);
         events.clear();
         dx = dy = wheel = 0;
+        pendingWheel = 0;
     }
 }

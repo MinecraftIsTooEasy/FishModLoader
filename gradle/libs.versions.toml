@@ -8,6 +8,7 @@ codecwav = "20101023"
 codecjorbis = "20101023"
 commonsCodec = "1.23.0"
 commonsIo = "2.22.0"
+fastutil = "8.5.12"
 commonsLang3 = "3.22.0"
 gson = "2.15.0"
 guava = "33.8.0-jre"
@@ -44,6 +45,7 @@ bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bcprov" }
 codecjorbis = { module = "com.paulscode:codecjorbis", version.ref = "codecjorbis" }
 codecwav = { module = "com.paulscode:codecwav", version.ref = "codecwav" }
 commonsCodec = { module = "commons-codec:commons-codec", version.ref = "commonsCodec" }
+fastutil = { module = "it.unimi.dsi:fastutil", version.ref = "fastutil" }
 commonsIo = { module = "commons-io:commons-io", version.ref = "commonsIo" }
 commonsLang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commonsLang3" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
