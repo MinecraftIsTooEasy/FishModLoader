@@ -38,6 +38,7 @@ public final class Scenario {
         switch (step) {
             case 1 -> {
                 World world = player.worldObj;
+                BlockIdProbe.verify(world);
                 baseX = (int)Math.floor(player.posX / 16) * 16;
                 baseZ = (int)Math.floor(player.posZ / 16) * 16;
                 // A checkerboard straddles both X and Z chunk boundaries at 16.

@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import worldprobe.BlockIdProbe;
 import worldprobe.Scenario;
 import worldprobe.WorldProfile;
 import org.lwjglx.graphics.FrameMetrics;
@@ -109,6 +110,7 @@ public class WorldProbe {
         }
         if (probeFrames >= 120) {
             if (FrameMetrics.ENABLED && step == 0 && (probeFrames < WorldProfile.WARMUP || WorldProfile.sample())) return;
+            if (step == 0) BlockIdProbe.verify(mc.theWorld);
             if (step < 4 && !(FrameMetrics.ENABLED && WorldProfile.TERRAIN_ONLY)) {
                 probeFrames = 0;
                 Scenario.requested = step + 1;
