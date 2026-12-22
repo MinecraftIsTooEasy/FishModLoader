@@ -36,6 +36,15 @@ returns `net.minecraft.util.Formatting` in a Yarn development run. Method and
 field descriptors must use the source namespace. Production uses the embedded
 MCP mappings and does not require a separate Yarn artifact.
 
+## Access wideners
+
+In development, Fish Loom remaps the built-in and dependency wideners to
+Yarn and FishLoader accepts `named` rules. In production the loader combines
+`intermediary` rules with legacy Fish rules labeled `named`. Both production
+formats must already contain MCP names. The loader normalizes the header
+before merging the rules. The original published 4.0.0 release requires
+the legacy header.
+
 ## Testing the Maven publication
 
 The publication attaches `org.moddedmite:FishLoader:<version>:lwjgl3` and

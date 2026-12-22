@@ -26,8 +26,8 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 
-import java.io.BufferedReader;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -156,12 +156,22 @@ public final class FishLoader {
          Path path = modContainer.findPath(fileName).orElseThrow(() -> new RuntimeException(
                  "Missing accessWidener file " + fileName + " from mod " + modMetadata.getId()));
 
-         try (BufferedReader reader = Files.newBufferedReader(path)) {
-            accessWidenerReader.read(reader, "named");
+         try {
+            readAccessWidener(accessWidenerReader, Files.readString(path), RUNTIME_NAMESPACE);
          } catch (Exception e) {
-            throw new RuntimeException("Failed to read accessWidener file from mod " + modMetadata.getId(), e);
+            throw new RuntimeException("Failed to read " + fileName + " from mod " + modMetadata.getId()
+                    + " in " + RUNTIME_NAMESPACE.id() + " namespace", e);
          }
       }
+   }
+
+   static void readAccessWidener(AccessWidenerReader reader, String content, RuntimeNamespace namespace) {
+      // Older Fish mods use a named header for MCP rules. Normalize only the header
+      // so legacy and current files can be merged into the same AccessWidener.
+      if (namespace == RuntimeNamespace.INTERMEDIARY) {
+         content = content.replaceFirst("\\A(accessWidener[ \\t]+v[12][ \\t]+)named(?=\\s|$)", "$1intermediary");
+      }
+      reader.read(content.getBytes(StandardCharsets.UTF_8), namespace.id());
    }
 
    public static ImmutableMap<String, ModContainerImpl> getModsMap() {

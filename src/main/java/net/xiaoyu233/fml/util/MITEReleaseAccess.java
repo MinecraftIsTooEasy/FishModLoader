@@ -8,7 +8,12 @@ public class MITEReleaseAccess {
     public static final int[] normal_releases = new int[]{153, 155, 156, 157, 162, 163, 167, 168, 171, 173, 174, 179, 180, 181, 183, 186, 187, 190, 191, 194, 195};
 
     static {
-        try (var input = MITEReleaseAccess.class.getResourceAsStream("/net/minecraft/Minecraft.class")) {
+        var loader = MITEReleaseAccess.class.getClassLoader();
+        var resource = loader.getResource("net/minecraft/Minecraft.class");
+        if (resource == null) resource = loader.getResource("net/minecraft/client/MinecraftClient.class");
+        if (resource == null) resource = loader.getResource("atv.class");
+        if (resource == null) throw new IllegalStateException("Missing MITE game class for release detection");
+        try (var input = resource.openStream()) {
             miteRelease = MITEReleaseReader.read(input);
         } catch (IOException e) {
             throw new RuntimeException(e);
