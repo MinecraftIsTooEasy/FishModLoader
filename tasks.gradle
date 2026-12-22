@@ -215,7 +215,7 @@ def checkRendererModes = tasks.register('checkRendererModes', JavaExec) {
 }
 tasks.named('check') { dependsOn checkRendererModes }
 
-['runVulkanPreview', 'testVulkanWindow', 'testVulkanFallback', 'testVulkanPartialFallback'].each { name ->
+['runVulkanPreview', 'testVulkanWindow', 'testVulkanGeometry', 'testVulkanFallback', 'testVulkanPartialFallback'].each { name ->
     tasks.register(name, JavaExec) {
         group = name == 'runVulkanPreview' ? 'fishloader' : 'verification'
         description = name == 'runVulkanPreview' ? 'Show the Vulkan 1.4 triangle until the window closes.' :
@@ -229,6 +229,7 @@ tasks.named('check') { dependsOn checkRendererModes }
             args 'partial'
         }
         mainClass = fallback ? 'org.lwjglx.opengl.VulkanFallbackProbe' : 'org.lwjglx.opengl.VulkanWindowProbe'
+        if (name == 'testVulkanGeometry') mainClass = 'org.lwjglx.opengl.GeometryProbe'
         if (name == 'runVulkanPreview') args 'preview'
         if (name == 'testVulkanWindow') {
             args layout.buildDirectory.file('reports/vulkan/triangle.png').get().asFile

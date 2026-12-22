@@ -11,7 +11,8 @@ import static org.lwjglx.vulkan.VulkanContext.check;
 /** All resources bound to a particular surface extent. Rebuilt only at a frame boundary. */
 final class Swapchain implements AutoCloseable {
     private final VulkanContext vk;
-    private final TrianglePipeline pipeline;
+    private final GraphicsPipeline pipeline;
+    private final java.util.Map<LegacyScene.Style, GraphicsPipeline> pipelines = new java.util.HashMap<>();
     private long handle;
     private long[] images, views, ready;
     private int width, height, format;
@@ -21,7 +22,7 @@ final class Swapchain implements AutoCloseable {
 
     Swapchain(VulkanContext vk) {
         this.vk = vk;
-        this.pipeline = new TrianglePipeline(vk.device);
+        this.pipeline = new GraphicsPipeline(vk.device);
     }
 
     boolean create(int pixelWidth, int pixelHeight, boolean vsync) {
@@ -72,7 +73,7 @@ final class Swapchain implements AutoCloseable {
                 check(vkCreateSemaphore(vk.device, semaphore, null, out), "Create presentation semaphore");
                 ready[i] = out.get(0);
             }
-            pipeline.create(format);
+            pipeline.create(format, null);
             for (var frame : frames) frame.create(vk);
             System.out.println("FishLoader Vulkan swapchain " + width + "x" + height + ", images=" + images.length
                     + ", presentMode=" + presentMode + ", format=" + format);
@@ -111,7 +112,7 @@ final class Swapchain implements AutoCloseable {
     }
 
     /** False requests recreation on the next non-minimized frame. */
-    boolean draw(Readback capture) {
+    boolean draw(Readback capture, LegacyScene scene) {
         if (capture != null && !canRead) throw new IllegalStateException("Surface does not support image readback");
         try (var stack = MemoryStack.stackPush()) {
             Frame frame = frames[current];
@@ -122,7 +123,28 @@ final class Swapchain implements AutoCloseable {
             if (acquired != VK_SUBOPTIMAL_KHR) check(acquired, "Acquire image");
             int i = index.get(0);
             frame.begin(vk, images[i]);
-            pipeline.draw(frame.cmd, views[i], width, height);
+            if (scene == null) {
+                GraphicsPipeline.begin(frame.cmd, views[i], width, height, new org.joml.Vector4f(.01f,.02f,.04f,1), false);
+                pipeline.draw(frame.cmd, width, height, null, 0, 0, 0);
+            } else {
+                frame.geometry.prepare(scene);
+                GraphicsPipeline.begin(frame.cmd, views[i], width, height, scene.clear, false);
+                int offset = 0;
+                for (var draw : scene.draws) {
+                    var selected = pipelines.computeIfAbsent(draw.style(), style -> {
+                        var created = new GraphicsPipeline(vk.device);
+                        try { created.create(format, style); }
+                        catch (Throwable failure) { created.close(); throw failure; }
+                        return created;
+                    });
+                    var mesh = draw.mesh();
+                    boolean dynamic = mesh.dynamic != null;
+                    selected.draw(frame.cmd, width, height, draw, dynamic ? frame.geometry.dynamic() : mesh.fixed.buffer,
+                            dynamic ? offset : 0, frame.geometry.indices());
+                    if (dynamic) offset += mesh.dynamic.length;
+                }
+            }
+            vkCmdEndRendering(frame.cmd);
             if (capture != null) capture.record(vk, frame.cmd, images[i], width, height, format);
             frame.submit(vk, images[i], ready[i], capture != null);
             current = (current + 1) % frames.length;
@@ -143,6 +165,7 @@ final class Swapchain implements AutoCloseable {
         // Only teardown/recreation waits for both the graphics and present queues.
         if (handle != 0) vkDeviceWaitIdle(vk.device);
         for (var frame : frames) frame.destroy(vk);
+        pipelines.values().forEach(GraphicsPipeline::close);
         pipeline.close();
         if (ready != null) for (long semaphore : ready) if (semaphore != 0) vkDestroySemaphore(vk.device, semaphore, null);
         if (views != null) for (long view : views) if (view != 0) vkDestroyImageView(vk.device, view, null);

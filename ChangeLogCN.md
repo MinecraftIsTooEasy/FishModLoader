@@ -4,6 +4,7 @@
 
 - 将 OpenGL 上下文管理与 SDL3 窗口管理分离，默认继续使用 OpenGL。
 - 新增独立的 Vulkan 1.4 三角形演示，运行 `bash gradlew runVulkanPreview` 可查看。支持窗口缩放、全屏和垂直同步切换。
+- Vulkan 兼容层支持矩阵栈、MITE 分段顶点数组、四边形索引、显示列表录制和 GPU 缓冲复用。运行 `bash gradlew testVulkanGeometry` 可验证。
 - 新增客户端参数 `-Dfish.renderer=opengl|auto|vulkan`。游戏渲染目前仍需 OpenGL，`auto` 会使用 OpenGL，强制选择 `vulkan` 会提示使用独立演示。
 - 运行时清单新增可选的 `vulkan` 依赖列表。原有 OpenGL 客户端和独立服务端的运行库保持不变。
 

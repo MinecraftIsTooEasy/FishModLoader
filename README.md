@@ -16,6 +16,7 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 | `bash gradlew testLwjgl3Window` | Exercise window creation, fullscreen, framebuffer, input, audio and recreation on a desktop |
 | `bash gradlew runVulkanPreview` | Show a standalone Vulkan 1.4 triangle until the window closes |
 | `bash gradlew testVulkanWindow` | Verify GPU pixels, resizing, fullscreen, VSync changes and window recreation on a Vulkan 1.4 desktop |
+| `bash gradlew testVulkanGeometry` | Verify MITE-style vertex arrays, matrix transforms, indexed quads and GPU display-list reuse |
 | `bash gradlew testVulkanFallback testVulkanPartialFallback` | Check OpenGL fallback with missing Vulkan bindings and missing VMA on a Vulkan-capable desktop |
 
 ## Client renderer

@@ -10,6 +10,15 @@ import static org.lwjgl.sdl.SDLVideo.*;
 public final class VulkanRenderer implements Renderer {
     private VulkanContext vk;
     private Swapchain chain;
+    private LegacyScene scene;
+
+    public void beginLegacy() {
+        if (!isCurrent() || scene != null) throw new IllegalStateException("Invalid legacy session");
+        scene = new LegacyScene(vk);
+        LegacyGL.attach(scene);
+    }
+
+    public int staticUploads() { return scene.uploads; }
     private Thread owner;
     private long window;
     private boolean vsync = true, rebuild;
@@ -61,12 +70,17 @@ public final class VulkanRenderer implements Renderer {
 
     private void render(Readback readback) {
         if (!isCurrent()) throw new IllegalStateException("Vulkan window belongs to another thread");
+        try { presentScene(readback); }
+        finally { if (scene != null) scene.draws.clear(); }
+    }
+
+    private void presentScene(Readback readback) {
         if ((SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) != 0) {
             rebuild = true;
             return;
         }
         if (rebuild && !recreate()) return;
-        rebuild = !chain.draw(readback);
+        rebuild = !chain.draw(readback, scene);
     }
 
     /** Packed 8-bit pixels in surface order, top row first. */
@@ -87,6 +101,11 @@ public final class VulkanRenderer implements Renderer {
         owner = null;
         if (chain != null) chain.close();
         chain = null;
+        if (scene != null) {
+            LegacyGL.detach();
+            scene.close();
+            scene = null;
+        }
         if (vk != null) vk.close();
         vk = null;
         window = 0;
