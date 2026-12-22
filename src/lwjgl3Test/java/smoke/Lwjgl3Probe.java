@@ -30,7 +30,7 @@ public final class Lwjgl3Probe {
         }
         verifyJar(new File(args[0]), "net/minecraft/");
         if (panoramaCalls != 1 || windowCalls != 8 || screenshotWidths != 2 || screenshotHeights != 2) {
-            throw new AssertionError("Unexpected R196 viewport or screenshot call sites: "
+            throw new AssertionError("Unexpected MITE 196 viewport or screenshot call sites: "
                     + panoramaCalls + "/" + windowCalls + "/" + screenshotWidths + "/" + screenshotHeights);
         }
         var audio = Class.forName("paulscode.sound.libraries.LibraryLWJGLOpenAL", false, LOADER);

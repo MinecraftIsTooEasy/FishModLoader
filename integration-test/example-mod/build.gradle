@@ -16,11 +16,11 @@ repositories {
     exclusiveContent {
         forRepository {
             maven {
-                url = uri('../../build/test-maven')
+                url = uri('../../build/test-maven-lowercase')
                 metadataSources { mavenPom() }
             }
         }
-        filter { includeModule 'org.moddedmite', 'FishLoader' }
+        filter { includeModule 'org.moddedmite', 'fishloader' }
     }
     exclusiveContent {
         forRepository {
@@ -45,8 +45,8 @@ configurations {
 
 def namedGame = tasks.named('prepareMite').flatMap { it.outputJar }
 dependencies {
-    loader "org.moddedmite:FishLoader:$loaderVersion"
-    bridgeSources "org.moddedmite:FishLoader:${loaderVersion}:lwjgl3-sources"
+    loader "org.moddedmite:fishloader:$loaderVersion"
+    bridgeSources "org.moddedmite:fishloader:${loaderVersion}:lwjgl3-sources"
     miteInstaller variantOf(libs.miteInstaller) { artifactType('zip') }
     compileOnly files(tasks.named('applyAccessWidener').flatMap { it.outputJar })
     probeRuntimeOnly files(namedGame)
@@ -61,7 +61,7 @@ configurations.clientGraphics.defaultDependencies { deps ->
         assert runtime.capabilities.namedDevelopment && runtime.capabilities.intermediaryAccessWidener
         assert runtime.capabilities.headlessServer && runtime.graphics.backend == 'lwjgl3'
         assert runtime.graphics.windowSystem == 'sdl3'
-        assert runtime.lwjgl3.compatibility == "org.moddedmite:FishLoader:${loaderVersion}:lwjgl3"
+        assert runtime.lwjgl3.compatibility == "org.moddedmite:fishloader:${loaderVersion}:lwjgl3"
         deps.add(project.dependencies.create(runtime.lwjgl3.compatibility))
         runtime.lwjgl3.libraries.each { deps.add(project.dependencies.create(it)) }
     }

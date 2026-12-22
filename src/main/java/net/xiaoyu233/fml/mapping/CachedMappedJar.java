@@ -70,7 +70,7 @@ public class CachedMappedJar {
                     .putBytes(Hashing.sha256().hashBytes(tools.readAllBytes()).asBytes())
                     .putUnencodedChars(fingerprint).hash();
             String release = MITEReleaseReader.fromJar(jarSource);
-            Path mappedJar = cacheDir.resolve("MITE-" + release + "-" + key.toString().substring(0, 12) + ".jar");
+            Path mappedJar = cacheDir.resolve(release + "-" + key.toString().substring(0, 12) + ".jar");
             if (isUsable(mappedJar)) {
                 StartupProfiler.mappingCache(true);
                 LOGGER.info("Found mapped jar cache");

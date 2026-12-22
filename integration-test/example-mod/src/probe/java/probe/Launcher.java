@@ -19,7 +19,7 @@ public final class Launcher {
                 Bootstrap.launch(Target.class.getName(), args, false);
                 throw new AssertionError("Started a client without the LWJGL 3 bridge");
             } catch (IllegalStateException expected) {
-                if (!expected.getMessage().contains("FishLoader:" + args[1] + ":lwjgl3")) throw expected;
+                if (!expected.getMessage().contains("fishloader:" + args[1] + ":lwjgl3")) throw expected;
                 return;
             }
         }

@@ -41,6 +41,7 @@ org.lwjgl:lwjgl-openal:3.4.3=lwjgl3CompileClasspath,lwjgl3Natives,lwjgl3RuntimeC
 org.lwjgl:lwjgl-opengl:3.4.3=lwjgl3CompileClasspath,lwjgl3Natives,lwjgl3RuntimeClasspath
 org.lwjgl:lwjgl-sdl:3.4.3=lwjgl3CompileClasspath,lwjgl3Natives,lwjgl3RuntimeClasspath
 org.lwjgl:lwjgl:3.4.3=lwjgl3CompileClasspath,lwjgl3Natives,lwjgl3RuntimeClasspath
+org.moddedmite:intermediary:196=miteMappings
 org.moddedmite:mite-installer:1.6.4-R196=miteInstaller
 org.osgi:org.osgi.annotation.bundle:2.0.0=compileClasspath
 org.osgi:org.osgi.annotation.versioning:1.1.2=compileClasspath

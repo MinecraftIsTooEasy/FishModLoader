@@ -64,7 +64,7 @@ jobs:
           java-version: '25'
 
       # Keep the game and installer on this runner. Do not cache Gradle User Home.
-      - name: Verify R196, build FishLoader and run smoke tests
+      - name: Verify MITE 196, build FishLoader and run smoke tests
         id: build
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
@@ -76,11 +76,11 @@ jobs:
           workspace="$PWD"
           if [[ "$RUNNER_OS" == Windows ]]; then workspace=$(pwd -W); fi
           bash gradlew --no-daemon --stacktrace --continue \
-            -Dmaven.repo.local="$workspace/build/test-maven" publishToMavenLocal \
+            -Dmaven.repo.local="$workspace/build/test-maven-lowercase" publishToMavenLocal \
             verifyMite build shadowJar checkPublication checkLaunchClasspath checkMixins \
             smokeClient smokeLwjgl3 smokeServer smokeJarServer smokeDiscovery \
             smokeRegistration smokeResources smokeStorage smokeJavaCompatibility
-          jars=(build/libs/FishLoader-*-all.jar)
+          jars=(build/libs/fishloader-*-all.jar)
           if [[ ${#jars[@]} != 1 || ! -f ${jars[0]} || -L ${jars[0]} ]]; then
             echo "::error::Expected exactly one bundled FishLoader JAR"
             exit 1
@@ -155,8 +155,8 @@ jobs:
           VERSION: ${{ inputs.release-version }}
           BUNDLE: ${{ steps.build.outputs.jar }}
         run: |
-          base="FishLoader-$VERSION"
-          repo="build/test-maven/org/moddedmite/FishLoader/$VERSION"
+          base="fishloader-$VERSION"
+          repo="build/test-maven-lowercase/org/moddedmite/fishloader/$VERSION"
           cmp "$BUNDLE" "$repo/$base.jar"
           mkdir build/release
           cp "$repo/$base"{.jar,-sources.jar,-lwjgl3.jar,-lwjgl3-sources.jar,.pom} build/release/

@@ -2,10 +2,10 @@
 
 ### v4.0.1
 
-适用于 **MITE-196**，需要 **Java 25**。沿用 4.0.0 的配置文件、存档格式和联机登录协议。
+适用于 **MITE 196**，需要 **Java 25**。沿用 4.0.0 的配置文件、存档格式和联机登录协议。
 
 * 客户端默认使用 **LWJGL 3.4.3 和 SDL3**。直接运行 `bash gradlew runClient` 即可，旧命令 `runClientLwjgl3` 仍可用。独立服务端无需安装图形库和原生库。
-* 使用第三方启动器时，请移除 LWJGL 2、JInput 及其原生库，添加同版本的 `FishLoader-4.0.1-lwjgl3.jar`、运行时清单中的 LWJGL 3 模块及对应平台的原生库。旧的 `-Dfish.lwjgl3=true` 参数可以省略。直接调用 LWJGL 2 API 的模组需要适配。
+* 使用第三方启动器时，请移除 LWJGL 2、JInput 及其原生库，添加同版本的 `fishloader-4.0.1-lwjgl3.jar`、运行时清单中的 LWJGL 3 模块及对应平台的原生库。旧的 `-Dfish.lwjgl3=true` 参数可以省略。直接调用 LWJGL 2 API 的模组需要适配。
 * 支持 Fish Loom 的 Yarn 开发环境。新增 `FishLoader.getRuntimeNamespace()` 和 `FishLoader.getMappingResolver()`。正式模组继续使用 MCP 名称，玩家无需安装 Yarn。
 * 正式环境同时支持 `intermediary` 格式的 Access Widener 和旧版标记为 `named` 的 MCP 规则。新项目可通过 `fish.mod.json` 声明访问规则。
 * 修复 Yarn 环境下的 OpenGL 类定位、独立服务端初始化客户端静态字段以及与 RustedIronCore 内置 Glacier 的物品攻击距离注入冲突。
@@ -15,7 +15,7 @@
 
 ### v4.0.0
 
-FishModLoader 更名为 **FishLoader**。本版适用于 **MITE R196**，客户端和服务端均需 **Java 25 或更高版本**。原有配置文件名和联机登录协议保持不变。
+FishModLoader 更名为 **FishLoader**。本版适用于 **MITE 196**，客户端和服务端均需 **Java 25 或更高版本**。原有配置文件名和联机登录协议保持不变。
 * 新增可选的 **LWJGL 3 实验客户端**，可在搭载 Apple 芯片的 Mac 上原生运行，画面和截图均支持 Retina 分辨率。
 * 优化启动流程，重复启动时复用 `.fish/` 下的缓存。加载内嵌模组时不再向 `mods/` 写入额外文件。
 * 修复打开语言列表时可能发生的崩溃，以及使用中文资源包时生成工具攻击距离参考表可能失败的问题。

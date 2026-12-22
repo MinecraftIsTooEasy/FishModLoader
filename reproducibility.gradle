@@ -7,7 +7,7 @@ tasks.withType(AbstractArchiveTask).configureEach {
     reproducibleFileOrder = true
 }
 
-def base = "FishLoader-${project.version}".toString()
+def base = "fishloader-${project.version}".toString()
 def distribution = layout.buildDirectory.dir('distributions')
 def publicationFiles = [
         (base + '.jar'): tasks.named('shadowJar', Jar).flatMap { it.archiveFile },

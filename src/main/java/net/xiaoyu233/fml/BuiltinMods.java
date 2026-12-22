@@ -52,7 +52,7 @@ final class BuiltinMods {
                               .addContributor("Xy_Luce", Map.of("github", "https://github.com/ysesiq"))
                               .addContributor("Debris", Map.of("github", "https://github.com/de6ris"))
                               .addLicense("GPLv3")
-                              .addIcon(16, "assets/ui/icon/fabric_x16.png")
+                              .addIcon(256, "assets/fishloader/icon.png")
                               .addDependency(javaDep)
                               .accesswidener("fishmodloader.accesswidener")
                               .build()),

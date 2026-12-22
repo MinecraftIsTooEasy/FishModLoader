@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 
 public class ModResourceManager {
-    /** @deprecated Register through addResourcePackDomain. */
+    /** @deprecated Mod IDs are registered automatically. Use {@link #getNamespaces()} for lookup. */
     @Deprecated(since = "4.0.0")
     public static final Set<String> namespaces = new CopyOnWriteArraySet<>(List.of("minecraft", Constants.MOD_ID));
     private static List<ModContainer> sources = List.of();
@@ -18,15 +18,24 @@ public class ModResourceManager {
     static void initialize(List<? extends ModContainer> mods) {
         sources = List.copyOf(mods.stream().filter(mod -> !mod.getMetadata().getType().equals("builtin")
                 || mod.getMetadata().getId().equals(Constants.MOD_ID)).toList());
-        for (var mod : sources) addResourcePackDomain(mod.getMetadata().getId());
+        for (var mod : sources) registerNamespace(mod.getMetadata().getId());
     }
 
     public static List<ModContainer> resourceSources() {
         return sources;
     }
 
+    /**
+     * @deprecated FishLoader automatically registers the mod ID from {@code fish.mod.json}.
+     * Place resources under {@code assets/<modid>/}.
+     */
+    @Deprecated(since = "4.0.1")
     @Environment(EnvType.CLIENT)
     public static void addResourcePackDomain(String namespace) {
+        registerNamespace(namespace);
+    }
+
+    private static void registerNamespace(String namespace) {
         if (namespace == null || namespace.isBlank() || namespace.equals(".") || namespace.equals("..")
                 || namespace.contains("/") || namespace.contains("\\")) {
             throw new IllegalArgumentException("Invalid resource namespace " + namespace);

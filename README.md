@@ -1,8 +1,25 @@
 # FishLoader
 
-FishLoader is a Mixin-based mod loader for Minecraft 1.6.4-MITE R196. Version 4 requires Java 25.
+FishLoader is a Mixin-based mod loader for Minecraft 1.6.4-MITE 195 and 196. Version 4 requires Java 25.
+
+## Loader mappings
+
+`prepareLoaderMappings` extracts `mappings/mcp.tiny` from
+`org.moddedmite:intermediary:196:v2` and verifies the MCP snapshot before use.
+Both game preparation and the loader JAR use that file as `mappings.tiny`.
+Players need no external mapping download. The normalized intermediary layer
+is for Loom and omits some original MCP rows.
+
+Use `-PfishMappingsRepo=/path/to/repository` to select a Maven repository.
+The default uses a staged sibling `../mite-mappings/build/distributions`
+when available, otherwise ModdedMITE public. Until numeric mappings are
+published, follow the bootstrap steps in the mite-mappings README.
 
 ## Launching 4.0.1
+
+This checkout builds `org.moddedmite:fishloader:4.0.1`. The original public
+release uses `org.moddedmite:FishLoader:4.0.1`. Keep the two file repositories
+separate on case-insensitive filesystems and use the matching client bridge.
 
 Use JDK 25. Run `bash gradlew runClient` for the LWJGL 3 / SDL3 client or
 `bash gradlew runServer` for a headless server. The old `runClientLwjgl3`
@@ -10,7 +27,7 @@ task delegates to `runClient`. The old JVM switch is optional and setting
 it to false does not enable LWJGL 2.
 
 Third-party launchers should remove LWJGL 2, JInput and their natives.
-Install the matching `FishLoader-4.0.1-lwjgl3.jar` on the client together
+Install the matching `fishloader-4.0.1-lwjgl3.jar` on the client together
 with the graphics modules and host natives below. Supply
 `--enable-native-access=ALL-UNNAMED` and, on macOS, `-XstartOnFirstThread`
 and `-Djava.awt.headless=true`. The loader transforms the original game
@@ -24,7 +41,11 @@ The dedicated server needs only the base libraries, game and main loader.
 The build includes it in the loader JAR. Run `bash gradlew checkFishLoaderRuntimeMetadata`
 to verify the packaged descriptor against the locked dependencies and native artifacts.
 
-Schema 1 uses `MITE-196` as the game ID. The `named` column of the bundled
+Run `sh gradlew stageMiteInstaller` to stage the original verified installer
+under `build/installer-maven/org/moddedmite/mite-installer/196/`. This local
+copy keeps the upstream ZIP bytes and is excluded from the loader publication.
+
+Schema 1 keeps `196` as the primary game ID and declares `195` in `compatibleGames`. Both use the same MCP rules. The `named` column of the bundled
 `mappings.tiny` contains MCP runtime names. Resolve the listed Maven coordinates
 without transitive dependencies, since each list already includes the locked artifacts.
 
@@ -42,7 +63,7 @@ without transitive dependencies, since each list already includes the locked art
 ## Named development classpath
 
 Fish Loom supplies `-Dfabric.development=true -Dfish.runtimeNamespace=named`
-for development runs together with the named loader, named MITE-196 game and
+for development runs together with the named loader, named MITE 196 game and
 Loom's merged `mappings/mappings.tiny`. The launch path checks the release
 and game class names before skipping the production game remap.
 The default namespace is `intermediary` (MCP). Setting `named` without the
@@ -52,7 +73,7 @@ Fish Loom uses its own dev launch injector and passes the side-specific
 entry point from the runtime descriptor. The legacy FML injector remains
 available to older projects. The client transformer follows the mapped
 OpenGlHelper class even when Yarn moves it to the Blaze3D package.
-R196 initializes Minecraft client statics during dedicated server startup.
+MITE 196 initializes Minecraft client statics during dedicated server startup.
 Knot adapts the display size values and the unused display exception handler
 in that class so the server needs no graphics JARs.
 
@@ -77,15 +98,15 @@ the legacy header.
 
 ## Testing the Maven publication
 
-The publication attaches `org.moddedmite:FishLoader:<version>:lwjgl3` and
-`org.moddedmite:FishLoader:<version>:lwjgl3-sources` to the same POM as the loader.
+The publication attaches `org.moddedmite:fishloader:<version>:lwjgl3` and
+`org.moddedmite:fishloader:<version>:lwjgl3-sources` to the same POM as the loader.
 The bridge contains only `org.lwjglx` classes. The server skips the bridge.
 The original remote 4.0.0 release predates both classifiers and the runtime descriptor.
 
 Run these commands from the repository root to test a local build in isolation.
 
 ```sh
-bash gradlew -Dmaven.repo.local="$PWD/build/test-maven" publishToMavenLocal
+bash gradlew -Dmaven.repo.local="$PWD/build/test-maven-lowercase" publishToMavenLocal
 bash gradlew -p integration-test/example-mod -PmiteAutoDownload=true check
 ```
 
@@ -116,6 +137,6 @@ to ModdedMITE releases and reads back all five files. Matching files are
 skipped. If the version is incomplete or differs, inspect the repository
 before retrying. Keep released versions immutable.
 
-For the MITE-196 toolchain, publish the mappings and loader before Fish Loom
+For the MITE 196 toolchain, publish the mappings and loader before Fish Loom
 so its release test can use the public versions. The original 4.0.0 release
 must stay available for legacy consumers.

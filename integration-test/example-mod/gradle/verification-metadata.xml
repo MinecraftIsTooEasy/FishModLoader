@@ -4,7 +4,7 @@
       <verify-metadata>true</verify-metadata>
       <verify-signatures>false</verify-signatures>
       <trusted-artifacts>
-         <trust group="org.moddedmite" name="FishLoader" reason="Built for this test and resolved exclusively from build/test-maven"/>
+         <trust group="org.moddedmite" name="fishloader" reason="Built for this test and resolved exclusively from build/test-maven-lowercase"/>
       </trusted-artifacts>
    </configuration>
    <components>

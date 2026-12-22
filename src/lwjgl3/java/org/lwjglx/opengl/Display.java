@@ -22,7 +22,7 @@ import static org.lwjgl.sdl.SDLStdinc.SDL_free;
 import static org.lwjgl.sdl.SDLSurface.*;
 import static org.lwjgl.sdl.SDLVideo.*;
 
-/** R196 calls the display API on the thread running Minecraft.main. */
+/** MITE 196 calls the display API on the thread running Minecraft.main. */
 public final class Display {
     private static long window, context, nextFrame;
     private static boolean initialized, resizable, fullscreen, closeRequested, resized;
@@ -74,7 +74,7 @@ public final class Display {
     public static String getTitle() { return title; }
     public static boolean isCloseRequested() { return closeRequested; }
     public static boolean wasResized() {
-        // R196 may pump events several times during a fullscreen transition before checking.
+        // MITE 196 may pump events several times during a fullscreen transition before checking.
         boolean result = resized;
         resized = false;
         return result;

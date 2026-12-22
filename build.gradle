@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins {
     id 'java'
     id 'maven-publish'
@@ -46,7 +48,20 @@ final class BuildVersion {
 }
 sourceSets.main.java.srcDir(generateLoaderVersion)
 
+def mappingsRepo = providers.gradleProperty('fishMappingsRepo').getOrElse(
+        file('../mite-mappings/build/distributions/org/moddedmite/intermediary/196/intermediary-196-v2.jar').isFile()
+                ? '../mite-mappings/build/distributions' : 'https://maven.limingzxc.top/repository/maven-public/')
+
 repositories {
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'ModdedMITEMappings'
+                url = uri(mappingsRepo)
+            }
+        }
+        filter { includeModule 'org.moddedmite', 'intermediary' }
+    }
     exclusiveContent {
         forRepository {
             maven {
@@ -81,6 +96,10 @@ repositories {
 }
 
 configurations {
+    miteMappings {
+        canBeConsumed = false
+        transitive = false
+    }
     miteTools
     shaded.extendsFrom miteTools
     implementation.extendsFrom shaded
@@ -90,7 +109,7 @@ configurations {
 }
 
 // Keep both launch graphs independently locked, including optional development libraries.
-def lockedConfigurations = ['miteInstaller', 'miteTools', 'shaded', 'compileClasspath',
+def lockedConfigurations = ['miteInstaller', 'miteMappings', 'miteTools', 'shaded', 'compileClasspath',
                             'runtimeClasspath', 'launchLibs', 'legacyRuntime',
                             'lwjgl3CompileClasspath', 'lwjgl3RuntimeClasspath', 'lwjgl3Natives'].collect {
     configurations.getByName(it)
@@ -108,13 +127,41 @@ tasks.register('resolveLockedDependencies') {
     }
 }
 
+// Bootstrap only when producing the first intermediary archive from a fresh mapping checkout.
+def bootstrapSnapshot = providers.gradleProperty('fishMcpBootstrap')
+def prepareMappings = tasks.register('prepareLoaderMappings') {
+    def bootstrap = bootstrapSnapshot.isPresent()
+    def source = bootstrap ? files(bootstrapSnapshot.get()) : configurations.miteMappings
+    def snapshot = layout.buildDirectory.file('generated/resources/mcp/mappings.tiny')
+    inputs.property('bootstrap', bootstrap)
+    inputs.files(source)
+    outputs.file(snapshot)
+    doLast {
+        byte[] data
+        if (bootstrap) {
+            data = source.singleFile.bytes
+        } else {
+            data = new java.util.zip.ZipFile(source.singleFile).withCloseable { zip ->
+                def entry = zip.getEntry('mappings/mcp.tiny')
+                if (!entry) throw new GradleException('Missing mappings/mcp.tiny in intermediary:196:v2')
+                zip.getInputStream(entry).bytes
+            }
+        }
+        def hash = MessageDigest.getInstance('SHA-256').digest(data)
+        if (HexFormat.of().formatHex(hash) != '7f7b57a17174aeffd52ef68419c8ed28575a137dba279271eabb70f6c2198aba') {
+            throw new GradleException('Unexpected MCP snapshot for MITE 196')
+        }
+        snapshot.get().asFile.bytes = data
+    }
+}
+
 mitePatcher {
     // Keep the plugin's explicit flag, offline mode and local JAR inputs intact.
     if (!providers.gradleProperty('miteAutoDownload').isPresent() && !gradle.startParameter.offline
             && !vanillaJar.isPresent() && !patchedJar.isPresent()) {
         download.convention(true)
     }
-    mappings = file('src/main/resources/mappings.tiny')
+    mappings = layout.file(prepareMappings.map { it.outputs.files.singleFile })
     accessWidener = file('src/main/resources/fishmodloader.accesswidener')
     tools.from(configurations.miteTools)
 }
@@ -122,6 +169,7 @@ mitePatcher {
 ext.lwjgl3Platforms = ['windows', 'windows-arm64', 'linux', 'linux-arm64', 'macos', 'macos-arm64']
 
 dependencies {
+    miteMappings 'org.moddedmite:intermediary:196:v2'
     miteInstaller variantOf(libs.miteInstaller) { artifactType('zip') }
 
     implementation sourceSets.bootstrap.output
@@ -140,7 +188,7 @@ dependencies {
     shaded libs.log4jCore
     shaded libs.commonsLang3
 
-    // R196 signatures use the original API. Never resolve LWJGL 2 natives or launch with it.
+    // MITE 196 signatures use the original API. Never resolve LWJGL 2 natives or launch with it.
     compileOnly(libs.lwjgl) { transitive = false }
     compileOnly(libs.lwjglUtil) { transitive = false }
     compileOnly(libs.jinput) { transitive = false }
@@ -208,6 +256,7 @@ dependencies {
 
 // Shading removes individual manifests. Preserve resolved tool versions for the remap cache.
 tasks.named('processResources') {
+    from(prepareMappings)
     def toolVersions = configurations.shaded.incoming.artifacts.resolvedArtifacts.map { artifacts ->
         artifacts.collect { it.id.componentIdentifier }
                 .findAll { it.group in ['net.fabricmc', 'org.ow2.asm'] }

@@ -51,7 +51,8 @@ def generate = tasks.register('generateFishLoaderRuntimeMetadata') {
                 schemaVersion: 1,
                 loaderVersion: loaderVersion,
                 javaVersion: javaVersion,
-                game: [version: "MITE-$release", minecraft: installer.group(1), release: release],
+                game: [version: release.toString(), minecraft: installer.group(1), release: release],
+                compatibleGames: [[version: '195', minecraft: '1.6.4', release: 195]],
                 mappings: [path: 'mappings.tiny', namespace: 'mcp'],
                 accessWidener: 'fishmodloader.accesswidener',
                 capabilities: [namedDevelopment: true, intermediaryAccessWidener: true, headlessServer: true],
@@ -92,7 +93,7 @@ def verify = tasks.register('checkFishLoaderRuntimeMetadata') {
             if (entry == null) throw new GradleException("Missing $path")
             def data = jar.getInputStream(entry).withCloseable { new JsonSlurper().parse(it, 'UTF-8') }
             assert data.schemaVersion == 1 && data.loaderVersion == loaderVersion && data.javaVersion == 25
-            assert data.game == [version: 'MITE-196', minecraft: '1.6.4', release: 196]
+            assert data.game == [version: '196', minecraft: '1.6.4', release: 196]
             assert data.capabilities == [namedDevelopment: true, intermediaryAccessWidener: true, headlessServer: true]
             assert data.graphics == [backend: 'lwjgl3', windowSystem: 'sdl3']
             assert data.mixin == [group: 'org.spongepowered', version: mixinVersion.get()]
@@ -128,3 +129,14 @@ def verify = tasks.register('checkFishLoaderRuntimeMetadata') {
 }
 tasks.named('check') { dependsOn verify }
 tasks.named('checkDistribution') { dependsOn verify }
+
+// The upstream ZIP retains its historical coordinate. Stage the exact verified bytes locally.
+tasks.register('stageMiteInstaller', Copy) {
+    group = 'distribution'
+    description = 'Copy the verified installer into a local numeric Maven layout.'
+    dependsOn 'verifyMite'
+    def release = installerVersion.split('-R').last()
+    from configurations.miteInstaller
+    into layout.buildDirectory.dir("installer-maven/org/moddedmite/mite-installer/$release")
+    rename { "mite-installer-${release}.zip" }
+}

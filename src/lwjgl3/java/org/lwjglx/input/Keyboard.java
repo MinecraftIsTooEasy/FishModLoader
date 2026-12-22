@@ -11,7 +11,7 @@ import static org.lwjgl.sdl.SDLKeycode.*;
 import static org.lwjgl.sdl.SDLScancode.*;
 
 public final class Keyboard {
-    // SDL scancodes follow USB HID order. R196 saves LWJGL 2 key numbers in options.txt.
+    // SDL scancodes follow USB HID order. MITE 196 saves LWJGL 2 key numbers in options.txt.
     private static final int[] codes = new int[SDL_SCANCODE_COUNT];
     private static final boolean[] pressed = new boolean[256];
     private static final ArrayDeque<Event> events = new ArrayDeque<>();

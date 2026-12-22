@@ -23,7 +23,7 @@ public final class MITEReleaseReader {
             if (entry == null) return "unknown";
             try (var input = jar.getInputStream(entry)) {
                 int release = read(input);
-                return release > 0 ? "R" + release : "unknown";
+                return release > 0 ? Integer.toString(release) : "unknown";
             }
         }
     }

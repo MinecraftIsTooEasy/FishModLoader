@@ -118,10 +118,10 @@ public final class ResourceProbe implements ModInitializer {
         }
 
         private static void checkFontMapping() {
-            // R196 uses the position in font.txt plus 32 as an index into charWidth[256].
+            // MITE 196 uses the position in font.txt plus 32 as an index into charWidth[256].
             String bitmap = ChatAllowedCharacters.allowedCharacters;
             if (bitmap.length() != 144 || bitmap.indexOf('A') + 32 != 'A' || bitmap.indexOf('é') + 32 != 130) {
-                throw new AssertionError("Unexpected R196 bitmap character table, length " + bitmap.length());
+                throw new AssertionError("Unexpected MITE 196 bitmap character table, length " + bitmap.length());
             }
             String text = "Български 中文";
             if (bitmap.indexOf('Б') >= 0 || bitmap.indexOf('中') >= 0
@@ -130,9 +130,9 @@ public final class ResourceProbe implements ModInitializer {
             }
         }
 
-        // Exercise the transformed R196 writer with both short and long translated names.
+        // Exercise the transformed MITE 196 writer with both short and long translated names.
         private static void checkReachNames() throws Exception {
-            // R196 initializes blocks before tools to avoid a cycle through AchievementList.
+            // MITE 196 initializes blocks before tools to avoid a cycle through AchievementList.
             Class.forName("net.minecraft.Block");
             var dir = Files.createDirectories(Path.of("reference"));
             var writer = ReferenceFileWriter.class.getDeclaredMethod("writeItemReachFile", java.io.File.class);

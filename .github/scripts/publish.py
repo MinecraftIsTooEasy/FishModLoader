@@ -31,7 +31,7 @@ def read(repo, name):
 def deploy(stage, version, repo):
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError("Expected a stable FishLoader version")
-    base = f"FishLoader-{version}"
+    base = f"fishloader-{version}"
     paths = [base + ext for ext in (".jar", "-sources.jar", "-lwjgl3.jar", "-lwjgl3-sources.jar", ".pom")]
     allowed = set(paths) | {"SHA256SUMS"}
     actual = {path.name for path in stage.iterdir()}
@@ -44,7 +44,7 @@ def deploy(stage, version, repo):
         raise ValueError("FishLoader publication does not match SHA256SUMS")
 
     def present():
-        files = [read(repo, f"org/moddedmite/FishLoader/{version}/{name}") for name in paths]
+        files = [read(repo, f"org/moddedmite/fishloader/{version}/{name}") for name in paths]
         if all(item is None for item in files):
             return False
         if files != list(data.values()):

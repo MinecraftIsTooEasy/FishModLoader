@@ -35,7 +35,7 @@ publishing {
             artifact(lwjgl3Sources)
             pom {
                 name = 'FishLoader'
-                description = 'Mixin-based mod loader for Minecraft 1.6.4-MITE R196'
+                description = 'Mixin-based mod loader for Minecraft 1.6.4-MITE 196'
                 url = 'https://github.com/MinecraftIsTooEasy/FishModLoader'
             }
         }
@@ -68,7 +68,7 @@ def checkPublication = tasks.register('checkPublication') {
     inputs.files(pomTask, bundle, loaderSources, javaTrees, lwjgl3, lwjgl3Sources, clientSources, clientClasses)
     doLast {
         def pom = new XmlSlurper().parse(pomTask.get().destination)
-        if (pom.groupId.text() != 'org.moddedmite' || pom.artifactId.text() != 'FishLoader' ||
+        if (pom.groupId.text() != 'org.moddedmite' || pom.artifactId.text() != 'fishloader' ||
                 pom.version.text() != expectedVersion || !pom.dependencies.isEmpty()) {
             throw new GradleException('Unexpected FishLoader coordinates or dependencies in the generated POM')
         }
@@ -123,7 +123,7 @@ def checkPublication = tasks.register('checkPublication') {
                 if (names) throw new GradleException("Unexpected files in ${file.name}: $names")
             }
         }
-        logger.lifecycle("Verified org.moddedmite:FishLoader:$expectedVersion, LWJGL 3 bridge and sources")
+        logger.lifecycle("Verified org.moddedmite:fishloader:$expectedVersion, LWJGL 3 bridge and sources")
     }
 }
 

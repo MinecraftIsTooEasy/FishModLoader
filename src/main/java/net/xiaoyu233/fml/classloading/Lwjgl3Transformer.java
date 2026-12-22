@@ -20,7 +20,7 @@ import static org.objectweb.asm.Opcodes.POP;
 import static org.objectweb.asm.Opcodes.POP2;
 import static org.objectweb.asm.Opcodes.PUTFIELD;
 
-/** Adapt R196 and Paulscode only. Unchanged GL/AL calls go directly to LWJGL 3. */
+/** Adapt MITE 196 and Paulscode only. Unchanged GL/AL calls go directly to LWJGL 3. */
 public final class Lwjgl3Transformer {
     private static final String DISPLAY = "org/lwjglx/opengl/Display";
     private static final MappingResolver MAPPINGS = RuntimeNamespace.current() == RuntimeNamespace.NAMED
@@ -73,7 +73,7 @@ public final class Lwjgl3Transformer {
 
     private Lwjgl3Transformer() {}
 
-    // R196's dedicated server reads static fields on Minecraft before the first tick.
+    // MITE 196's dedicated server reads static fields on Minecraft before the first tick.
     // The verifier resolves the exception handler in its unused display setup method,
     // and the static initializer creates two display sizes. Neither needs a graphics API.
     public record DisplaySize(int width, int height) {}
@@ -120,7 +120,7 @@ public final class Lwjgl3Transformer {
 
                     @Override
                     public void visitFieldInsn(int opcode, String owner, String name, String desc) {
-                        // R196's two exclusive-mode checks exit on focus loss and skip resize events.
+                        // MITE 196's two exclusive-mode checks exit on focus loss and skip resize events.
                         // SDL desktop fullscreen is still a window and can differ from the desktop size.
                         if (opcode == GETFIELD && method.equals(GAME_LOOP) && owner.equals(CLIENT)
                                 && name.equals(FULLSCREEN) && desc.equals("Z")) {
@@ -135,13 +135,13 @@ public final class Lwjgl3Transformer {
                     public void visitMethodInsn(int opcode, String owner, String name, String desc, boolean itf) {
                         if (opcode == INVOKESPECIAL && method.equals(TOGGLE)
                                 && owner.equals(CLIENT) && name.equals(UPDATE) && desc.equals("()V")) {
-                            // R196 otherwise restores the launch size even after the user resized the window.
+                            // MITE 196 otherwise restores the launch size even after the user resized the window.
                             rememberSize(owner, "Width");
                             rememberSize(owner, "Height");
                         }
                         if (opcode == INVOKESTATIC && owner.equals(SCREENSHOT)
                                 && name.equals(SAVE) && desc.equals("(Ljava/io/File;II)Ljava/lang/String;")) {
-                            // Replace both dimensions before R196 allocates its glReadPixels buffer.
+                            // Replace both dimensions before MITE 196 allocates its glReadPixels buffer.
                             super.visitInsn(POP2);
                             super.visitMethodInsn(INVOKESTATIC, DISPLAY, "getFramebufferWidth", "()I", false);
                             super.visitMethodInsn(INVOKESTATIC, DISPLAY, "getFramebufferHeight", "()I", false);

@@ -75,7 +75,7 @@ public class Launch {
       for (String resource : new String[]{"org/lwjglx/opengl/Display.class", "org/lwjgl/Version.class",
               "org/lwjgl/sdl/SDLInit.class", "org/lwjgl/opengl/GL.class", "org/lwjgl/openal/AL.class"}) {
          if (loader.getResource(resource) == null) {
-            throw new IllegalStateException("Missing " + resource + ". Install FishLoader:" + FishLoader.VERSION
+            throw new IllegalStateException("Missing " + resource + ". Install org.moddedmite:fishloader:" + FishLoader.VERSION
                     + ":lwjgl3 and the client libraries listed in META-INF/fishloader/runtime.json.");
          }
       }
@@ -83,12 +83,14 @@ public class Launch {
 
    private static Path remapGame(Path gameJarPath) throws IOException {
       if (FishLoader.getRuntimeNamespace() == RuntimeNamespace.NAMED) {
+         String release = MITEReleaseReader.fromJar(gameJarPath);
          try (var jar = new JarFile(gameJarPath.toFile())) {
             if (jar.getJarEntry("net/minecraft/client/MinecraftClient.class") == null
                     || jar.getJarEntry("net/minecraft/server/MinecraftServer.class") == null
                     || jar.getJarEntry("atv.class") != null || jar.getJarEntry("net/minecraft/Minecraft.class") != null
-                    || !"R196".equals(MITEReleaseReader.fromJar(gameJarPath))) {
-               throw new IOException("Fish Loom requires the named MITE-196 game JAR: " + gameJarPath);
+                    || !java.util.Set.of("195", "196").contains(release)
+                    || !release.equals(System.getProperty("fish.gameRelease", "196"))) {
+               throw new IOException("Fish Loom requires the named MITE game JAR for the selected release: " + gameJarPath);
             }
          }
          return gameJarPath;
