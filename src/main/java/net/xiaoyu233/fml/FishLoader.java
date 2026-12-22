@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import net.fabricmc.accesswidener.AccessWidener;
 import net.fabricmc.accesswidener.AccessWidenerReader;
 import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.api.MappingResolver;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
 import net.fabricmc.loader.impl.ModContainerImpl;
@@ -15,6 +16,8 @@ import net.fabricmc.loader.impl.util.SystemProperties;
 import net.xiaoyu233.fml.config.ConfigRegistry;
 import net.xiaoyu233.fml.config.LoaderConfig;
 import net.xiaoyu233.fml.config.ModConfig;
+import net.xiaoyu233.fml.mapping.FishMappingResolver;
+import net.xiaoyu233.fml.mapping.RuntimeNamespace;
 import net.xiaoyu233.fml.relaunch.Launch;
 import net.xiaoyu233.fml.relaunch.ModEntrypoints;
 import net.xiaoyu233.fml.relaunch.StartupProfiler;
@@ -49,6 +52,19 @@ public final class FishLoader {
    private static Path gameJarPath;
    private static boolean frozen;
    private static final boolean IS_DEVELOPMENT = Boolean.parseBoolean(System.getProperty(SystemProperties.DEVELOPMENT, "false"));
+   private static final RuntimeNamespace RUNTIME_NAMESPACE = RuntimeNamespace.current();
+
+   public static RuntimeNamespace getRuntimeNamespace() {
+      return RUNTIME_NAMESPACE;
+   }
+
+   private static class Mappings {
+      static final MappingResolver RESOLVER = new FishMappingResolver(RUNTIME_NAMESPACE);
+   }
+
+   public static MappingResolver getMappingResolver() {
+      return Mappings.RESOLVER;
+   }
 
    /** @deprecated Use ModConfig.register() or ModInitializer.createModConfig(). */
    @Deprecated(since = "4.0.0")

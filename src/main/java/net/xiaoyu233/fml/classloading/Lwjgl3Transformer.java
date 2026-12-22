@@ -1,5 +1,8 @@
 package net.xiaoyu233.fml.classloading;
 
+import net.fabricmc.loader.api.MappingResolver;
+import net.xiaoyu233.fml.FishLoader;
+import net.xiaoyu233.fml.mapping.RuntimeNamespace;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.MethodVisitor;
@@ -19,6 +22,35 @@ import static org.objectweb.asm.Opcodes.PUTFIELD;
 /** Adapt R196 and Paulscode only. Unchanged GL/AL calls go directly to LWJGL 3. */
 public final class Lwjgl3Transformer {
     private static final String DISPLAY = "org/lwjglx/opengl/Display";
+    private static final MappingResolver MAPPINGS = RuntimeNamespace.current() == RuntimeNamespace.NAMED
+            ? FishLoader.getMappingResolver() : null;
+    private static final String CLIENT = type("Minecraft");
+    private static final String MENU = type("GuiMainMenu");
+    private static final String SCREEN = type("GuiScreen");
+    private static final String CONFIRM = type("GuiConfirmOpenLink");
+    private static final String SCREENSHOT = type("ScreenShotHelper");
+    private static final String SKYBOX = method("GuiMainMenu", "renderSkybox", "(IIF)V");
+    private static final String GAME_LOOP = method("Minecraft", "runGameLoop", "()V");
+    private static final String FULLSCREEN = field("fullscreen", "Z");
+    private static final String TOGGLE = method("Minecraft", "toggleFullscreen", "()V");
+    private static final String UPDATE = method("Minecraft", "updateDisplayMode", "()V");
+    private static final String SAVE = method("ScreenShotHelper", "saveScreenshot", "(Ljava/io/File;II)Ljava/lang/String;");
+    private static final String GET_CLIPBOARD = method("GuiScreen", "getClipboardString", "()Ljava/lang/String;");
+    private static final String SET_CLIPBOARD = method("GuiScreen", "setClipboardString", "(Ljava/lang/String;)V");
+
+    private static String type(String name) {
+        String mcp = "net.minecraft." + name;
+        return (MAPPINGS == null ? mcp : MAPPINGS.mapClassName("intermediary", mcp)).replace('.', '/');
+    }
+
+    private static String method(String owner, String name, String desc) {
+        return MAPPINGS == null ? name : MAPPINGS.mapMethodName("intermediary", "net.minecraft." + owner, name, desc);
+    }
+
+    private static String field(String name, String desc) {
+        return MAPPINGS == null ? name : MAPPINGS.mapFieldName("intermediary", "net.minecraft.Minecraft", name, desc);
+    }
+
     private static final Remapper TYPES = new Remapper(ASM9) {
         @Override
         public String map(String type) {
@@ -60,14 +92,14 @@ public final class Lwjgl3Transformer {
                 var visitor = super.visitMethod(access, method, descriptor, signature, exceptions);
                 return new MethodVisitor(ASM9, visitor) {
                     // The first skybox viewport feeds a fixed 256x256 texture. The second restores the window.
-                    private boolean panorama = className.equals("net/minecraft/GuiMainMenu") && method.equals("renderSkybox");
+                    private boolean panorama = className.equals(MENU) && method.equals(SKYBOX);
 
                     @Override
                     public void visitFieldInsn(int opcode, String owner, String name, String desc) {
                         // R196's two exclusive-mode checks exit on focus loss and skip resize events.
                         // SDL desktop fullscreen is still a window and can differ from the desktop size.
-                        if (opcode == GETFIELD && method.equals("runGameLoop") && owner.equals("net/minecraft/Minecraft")
-                                && name.equals("fullscreen") && desc.equals("Z")) {
+                        if (opcode == GETFIELD && method.equals(GAME_LOOP) && owner.equals(CLIENT)
+                                && name.equals(FULLSCREEN) && desc.equals("Z")) {
                             super.visitInsn(POP);
                             super.visitInsn(ICONST_0);
                             return;
@@ -77,25 +109,25 @@ public final class Lwjgl3Transformer {
 
                     @Override
                     public void visitMethodInsn(int opcode, String owner, String name, String desc, boolean itf) {
-                        if (opcode == INVOKESPECIAL && method.equals("toggleFullscreen")
-                                && owner.equals("net/minecraft/Minecraft") && name.equals("updateDisplayMode") && desc.equals("()V")) {
+                        if (opcode == INVOKESPECIAL && method.equals(TOGGLE)
+                                && owner.equals(CLIENT) && name.equals(UPDATE) && desc.equals("()V")) {
                             // R196 otherwise restores the launch size even after the user resized the window.
                             rememberSize(owner, "Width");
                             rememberSize(owner, "Height");
                         }
-                        if (opcode == INVOKESTATIC && owner.equals("net/minecraft/ScreenShotHelper")
-                                && name.equals("saveScreenshot") && desc.equals("(Ljava/io/File;II)Ljava/lang/String;")) {
+                        if (opcode == INVOKESTATIC && owner.equals(SCREENSHOT)
+                                && name.equals(SAVE) && desc.equals("(Ljava/io/File;II)Ljava/lang/String;")) {
                             // Replace both dimensions before R196 allocates its glReadPixels buffer.
                             super.visitInsn(POP2);
                             super.visitMethodInsn(INVOKESTATIC, DISPLAY, "getFramebufferWidth", "()I", false);
                             super.visitMethodInsn(INVOKESTATIC, DISPLAY, "getFramebufferHeight", "()I", false);
                         }
                         // AWT clipboard access is incompatible with macOS first-thread SDL.
-                        if (opcode == INVOKESTATIC && (owner.equals("net/minecraft/GuiScreen")
-                                || owner.equals("net/minecraft/GuiConfirmOpenLink"))
-                                && ((name.equals("getClipboardString") && desc.equals("()Ljava/lang/String;"))
-                                || (name.equals("setClipboardString") && desc.equals("(Ljava/lang/String;)V")))) {
+                        if (opcode == INVOKESTATIC && (owner.equals(SCREEN) || owner.equals(CONFIRM))
+                                && ((name.equals(GET_CLIPBOARD) && desc.equals("()Ljava/lang/String;"))
+                                || (name.equals(SET_CLIPBOARD) && desc.equals("(Ljava/lang/String;)V")))) {
                             owner = "org/lwjglx/Sys";
+                            name = name.equals(GET_CLIPBOARD) ? "getClipboardString" : "setClipboardString";
                         } else if (opcode == INVOKESTATIC && owner.startsWith("org/lwjgl/")) {
                             switch (owner + "." + name + desc) {
                                 case "org/lwjgl/opengl/GL11.glViewport(IIII)V" -> {
@@ -127,7 +159,7 @@ public final class Lwjgl3Transformer {
                     private void rememberSize(String owner, String axis) {
                         super.visitInsn(DUP);
                         super.visitMethodInsn(INVOKESTATIC, DISPLAY, "get" + axis, "()I", false);
-                        super.visitFieldInsn(PUTFIELD, owner, "tempDisplay" + axis, "I");
+                        super.visitFieldInsn(PUTFIELD, owner, field("tempDisplay" + axis, "I"), "I");
                     }
                 };
             }

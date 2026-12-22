@@ -19,6 +19,7 @@ public final class MITEReleaseReader {
             // Minecraft 1.6.4 uses the official name atv before remapping.
             var entry = jar.getJarEntry("atv.class");
             if (entry == null) entry = jar.getJarEntry("net/minecraft/Minecraft.class");
+            if (entry == null) entry = jar.getJarEntry("net/minecraft/client/MinecraftClient.class");
             if (entry == null) return "unknown";
             try (var input = jar.getInputStream(entry)) {
                 int release = read(input);

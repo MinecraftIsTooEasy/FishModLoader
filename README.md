@@ -21,6 +21,21 @@ without transitive dependencies, since each list already includes the locked art
   Set `-Dfish.lwjgl3=true` for the client. Missing compatibility classes or
   natives should fail the launch without falling back to LWJGL 2.
 
+## Named development classpath
+
+Fish Loom supplies `-Dfabric.development=true -Dfish.runtimeNamespace=named`
+for development runs together with the named loader, named MITE-196 game and
+Loom's merged `mappings/mappings.tiny`. The launch path checks the release
+and game class names before skipping the production game remap.
+The default namespace is `intermediary` (MCP). Setting `named` without the
+development flag is an error.
+
+Use `FishLoader.getMappingResolver()` for class and member names stored as
+strings. For example, `mapClassName("intermediary", "net.minecraft.EnumChatFormatting")`
+returns `net.minecraft.util.Formatting` in a Yarn development run. Method and
+field descriptors must use the source namespace. Production uses the embedded
+MCP mappings and does not require a separate Yarn artifact.
+
 ## Testing the Maven publication
 
 The publication attaches `org.moddedmite:FishLoader:<version>:lwjgl3` and

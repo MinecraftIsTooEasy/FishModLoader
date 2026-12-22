@@ -11,6 +11,8 @@ import net.fabricmc.loader.impl.util.log.LogCategory;
 import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.classloading.KnotClassLoaderInterface;
 import net.xiaoyu233.fml.mapping.CachedMappedJar;
+import net.xiaoyu233.fml.mapping.RuntimeNamespace;
+import net.xiaoyu233.fml.util.MITEReleaseReader;
 import net.xiaoyu233.fml.config.LoaderConfig;
 import net.xiaoyu233.fml.util.EnumExtends;
 import net.xiaoyu233.fml.util.LogProxy;
@@ -23,6 +25,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.jar.JarFile;
 
 public class Launch {
    public static Map<String, Object> blackboard = new HashMap<>();
@@ -64,6 +67,18 @@ public class Launch {
    }
 
    private static Path remapGame(Path gameJarPath) throws IOException {
+      if (FishLoader.getRuntimeNamespace() == RuntimeNamespace.NAMED) {
+         try (var jar = new JarFile(gameJarPath.toFile())) {
+            if (jar.getJarEntry("net/minecraft/client/MinecraftClient.class") == null
+                    || jar.getJarEntry("net/minecraft/server/MinecraftServer.class") == null
+                    || jar.getJarEntry("atv.class") != null || jar.getJarEntry("net/minecraft/Minecraft.class") != null
+                    || !"R196".equals(MITEReleaseReader.fromJar(gameJarPath))) {
+               throw new IOException("Fish Loom requires the named MITE-196 game JAR: " + gameJarPath);
+            }
+         }
+         return gameJarPath;
+      }
+
       try (InputStream mappings = Objects.requireNonNull(Launch.class.getResourceAsStream("/mappings.tiny"),
               "FishLoader is missing mappings.tiny")) {
          return CachedMappedJar.fromTiny(gameJarPath, mappings, Path.of(minecraftHome)).ensureJarMapped();
