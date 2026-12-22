@@ -11,7 +11,8 @@ public final class ChunkBudget {
     public static final boolean ENABLED = MICROS >= 0;
     private static final long BASE = MICROS * 1000L;
     private static final boolean FINISH_TAIL = Boolean.getBoolean("probe.chunkTail");
-    private static final int QUIET_FRAMES = 12;
+    // Compare the same 100 ms at 60 and 120 Hz. Periodic game ticks dirty the queue again.
+    static final int QUIET_FRAMES = Integer.getInteger("probe.cap", 120) / 10;
     private static final int TIMEOUT = 600;
 
     // WorldRenderer objects are recycled when the camera crosses a chunk boundary.

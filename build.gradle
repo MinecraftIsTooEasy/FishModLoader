@@ -189,6 +189,8 @@ dependencies {
     miteInstaller variantOf(libs.miteInstaller) { artifactType('zip') }
 
     implementation sourceSets.bootstrap.output
+    // Client-only mixins link to the bridge. Never package the bridge into the server loader.
+    compileOnly sourceSets.lwjgl3.output.classesDirs
     implementation files(tasks.named('applyAccessWidener').flatMap { it.outputJar })
 
     shaded libs.gson

@@ -32,6 +32,7 @@ public final class MixinProbe {
 
     public static void main(String[] args) throws Exception {
         Path report = Path.of(System.getProperty("probe.report"));
+        if (Boolean.getBoolean("probe.expectTerrain")) TerrainBudgetProbe.verify();
         Files.createDirectories(report.getParent());
         Files.deleteIfExists(report);
         Bootstrap.launch("smoke.MixinProbe$Target", args, args[0].equals("server"));
@@ -99,6 +100,11 @@ public final class MixinProbe {
             Mixins.registerErrorHandlerClass(LoaderProbe.StrictMixins.class.getName());
             var loader = Launch.knotLoader.getClassLoader();
             var targets = discover(loader);
+            String terrain = "net.xiaoyu233.fml.terrain.mixin.TerrainLoopMixin";
+            String camera = "net.minecraft.EntityRenderer";
+            boolean enabled = Boolean.getBoolean("probe.expectTerrain");
+            var cameras = targets.computeIfAbsent(camera, key -> new ArrayList<>());
+            if (enabled) cameras.add(new Declaration(terrain, false));
             var rows = new ArrayList<String>();
             int passed = 0, failed = 0, uncovered = 0;
             for (var entry : targets.entrySet()) {
@@ -119,6 +125,8 @@ public final class MixinProbe {
                     continue;
                 }
                 var applied = Mixins.getMixinsForClass(target);
+                if (camera.equals(target) && applied.stream().anyMatch(info -> terrain.equals(info.getClassName())) != enabled)
+                    throw new AssertionError("Unexpected terrain configuration on " + side);
                 for (var mixin : entry.getValue()) {
                     String pair = mixin.name() + "\t" + target;
                     if (applied.stream().noneMatch(info -> mixin.name().equals(info.getClassName()))) {

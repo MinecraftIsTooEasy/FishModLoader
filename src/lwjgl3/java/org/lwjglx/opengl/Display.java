@@ -26,7 +26,11 @@ import static org.lwjgl.sdl.SDLVideo.*;
 /** MITE 196 calls the display API on the thread running Minecraft.main. */
 public final class Display {
     private static Renderer renderer;
-    private static long window, nextFrame;
+    private static long window, nextFrame, renderFrame, pacingNanos;
+
+    public static long renderFrame() { return renderFrame; }
+    public static long pacingNanos() { return pacingNanos; }
+
     private static boolean initialized, resizable, fullscreen, closeRequested, resized;
     private static boolean dirty;
     private static Integer swapInterval;
@@ -211,6 +215,7 @@ public final class Display {
     }
 
     public static void releaseChunks() {
+        renderFrame += 2; // Break consecutive-frame history across world changes.
         if (renderer instanceof org.lwjglx.vulkan.VulkanRenderer vk) vk.releaseChunks();
     }
 
@@ -301,6 +306,7 @@ public final class Display {
 
     public static void update(boolean pumpEvents) {
         if (window == 0) return;
+        renderFrame++;
         if (renderer.present() && FrameMetrics.ENABLED) FrameMetrics.presented();
         if (pumpEvents) processMessages();
     }
@@ -350,6 +356,7 @@ public final class Display {
         long remaining = nextFrame - now;
         if (remaining > 0 && remaining <= period) {
             LockSupport.parkNanos(remaining);
+            pacingNanos += System.nanoTime() - now;
             nextFrame += period;
         } else {
             nextFrame = now + period;

@@ -232,8 +232,8 @@ public final class WorldProfile {
             if (elapsed == 0 && row.calls == 0) continue;
             elapsed += row.wall;
             empty = row.queued == 0 ? empty + 1 : 0;
-            if (empty == 12) {
-                line("From first update loop through 12 consecutive empty queues %.2f ms", elapsed / 1e6);
+            if (empty == ChunkBudget.QUIET_FRAMES) {
+                line("From first update loop through %d consecutive empty queues %.2f ms", ChunkBudget.QUIET_FRAMES, elapsed / 1e6);
                 return;
             }
         }
@@ -292,6 +292,9 @@ public final class WorldProfile {
                 }
             }
         }
+        line("Production terrain calls %d, yields %d", FrameMetrics.terrainCalls, FrameMetrics.terrainYields);
+        if (Scenario.TERRAIN_ONLY && Display.isVulkan() && Boolean.getBoolean("fish.vulkan.terrainBudget")
+                && FrameMetrics.terrainCalls == 0) throw new AssertionError("Terrain budget did not run");
         line("Peak sampled heap %,d bytes", peakHeap);
         if (peakVma > 0) line("Peak sampled VMA %,d bytes, chunk mesh uploads %d (%,d bytes), pipelines %d (%.2f ms)",
                 peakVma, FrameMetrics.chunkUploads, FrameMetrics.chunkBytes, FrameMetrics.pipelines, FrameMetrics.pipelineNanos / 1e6);

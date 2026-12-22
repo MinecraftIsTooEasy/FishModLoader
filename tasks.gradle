@@ -473,17 +473,23 @@ tasks.register('smokeJavaCompatibility', JavaExec) {
     }
 }
 
-def mixinChecks = ['client', 'server'].collect { side ->
-    tasks.register("smokeMixin${side.capitalize()}", JavaExec) {
+def mixinChecks = ['client', 'server', 'terrain'].collect { variant ->
+    def side = variant == 'terrain' ? 'client' : variant
+    tasks.register("smokeMixin${variant.capitalize()}", JavaExec) {
         group = 'verification'
         dependsOn shadowJar, smokeTestClasses
-        workingDir = layout.buildDirectory.dir("smoke/mixins/${side}").get().asFile
+        workingDir = layout.buildDirectory.dir("smoke/mixins/${variant}").get().asFile
         classpath = files(sourceSets.smokeTest.output, side == 'client' ? clientFiles : serverFiles)
         mainClass = 'smoke.MixinProbe'
+        if (variant == 'terrain' || side == 'server') {
+            systemProperty 'fish.vulkan.terrainBudget', 'true'
+            systemProperty 'fish.renderer', 'auto'
+        }
+        systemProperty 'probe.expectTerrain', variant == 'terrain'
         systemProperty 'java.awt.headless', 'true'
         systemProperty 'minecraft.path', runConfig.localJar.absolutePath
         systemProperty 'mixin.debug.countInjections', 'true'
-        systemProperty 'probe.report', layout.buildDirectory.file("reports/mixins/${side}.tsv").get().asFile.absolutePath
+        systemProperty 'probe.report', layout.buildDirectory.file("reports/mixins/${variant}.tsv").get().asFile.absolutePath
         args side
         doFirst { workingDir.mkdirs() }
     }
@@ -659,4 +665,11 @@ tasks.register('compareWorldFrames', JavaExec) {
     mainClass = 'worldprobe.CompareWorld'
     systemProperty 'java.awt.headless', 'true'
     args layout.buildDirectory.dir('world').get().asFile
+}
+
+// Pass only explicitly requested renderer experiments to client JVMs.
+tasks.withType(JavaExec).configureEach {
+    if (name == 'runClient' || name.endsWith('World') || name.endsWith('Terrain') && name.startsWith('benchmark')) {
+        systemProperty 'fish.vulkan.terrainBudget', providers.systemProperty('fish.vulkan.terrainBudget').getOrElse('false')
+    }
 }

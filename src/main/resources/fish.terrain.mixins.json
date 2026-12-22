@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "net.xiaoyu233.fml.terrain.mixin",
+  "client": ["TerrainLoopMixin"],
+  "injectors": { "defaultRequire": 0 }
+}
