@@ -55,7 +55,8 @@ public final class StartupBenchmark {
         boolean profile = Boolean.getBoolean("fishloader.profileStartup");
         var child = new ProcessBuilder(ProcessHandle.current().info().command().orElseThrow(),
                 "-Dfishloader.profileStartup=" + profile, "-Djava.awt.headless=true", "-Dminecraft.path=" + args[0], "-Dfabric.addMods=" + args[1],
-                "-cp", System.getProperty("java.class.path"), StartupBenchmark.class.getName(), side)
+                "-cp", System.getProperty(side.equals("server") ? "probe.serverClasspath" : "java.class.path"),
+                StartupBenchmark.class.getName(), side)
                 .directory(dir.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
         if (!child.waitFor(2, TimeUnit.MINUTES)) {
             child.destroyForcibly();

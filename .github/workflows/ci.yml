@@ -7,6 +7,10 @@ on:
     branches: [master]
   workflow_dispatch:
   workflow_call:
+    outputs:
+      sums:
+        description: SHA-256 of the verified release manifest
+        value: ${{ jobs.verify.outputs.sums }}
     inputs:
       release-version:
         type: string
@@ -30,6 +34,7 @@ jobs:
     timeout-minutes: 25
     # Each matrix runner sets only its own output. No artifacts are needed for comparison.
     outputs:
+      sums: ${{ steps.stage.outputs.sums }}
       linux: ${{ steps.hashes.outputs.Linux }}
       windows: ${{ steps.hashes.outputs.Windows }}
       macos: ${{ steps.hashes.outputs.macOS }}
@@ -139,7 +144,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Rehearse Maven deployment and verify conflict handling
+        if: runner.os == 'Linux'
+        run: python3 -B .github/scripts/test_publication.py "$(sed -n 's/^version=//p' gradle.properties)"
+
       - name: Stage only verified Maven files for the release
+        id: stage
         if: runner.os == 'Linux' && startsWith(github.ref, 'refs/tags/') && inputs.release-version != ''
         env:
           VERSION: ${{ inputs.release-version }}
@@ -153,6 +163,7 @@ jobs:
           cd build/release
           cp ../distributions/SHA256SUMS .
           sha256sum --check SHA256SUMS
+          echo "sums=$(sha256sum SHA256SUMS | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - name: Keep the release candidate for approval
         if: runner.os == 'Linux' && startsWith(github.ref, 'refs/tags/') && inputs.release-version != ''

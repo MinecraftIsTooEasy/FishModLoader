@@ -15,8 +15,8 @@ def coordinates = { artifacts ->
         }.sort()
     }
 }
-def base = coordinates(lwjgl3ClientArtifacts(configurations.launchLibs).artifacts)
-def optional = coordinates(lwjgl3ClientArtifacts(configurations.legacyRuntime).artifacts)
+def base = coordinates(configurations.launchLibs.incoming.artifacts)
+def optional = coordinates(configurations.legacyRuntime.incoming.artifacts)
 def bundled = coordinates(configurations.shaded.incoming.artifacts)
 def graphics = coordinates(configurations.lwjgl3RuntimeClasspath.incoming.artifacts)
 def platforms = lwjgl3Platforms.sort(false)
@@ -26,12 +26,20 @@ def installerVersion = libs.versions.miteInstaller.get()
 def javaVersion = java.toolchain.languageVersion.get().asInt()
 def compatibility = "${project.group}:${project.name}:${loaderVersion}:lwjgl3".toString()
 
+// The embedded Mixin fork is compiled from source, not a separate shaded dependency.
+def mixinVersion = providers.fileContents(layout.projectDirectory.file(
+        'src/main/java/org/spongepowered/asm/launch/MixinBootstrap.java')).asText.map { source ->
+    def match = source =~ /public static final String VERSION = "([^"]+)"/
+    if (!match.find()) throw new GradleException('Missing embedded Mixin version')
+    match.group(1)
+}
+
 def generate = tasks.register('generateFishLoaderRuntimeMetadata') {
     group = 'build'
     description = 'Generate the platform-independent Fish Loom runtime descriptor.'
     def output = layout.buildDirectory.dir('generated/resources/fishloaderRuntime')
     inputs.properties(loaderVersion: loaderVersion, installer: installerVersion, javaVersion: javaVersion,
-            compatibility: compatibility, platforms: platforms, base: base, optional: optional,
+            compatibility: compatibility, platforms: platforms, mixin: mixinVersion, base: base, optional: optional,
             bundled: bundled, graphics: graphics)
     outputs.dir(output)
     doLast {
@@ -46,6 +54,9 @@ def generate = tasks.register('generateFishLoaderRuntimeMetadata') {
                 game: [version: "MITE-$release", minecraft: installer.group(1), release: release],
                 mappings: [path: 'mappings.tiny', namespace: 'mcp'],
                 accessWidener: 'fishmodloader.accesswidener',
+                capabilities: [namedDevelopment: true, intermediaryAccessWidener: true, headlessServer: true],
+                graphics: [backend: 'lwjgl3', windowSystem: 'sdl3'],
+                mixin: [group: 'org.spongepowered', version: mixinVersion.get()],
                 mainClass: [client: 'net.xiaoyu233.fml.relaunch.client.Main',
                             server: 'net.xiaoyu233.fml.relaunch.server.Main'],
                 libraries: base.get(),
@@ -82,6 +93,11 @@ def verify = tasks.register('checkFishLoaderRuntimeMetadata') {
             def data = jar.getInputStream(entry).withCloseable { new JsonSlurper().parse(it, 'UTF-8') }
             assert data.schemaVersion == 1 && data.loaderVersion == loaderVersion && data.javaVersion == 25
             assert data.game == [version: 'MITE-196', minecraft: '1.6.4', release: 196]
+            assert data.capabilities == [namedDevelopment: true, intermediaryAccessWidener: true, headlessServer: true]
+            assert data.graphics == [backend: 'lwjgl3', windowSystem: 'sdl3']
+            assert data.mixin == [group: 'org.spongepowered', version: mixinVersion.get()]
+            assert jar.getJarEntry('net/xiaoyu233/fml/mapping/RuntimeNamespace.class')
+            assert jar.getJarEntry('net/xiaoyu233/fml/mapping/FishMappingResolver.class')
             assert data.mappings.namespace == 'mcp'
             assert jar.getJarEntry(data.mappings.path) && jar.getJarEntry(data.accessWidener)
             assert data.mainClass.keySet() == ['client', 'server'] as Set

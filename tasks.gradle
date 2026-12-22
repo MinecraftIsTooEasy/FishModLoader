@@ -5,20 +5,8 @@ def namedGame = tasks.named('prepareMite').flatMap { it.outputJar }.get().asFile
 ext {
     runDir = file("${projectDir}/run") as File
     assetsDir = file(providers.gradleProperty('legacyAssetsDir').getOrElse('run/assets/virtual/legacy'))
-    nativesDir = file("${projectDir}/run/natives") as File
-
-    def buildClasspath = { ->
-        def classpathFiles = []
-        classpathFiles.add(shadowJar.archiveFile.get().asFile)
-        classpathFiles.add(runConfig.localJar)
-        classpathFiles.addAll(launchLibraries.files)
-        return files(classpathFiles)
-    }
-
     runConfig = [
             localJar: namedGame,
-            nativesDir: nativesDir,
-            buildClasspath: buildClasspath,
 
             jvmArgs: [
                     "-Xmx2G",
@@ -28,7 +16,6 @@ ext {
                     "-XX:MaxGCPauseMillis=100",
                     "-XX:+DisableExplicitGC",
                     "-Dminecraft.client.jar=${namedGame.absolutePath}",
-                    "-Djava.library.path=${nativesDir.absolutePath}",
                     "-Dlog4j.configurationFile=log4j2.xml",
                     "-DLog4jContextSelector=org.apache.logging.log4j.core.selector.BasicContextSelector",
                     "-Dlog4j2.debug=false",
@@ -49,36 +36,8 @@ ext {
                     "--height", 480
             ],
 
-            customLibs: launchLibraries,
-
-            workingDir: runDir,
-
-            debug: true
+            workingDir: runDir
     ]
-}
-
-tasks.register('cleanNatives', Delete) {
-    delete runConfig.nativesDir
-}
-
-tasks.register('extractNatives', Copy) {
-    dependsOn cleanNatives
-
-    doFirst {
-        runConfig.nativesDir.mkdirs()
-    }
-
-    from {
-        configurations.natives.collect { zipTree(it) }
-    }
-    into runConfig.nativesDir
-
-    include '**/*.dll'
-    include '**/*.so'
-    include '**/*.dylib'
-    include '**/*.jnilib'
-
-    exclude 'META-INF/**'
 }
 
 def checkLegacySounds = {
@@ -89,32 +48,6 @@ def checkLegacySounds = {
     }
 }
 
-tasks.register('runClient', JavaExec) {
-    group = 'fishloader'
-
-    dependsOn extractNatives
-    dependsOn shadowJar
-    dependsOn copyLogConfig
-
-    mainClass = 'net.xiaoyu233.fml.relaunch.client.Main'
-    doFirst checkLegacySounds
-    classpath = runConfig.buildClasspath.call()
-    def jvmArgsList = new ArrayList(runConfig.jvmArgs as Collection)
-    jvmArgsList.add("-Dlog.file.prefix=client")
-    jvmArgs(jvmArgsList)
-
-    args(runConfig.gameArgs)
-
-    workingDir = runConfig.workingDir
-}
-
-// The old bindings and their natives must never share the new client's classpath.
-ext.lwjgl3ClientArtifacts = { configuration ->
-    configuration.incoming.artifactView {
-        componentFilter { id -> !(id.group in ['org.lwjgl.lwjgl', 'net.java.jinput']) }
-    }
-}
-def clientLibraries = lwjgl3ClientArtifacts(launchLibraries).files
 def osName = providers.systemProperty('os.name').get().toLowerCase(Locale.ROOT)
 def arch = providers.systemProperty('os.arch').get()
 def platform = osName.startsWith('mac') ? 'macos' : osName.startsWith('windows') ? 'windows' : 'linux'
@@ -125,8 +58,8 @@ def lwjgl3Jar = tasks.register('lwjgl3Jar', Jar) {
     archiveClassifier = 'lwjgl3'
     from sourceSets.lwjgl3.output
 }
-def lwjgl3Files = files(shadowJar.archiveFile, namedGame, clientLibraries, lwjgl3Jar,
-        configurations.lwjgl3RuntimeClasspath, hostNatives)
+def serverFiles = files(shadowJar.archiveFile, tasks.named('prepareMite').flatMap { it.outputJar }, launchLibraries)
+def clientFiles = files(serverFiles, lwjgl3Jar, configurations.lwjgl3RuntimeClasspath, hostNatives)
 
 // R196 looks for this ZIP by name, even when no optional resource packs are selected.
 def packName = 'MITE Resource Pack 1.6.4'
@@ -149,35 +82,41 @@ tasks.register('prepareLwjgl3Resources') {
 
 apply from: 'gradle/legacy-audio.gradle'
 
-tasks.register('runClientLwjgl3', JavaExec) {
+tasks.register('runClient', JavaExec) {
     group = 'fishloader'
-    description = 'Launch the experimental SDL3 client with LWJGL 3.'
+    description = 'Launch the SDL3 client with LWJGL 3.'
     dependsOn shadowJar, copyLogConfig, prepareLwjgl3Resources, 'prepareLegacyAudio'
     mainClass = 'net.xiaoyu233.fml.relaunch.client.Main'
     doFirst checkLegacySounds
-    classpath = lwjgl3Files
-    jvmArgs(runConfig.jvmArgs.findAll { !it.startsWith('-Djava.library.path=') })
+    classpath = clientFiles
+    jvmArgs(runConfig.jvmArgs)
     jvmArgs '--enable-native-access=ALL-UNNAMED'
     if (platform == 'macos') {
         // AWT can take over Cocoa's main loop during world loading. SDL owns it here.
         jvmArgs '-XstartOnFirstThread', '-Djava.awt.headless=true'
     }
-    systemProperty 'fish.lwjgl3', 'true'
     systemProperty 'fish.lwjgl3.hidpi', providers.gradleProperty('hidpi').getOrElse('true')
     systemProperty 'log.file.prefix', 'client-lwjgl3'
     args(runConfig.gameArgs)
     workingDir = runConfig.workingDir
 }
 
+tasks.register('runClientLwjgl3') {
+    group = 'fishloader'
+    description = 'Compatibility alias for runClient.'
+    dependsOn 'runClient'
+}
+
 tasks.register('runServer', JavaExec) {
     group = 'fishloader'
 
-    dependsOn extractNatives
     dependsOn shadowJar
     dependsOn copyLogConfig
 
     mainClass = 'net.xiaoyu233.fml.relaunch.server.Main'
-    classpath = runConfig.buildClasspath.call()
+    classpath = serverFiles
+    systemProperty 'java.awt.headless', 'true'
+    args 'nogui'
     def jvmArgsList = new ArrayList(runConfig.jvmArgs as Collection)
     jvmArgsList.add("-Dlog.file.prefix=server")
     jvmArgs(jvmArgsList)
@@ -188,17 +127,11 @@ tasks.register('runServer', JavaExec) {
 tasks.register('showLaunchParams') {
     group = 'fishloader'
 
+    def client = tasks.named('runClient', JavaExec)
+    dependsOn shadowJar, lwjgl3Jar
     doLast {
-        def classpathFiles = [
-                shadowJar.archiveFile.get().asFile,
-                runConfig.localJar
-        ]
-        classpathFiles.addAll(runConfig.customLibs.files)
-
-        classpathFiles.eachWithIndex { file, index ->
-            println "  [${index + 1}] ${file.name} (${file.exists() ? 'exist' : 'doesNotExist'})"
-        }
-        println "java ${runConfig.jvmArgs.join(' ')} -cp ${classpathFiles.join(File.pathSeparator)} net.xiaoyu233.fml.relaunch.client.Main ${runConfig.gameArgs.join(' ')}"
+        def launch = client.get()
+        println "java ${launch.allJvmArgs.join(' ')} -cp ${launch.classpath.asPath} ${launch.mainClass.get()} ${launch.args.join(' ')}"
     }
 }
 
@@ -231,7 +164,7 @@ tasks.register('smokeLwjgl3', JavaExec) {
     group = 'verification'
     description = 'Check R196 and Paulscode linkage on the LWJGL 3 launch classpath without a display.'
     dependsOn shadowJar, prepareMite, lwjgl3TestClasses
-    classpath = files(sourceSets.lwjgl3Test.output, lwjgl3Files)
+    classpath = files(sourceSets.lwjgl3Test.output, clientFiles)
     mainClass = 'smoke.Lwjgl3Probe'
     args namedGame.absolutePath
 }
@@ -255,7 +188,7 @@ tasks.register('testLwjgl3Window', JavaExec) {
         def preload = providers.gradleProperty('ricPreload').getOrElse('true').toBoolean()
         def scenario = ric ? (preload ? 'ric' : 'ric-lazy') : 'loader'
         workingDir = layout.buildDirectory.dir("smoke/${scenario}/${side}").get().asFile
-        classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, launchLibraries)
+        classpath = files(sourceSets.smokeTest.output, side == 'client' ? clientFiles : serverFiles)
         mainClass = 'net.xiaoyu233.fml.relaunch.DevLaunchInjector'
         systemProperty 'java.awt.headless', 'true'
         // Deliberately mix a relative property with the absolute classpath entry.
@@ -361,7 +294,7 @@ tasks.register('smokeResources', JavaExec) {
     group = 'verification'
     dependsOn shadowJar, smokeTestClasses
     workingDir = layout.buildDirectory.dir('smoke/resources').get().asFile
-    classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, launchLibraries)
+    classpath = files(sourceSets.smokeTest.output, clientFiles)
     mainClass = 'smoke.ResourceProbe'
     systemProperty 'java.awt.headless', 'true'
     systemProperty 'minecraft.path', runConfig.localJar.absolutePath
@@ -375,7 +308,8 @@ tasks.register('benchmarkStartup', JavaExec) {
     description = 'Measure startup through mod initialization with empty and populated loader caches.'
     dependsOn shadowJar, smokeTestClasses
     workingDir = layout.buildDirectory.dir('benchmark/startup').get().asFile
-    classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, launchLibraries)
+    classpath = files(sourceSets.smokeTest.output, clientFiles)
+    systemProperty 'probe.serverClasspath', files(sourceSets.smokeTest.output, serverFiles).asPath
     mainClass = 'smoke.StartupBenchmark'
     systemProperty 'fishloader.profileStartup', providers.gradleProperty('profileStartup').getOrElse('false')
     args runConfig.localJar.absolutePath, file('src/smokeTest/lifecycle').absolutePath,
@@ -387,11 +321,20 @@ tasks.register('checkLaunchClasspath', JavaExec) {
     group = 'verification'
     description = 'Reject duplicate launch classes and check Authlib texture decoding offline.'
     dependsOn shadowJar, prepareMite, smokeTestClasses
-    def launchFiles = runConfig.buildClasspath.call()
+    def launchFiles = tasks.named('runClient', JavaExec).get().classpath
+    def serverLaunchFiles = tasks.named('runServer', JavaExec).get().classpath
+    inputs.files(serverLaunchFiles)
     inputs.files(launchFiles)
     classpath = files(sourceSets.smokeTest.output, launchFiles)
     mainClass = 'smoke.LaunchClasspathProbe'
-    doFirst { args launchFiles.files.toList() }
+    doFirst {
+        assert serverLaunchFiles.files == serverFiles.files
+        assert launchFiles.files == clientFiles.files
+        assert !serverLaunchFiles.files.any { it.name.startsWith('lwjgl') || it.name.contains('-lwjgl3') ||
+                it.name.startsWith('jinput-') || it.name.contains('-natives-') }
+        assert launchFiles.files.count { it.name.endsWith("-natives-${classifier}.jar") } == 4
+        args launchFiles.files.toList()
+    }
 }
 
 tasks.register('checkDistribution', JavaExec) {
@@ -430,7 +373,7 @@ def mixinChecks = ['client', 'server'].collect { side ->
         group = 'verification'
         dependsOn shadowJar, smokeTestClasses
         workingDir = layout.buildDirectory.dir("smoke/mixins/${side}").get().asFile
-        classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar, launchLibraries)
+        classpath = files(sourceSets.smokeTest.output, side == 'client' ? clientFiles : serverFiles)
         mainClass = 'smoke.MixinProbe'
         systemProperty 'java.awt.headless', 'true'
         systemProperty 'minecraft.path', runConfig.localJar.absolutePath

@@ -112,7 +112,7 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 			extensions.add(new DumpClassExtension());
 		}
 		dedicatedServer = FishLoader.isServer();
-		lwjgl3 = Boolean.getBoolean("fish.lwjgl3") && !dedicatedServer;
+		lwjgl3 = !dedicatedServer;
 		mixinTransformer = transformer;
 	}
 

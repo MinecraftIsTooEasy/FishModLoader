@@ -14,6 +14,15 @@ public final class Launcher {
                 || loader.getResource("net/java/games/input/Controller.class") != null) {
             throw new AssertionError("Unexpected LWJGL 2 or JInput dependency");
         }
+        if (args[0].equals("missingBridge")) {
+            try {
+                Bootstrap.launch(Target.class.getName(), args, false);
+                throw new AssertionError("Started a client without the LWJGL 3 bridge");
+            } catch (IllegalStateException expected) {
+                if (!expected.getMessage().contains("FishLoader:" + args[1] + ":lwjgl3")) throw expected;
+                return;
+            }
+        }
         if (server) {
             if (loader.getResource("org/lwjglx/opengl/Display.class") != null
                     || loader.getResource("org/lwjgl/Version.class") != null) {

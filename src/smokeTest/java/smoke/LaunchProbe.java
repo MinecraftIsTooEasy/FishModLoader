@@ -17,6 +17,14 @@ public final class LaunchProbe {
         if (!Arrays.equals(args, new String[]{"common", side, "cli"}) || !"a=b".equals(System.getProperty("probe.value"))) {
             throw new AssertionError("Incorrect Loom configuration " + Arrays.toString(args));
         }
+        ClassLoader libraries = LaunchProbe.class.getClassLoader();
+        boolean client = "client".equals(side);
+        if (libraries.getResource("org/lwjgl/opengl/Display.class") != null
+                || libraries.getResource("net/java/games/input/Controller.class") != null
+                || (libraries.getResource("org/lwjglx/opengl/Display.class") != null) != client
+                || (libraries.getResource("org/lwjgl/sdl/SDLInit.class") != null) != client) {
+            throw new AssertionError("Incorrect graphics libraries on " + side);
+        }
         checkMixinDiscovery();
         Bootstrap.launch("smoke.LaunchProbe$Target", args, "server".equals(side));
         // Require the target to have run to completion inside Knot.

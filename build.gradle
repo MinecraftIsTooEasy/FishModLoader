@@ -86,13 +86,12 @@ configurations {
     implementation.extendsFrom shaded
     launchLibs
     legacyRuntime.extendsFrom launchLibs
-    natives
     lwjgl3Natives
 }
 
 // Keep both launch graphs independently locked, including optional development libraries.
 def lockedConfigurations = ['miteInstaller', 'miteTools', 'shaded', 'compileClasspath',
-                            'runtimeClasspath', 'launchLibs', 'legacyRuntime', 'natives',
+                            'runtimeClasspath', 'launchLibs', 'legacyRuntime',
                             'lwjgl3CompileClasspath', 'lwjgl3RuntimeClasspath', 'lwjgl3Natives'].collect {
     configurations.getByName(it)
 }
@@ -141,9 +140,10 @@ dependencies {
     shaded libs.log4jCore
     shaded libs.commonsLang3
 
-    compileOnly libs.lwjgl
-    compileOnly libs.lwjglUtil
-    compileOnly libs.jinput
+    // R196 signatures use the original API. Never resolve LWJGL 2 natives or launch with it.
+    compileOnly(libs.lwjgl) { transitive = false }
+    compileOnly(libs.lwjglUtil) { transitive = false }
+    compileOnly(libs.jinput) { transitive = false }
 
     miteTools libs.asm
     miteTools libs.asmAnalysis
@@ -153,11 +153,6 @@ dependencies {
 
     shaded libs.sat4jPb
     shaded libs.sat4jCore
-
-    natives variantOf(libs.lwjglPlatform) { classifier('natives-windows') }
-    natives variantOf(libs.lwjglPlatform) { classifier('natives-linux') }
-    natives variantOf(libs.lwjglPlatform) { classifier('natives-osx') }
-    natives variantOf(libs.jinput) { classifier('natives-all') }
 
     // Resolve every supported classifier for verification, launch with only the host's natives.
     ['lwjgl', 'lwjgl-sdl', 'lwjgl-opengl', 'lwjgl-openal'].each { module ->
@@ -172,10 +167,6 @@ dependencies {
     // MITE's SimpleResource closes metadata readers through Commons IO.
     launchLibs libs.commonsIo
     launchLibs libs.joptSimple
-    launchLibs libs.lwjgl
-    launchLibs libs.lwjglUtil
-    // JInput already bundles JUtils.
-    launchLibs libs.jinput
     launchLibs libs.icu4j
     // The bundled loader supplies these libraries for both Mojang dependencies.
     def useBundledLibraries = { dep ->
@@ -205,7 +196,10 @@ dependencies {
     launchLibs libs.soundsystem
     launchLibs libs.codecwav
     launchLibs libs.libraryjavasound
-    launchLibs libs.librarylwjglopenal
+    launchLibs(libs.librarylwjglopenal) {
+        // Knot transforms Paulscode's OpenAL calls before class definition.
+        exclude group: 'org.lwjgl.lwjgl'
+    }
     launchLibs libs.codecjorbis
     launchLibs libs.argo
     launchLibs libs.bcprov

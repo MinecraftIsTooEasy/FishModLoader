@@ -53,30 +53,29 @@ jobs:
     timeout-minutes: 10
     environment: maven-release
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          server-id: moddedmite
+          server-username: MAVEN_USERNAME
+          server-password: MAVEN_PASSWORD
       - name: Check the tag and download the verified publication
         env:
           GH_TOKEN: ${{ github.token }}
+          EXPECTED: ${{ needs.verify.outputs.sums }}
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
-          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "release-$GITHUB_SHA"
-          sha256sum --check SHA256SUMS
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "release-$GITHUB_SHA" -D build/release
+          echo "$EXPECTED  build/release/SHA256SUMS" | sha256sum --check
 
-      - name: Deploy the tested files to ModdedMITE
+      - name: Deploy and read back the tested files
         env:
           VERSION: ${{ needs.validate.outputs.version }}
           MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
-        run: |
-          : "${MAVEN_USERNAME:?Missing MAVEN_USERNAME}" "${MAVEN_PASSWORD:?Missing MAVEN_PASSWORD}"
-          cat > "$RUNNER_TEMP/settings.xml" <<'XML'
-          <settings><servers><server>
-            <id>moddedmite</id>
-            <username>${env.MAVEN_USERNAME}</username>
-            <password>${env.MAVEN_PASSWORD}</password>
-          </server></servers></settings>
-          XML
-          base="FishLoader-$VERSION"
-          mvn -B -ntp -s "$RUNNER_TEMP/settings.xml" org.apache.maven.plugins:maven-deploy-plugin:3.1.4:deploy-file \
-            -DrepositoryId=moddedmite -Durl=https://maven.limingzxc.top/repository/maven-releases/ \
-            -Dfile="$base.jar" -Dsources="$base-sources.jar" -DpomFile="$base.pom" \
-            -Dfiles="$base-lwjgl3.jar,$base-lwjgl3-sources.jar" -Dclassifiers=lwjgl3,lwjgl3-sources -Dtypes=jar,jar
+        run: python3 -B .github/scripts/publish.py "$VERSION" --stage build/release --publish

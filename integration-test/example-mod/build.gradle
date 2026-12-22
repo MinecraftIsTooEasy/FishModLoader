@@ -58,6 +58,9 @@ configurations.clientGraphics.defaultDependencies { deps ->
         def metadata = jar.getJarEntry('META-INF/fishloader/runtime.json')
         def runtime = jar.getInputStream(metadata).withCloseable { new JsonSlurper().parse(it, 'UTF-8') }
         assert runtime.schemaVersion == 1 && runtime.loaderVersion == loaderVersion
+        assert runtime.capabilities.namedDevelopment && runtime.capabilities.intermediaryAccessWidener
+        assert runtime.capabilities.headlessServer && runtime.graphics.backend == 'lwjgl3'
+        assert runtime.graphics.windowSystem == 'sdl3'
         assert runtime.lwjgl3.compatibility == "org.moddedmite:FishLoader:${loaderVersion}:lwjgl3"
         deps.add(project.dependencies.create(runtime.lwjgl3.compatibility))
         runtime.lwjgl3.libraries.each { deps.add(project.dependencies.create(it)) }
@@ -77,7 +80,7 @@ mitePatcher {
     accessWidener = layout.file(rules.map { new File(it.destinationDir, 'fishmodloader.accesswidener') })
 }
 
-['client', 'server'].each { side ->
+['client', 'server', 'missingBridge'].each { side ->
     def launch = tasks.register("check${side.capitalize()}", JavaExec) {
         group = 'verification'
         def mod = tasks.named('jar').flatMap { it.archiveFile }
@@ -85,7 +88,6 @@ mitePatcher {
         classpath = sourceSets.probe.runtimeClasspath
         if (side == 'client') {
             classpath configurations.clientGraphics
-            systemProperty 'fish.lwjgl3', 'true'
             inputs.files(configurations.bridgeSources)
             doFirst {
                 new JarFile(configurations.bridgeSources.singleFile).withCloseable { archive ->

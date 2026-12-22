@@ -2,6 +2,21 @@
 
 FishLoader is a Mixin-based mod loader for Minecraft 1.6.4-MITE R196. Version 4 requires Java 25.
 
+## Launching 4.0.1
+
+Use JDK 25. Run `bash gradlew runClient` for the LWJGL 3 / SDL3 client or
+`bash gradlew runServer` for a headless server. The old `runClientLwjgl3`
+task delegates to `runClient`. The old JVM switch is optional and setting
+it to false does not enable LWJGL 2.
+
+Third-party launchers should remove LWJGL 2, JInput and their natives.
+Install the matching `FishLoader-4.0.1-lwjgl3.jar` on the client together
+with the graphics modules and host natives below. Supply
+`--enable-native-access=ALL-UNNAMED` and, on macOS, `-XstartOnFirstThread`
+and `-Djava.awt.headless=true`. The loader transforms the original game
+and Paulscode calls. Mods calling LWJGL 2 directly may need porting.
+The dedicated server needs only the base libraries, game and main loader.
+
 ## Fish Loom runtime metadata
 
 `bash gradlew generateFishLoaderRuntimeMetadata` writes
@@ -18,8 +33,11 @@ without transitive dependencies, since each list already includes the locked art
 * The Fish Loom client requires LWJGL 3 with SDL3. Add `lwjgl3.compatibility`,
   `lwjgl3.libraries` and exactly one entry from `lwjgl3.natives`. The keys are
   `linux`, `macos` and `windows` for x86-64, with an `-arm64` suffix for ARM64.
-  Set `-Dfish.lwjgl3=true` for the client. Missing compatibility classes or
-  natives should fail the launch without falling back to LWJGL 2.
+  The client fails on a missing bridge or incompatible graphics classpath.
+* The optional schema 1 fields added in 4.0.1 declare `capabilities.namedDevelopment`,
+  `capabilities.intermediaryAccessWidener`, `capabilities.headlessServer`,
+  the `graphics` backend and window system, and the embedded `mixin` group and version.
+  Older builds without these fields still need their legacy compatibility checks.
 
 ## Named development classpath
 
@@ -61,7 +79,7 @@ the legacy header.
 
 The publication attaches `org.moddedmite:FishLoader:<version>:lwjgl3` and
 `org.moddedmite:FishLoader:<version>:lwjgl3-sources` to the same POM as the loader.
-The bridge contains only `org.lwjglx` classes. The server can use the main artifact alone.
+The bridge contains only `org.lwjglx` classes. The server skips the bridge.
 The original remote 4.0.0 release predates both classifiers and the runtime descriptor.
 
 Run these commands from the repository root to test a local build in isolation.
@@ -74,3 +92,30 @@ bash gradlew -p integration-test/example-mod -PmiteAutoDownload=true check
 The client probe reads the bridge coordinate from the loader, checks the sources
 and links the LWJGL 3 and SDL3 classes without opening a window. The server probe
 checks that the graphics dependencies stay off its classpath.
+
+### Rehearse and publish FishLoader 4.0.1
+
+Use JDK 25, Python 3 and Maven 3.9 for a local rehearsal. The first command
+stages the main JAR, client bridge, both source JARs and POM. The second tests
+a file repository, including repeat uploads and conflicting or missing files.
+The last command leaves a Maven repository for a consumer build.
+
+```sh
+sh gradlew verifyChecksums
+python3 -B .github/scripts/test_publication.py 4.0.1
+python3 -B .github/scripts/publish.py 4.0.1 --local-repository build/rehearsal
+```
+
+For a release, configure the GitHub environment `maven-release` with required
+reviewers and the environment secrets `MAVEN_USERNAME` and `MAVEN_PASSWORD`.
+Create tag `v4.0.1` on a commit merged into `master`. Manually run
+[Publish FishLoader to Maven](.github/workflows/release.yml) on that tag.
+CI verifies the Linux candidate and passes its manifest digest to the publish
+job. After approval the job checks the tag and digest, deploys the tested files
+to ModdedMITE releases and reads back all five files. Matching files are
+skipped. If the version is incomplete or differs, inspect the repository
+before retrying. Keep released versions immutable.
+
+For the MITE-196 toolchain, publish the mappings and loader before Fish Loom
+so its release test can use the public versions. The original 4.0.0 release
+must stay available for legacy consumers.
