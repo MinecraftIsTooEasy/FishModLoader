@@ -128,6 +128,8 @@ final class LegacyScene implements AutoCloseable {
         };
     }
 
+    boolean isRecording() { return recording != null; }
+
     void command(Runnable operation) {
         if (recording == null) operation.run();
         else recording.commands.add(operation);

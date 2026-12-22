@@ -52,11 +52,58 @@ public final class GeometryProbe {
             assertColor(vk.captureFrame(), 2, 0, 0);
             if (vk.staticUploads() != 2) throw new AssertionError("Incorrect mesh lifetime");
             verifyMenuPixels(vk);
+            verifyListTextures(vk);
             verifyWorldPixels(vk);
             System.out.println("Indexed quads, nonzero first, matrix stack, nested display lists, replacement and deletion passed");
         } finally {
             Display.destroy();
         }
+    }
+
+    private static void verifyListTextures(VulkanRenderer vk) {
+        int atlas = glGenTextures(), sprite = glGenTextures(), list = glGenLists(1);
+        int target = GL11.GL_TEXTURE_2D, type = GL12.GL_UNSIGNED_INT_8_8_8_8_REV;
+        glEnable(target);
+        glColor3f(1, 1, 1);
+        glBindTexture(target, atlas);
+        var pixel = IntBuffer.wrap(new int[]{0, 0xffff0000}).position(1);
+        glTexImage2D(target, 0, GL11.GL_RGBA, 1, 1, 0, GL12.GL_BGRA, type, pixel);
+
+        // Loading a new texture inside GL_COMPILE must not overwrite the currently bound atlas.
+        glNewList(list, GL_COMPILE);
+        glBindTexture(target, sprite);
+        glTexImage2D(target, 0, GL11.GL_RGBA, 1, 1, 0, GL12.GL_BGRA, type, (IntBuffer)null);
+        pixel.put(1, 0xff00ff00);
+        glTexSubImage2D(target, 0, 0, 0, 1, 1, GL12.GL_BGRA, type, pixel);
+        glEndList();
+        pixel.put(1, 0);
+        strip(-1, 0);
+        glCallList(list);
+        strip(0, 1);
+        var frame = vk.captureFrame();
+        assertColor(frame, 1, 255, 0);
+        assertColor(frame, 3, 0, 255);
+
+        // The list owns a snapshot even after the destination is deleted and recreated.
+        glDeleteTextures(sprite);
+        glCallList(list);
+        strip(-1, 0);
+        glNewList(list, GL_COMPILE);
+        pixel.put(1, 0xffff0000);
+        glTexImage2D(target, 0, GL11.GL_RGBA, 1, 1, 0, GL12.GL_BGRA, type, pixel);
+        glEndList();
+        pixel.put(1, 0);
+        glCallList(list);
+        strip(0, 1);
+        glDeleteLists(list, 1);
+        glDeleteTextures(sprite);
+        glDeleteTextures(atlas);
+        frame = vk.captureFrame();
+        assertColor(frame, 1, 0, 255);
+        assertColor(frame, 3, 255, 0);
+        if (pixel.position() != 1) throw new AssertionError("List consumed the source buffer");
+        glDisable(target);
+        System.out.println("Display-list texture isolation, snapshots and replay passed");
     }
 
     private static void verifyWorldPixels(VulkanRenderer vk) {
