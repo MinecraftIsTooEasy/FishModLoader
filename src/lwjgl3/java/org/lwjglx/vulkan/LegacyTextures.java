@@ -16,6 +16,7 @@ import static org.lwjglx.vulkan.VulkanContext.check;
 
 /** Base-level BGRA images used by MITE's texture manager. Queue writes in draw order. */
 final class LegacyTextures implements AutoCloseable {
+    final TextureStaging staging = new TextureStaging();
     private final LegacyScene scene;
     private final VulkanContext vk;
     private final Map<Integer, Texture> textures = new HashMap<>();
@@ -210,11 +211,17 @@ final class LegacyTextures implements AutoCloseable {
         int count = Math.multiplyExact(w, h);
         if (dst == null || x < 0 || y < 0 || w <= 0 || h <= 0 || x > dst.width - w || y > dst.height - h
                 || pixels.remaining() < count) throw new IllegalArgumentException("Invalid texture region");
-        var staging = new UploadBuffer(vk, Math.multiplyExact(count, 4), VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
-        scene.retired.add(staging::close);
-        staging.data.asIntBuffer().put(pixels.slice(pixels.position(), count));
-        staging.flush(count * 4);
-        if (FrameMetrics.DETAIL) FrameMetrics.textureBytes += (long) count * 4;
+        long start = FrameMetrics.DETAIL ? System.nanoTime() : 0;
+        int bytes = Math.multiplyExact(count, Integer.BYTES);
+        var page = staging.reserve(vk, bytes);
+        int offset = page.data.position();
+        page.data.asIntBuffer().put(0, pixels, pixels.position(), count);
+        page.data.position(offset + bytes);
+        if (FrameMetrics.DETAIL) {
+            FrameMetrics.textureWrites++;
+            FrameMetrics.textureBytes += bytes;
+            FrameMetrics.stagingNanos += System.nanoTime() - start;
+        }
         dst.populated = true;
         scene.transfer((cmd, image, width, height) -> dst.transfer(cmd, () -> {
             try (var stack = MemoryStack.stackPush()) {
@@ -222,7 +229,8 @@ final class LegacyTextures implements AutoCloseable {
                 region.get(0).imageSubresource().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
                 region.get(0).imageOffset().set(x, y, 0);
                 region.get(0).imageExtent().set(w, h, 1);
-                vkCmdCopyBufferToImage(cmd, staging.buffer, dst.handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, region);
+                region.get(0).bufferOffset(offset);
+                vkCmdCopyBufferToImage(cmd, page.buffer, dst.handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, region);
             }
         }));
     }
@@ -259,6 +267,7 @@ final class LegacyTextures implements AutoCloseable {
     }
 
     @Override public void close() {
+        staging.close();
         if (white.image != null) white.image.close();
         for (var texture : textures.values()) if (texture.image != null) texture.image.close();
         if (pool != 0) vkDestroyDescriptorPool(vk.device, pool, null);

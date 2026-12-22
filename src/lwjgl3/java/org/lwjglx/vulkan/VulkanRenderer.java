@@ -11,6 +11,7 @@ import static org.lwjgl.sdl.SDLVideo.*;
 public final class VulkanRenderer implements Renderer {
     private VulkanContext vk;
     private Swapchain chain;
+    private GraphicsPipelines pipelines;
     private LegacyScene scene;
 
     public void beginLegacy() {
@@ -38,6 +39,7 @@ public final class VulkanRenderer implements Renderer {
     @Override public void create(long window) {
         this.window = window;
         vk.create(window);
+        pipelines = new GraphicsPipelines(vk.device);
         owner = Thread.currentThread();
         if (!recreate()) throw new IllegalStateException("Vulkan surface has no drawable pixels");
         System.out.println("FishLoader SDL3 / Vulkan " + version() + " / " + adapter());
@@ -53,8 +55,9 @@ public final class VulkanRenderer implements Renderer {
         }
         if (width <= 0 || height <= 0) return false;
         if (chain != null) chain.close();
-        chain = new Swapchain(vk);
+        chain = new Swapchain(vk, pipelines);
         rebuild = !chain.create(width, height, vsync);
+        if (!rebuild && scene != null) chain.requireLegacySupport();
         return !rebuild;
     }
 
@@ -124,6 +127,8 @@ public final class VulkanRenderer implements Renderer {
         owner = null;
         if (chain != null) chain.close();
         chain = null;
+        if (pipelines != null) pipelines.close();
+        pipelines = null;
         if (scene != null) {
             LegacyGL.detach();
             scene.close();

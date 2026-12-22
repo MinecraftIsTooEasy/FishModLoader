@@ -15,10 +15,12 @@ public final class FrameMetrics {
     // A game loop normally presents the previous camera pass before building the next one.
     // GPU timestamps are keyed by submission, including submissions made for readback.
     public static long submission, sceneLoop, submittedScene;
-    public static int presentMode = -1, swapInterval = Integer.MIN_VALUE;
+    public static int surfaceFormat, presentMode = -1, swapInterval = Integer.MIN_VALUE;
     public static long fence, acquire, geometry, record, submit, present;
     public static long listRecord, listReplay, upload, uploadedBytes, uploads, replays, recordings, draws;
     public static long vertexSnapshot, vertexBytes, textureBytes;
+    public static final boolean DEDICATED_STAGING = DETAIL && Boolean.getBoolean("fish.profile.dedicatedStaging");
+    public static long textureWrites, stagingAllocations, stagingFlushes, stagingNanos;
     public static long requestedCommands, stateCommands;
     public static boolean readback, rebuild;
 
@@ -26,6 +28,7 @@ public final class FrameMetrics {
         fence = acquire = geometry = record = submit = present = 0;
         listRecord = listReplay = upload = uploadedBytes = uploads = replays = recordings = draws = 0;
         vertexSnapshot = vertexBytes = textureBytes = 0;
+        textureWrites = stagingAllocations = stagingFlushes = stagingNanos = 0;
         requestedCommands = stateCommands = 0;
         readback = rebuild = false;
     }

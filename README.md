@@ -1,6 +1,8 @@
 # FishLoader
 
-FishLoader is a Mixin-based mod loader for Minecraft 1.6.4 with MITE R195 or R196. It requires **Java 25** and supports both the LWJGL 3 / SDL3 client and headless dedicated servers.
+FishLoader is a Mixin-based mod loader for Minecraft 1.6.4 with MITE R196. It requires **Java 25** and supports both the LWJGL 3 / SDL3 client and headless dedicated servers.
+
+**MITE R196 is the only target for new development and routine testing.** Existing R195 compatibility remains in place. We investigate R195 issues as they are reported.
 
 ## Build and run FishLoader
 
@@ -50,9 +52,10 @@ resets its own WorldProbe save and screenshots. Supply a save directory containi
 The test mod places a platform across chunk boundaries, aims at glass in front of
 water and gold, checks a portal, switches to the Nether and back, then reloads the
 world. The comparison samples the middle of each frame to exclude the HUD.
-Use a fixed save for comparable camera positions. For R195, also supply
+Use a fixed save for comparable camera positions. World tests default to R196.
+To reproduce a reported R195 issue, supply
 `-PworldGameJar=/path/to/195.jar` and `-PworldPackDir=/path/to/resourcepacks`
-with the matching MITE resource pack. The default game is R196.
+with the matching MITE resource pack.
 
 The regular client defaults to OpenGL. To opt in, use
 `bash gradlew runClient -Dfish.renderer=vulkan` for Vulkan 1.4 or
@@ -102,6 +105,11 @@ These [experiments](docs/vulkan-p61.md) only affect the isolated benchmark.
 Vulkan world profiles also count state commands before and after reuse.
 Add `-PprofileRebind` to a detailed Vulkan profile to force all bindings for
 each draw. See [P6.2 results](docs/vulkan-p62.md) for the comparison.
+
+Detailed Vulkan profiles also record texture writes, buffer allocations, flushes
+and CPU time spent staging pixels. Add `-PprofileDedicatedStaging` to allocate
+a separate buffer for each write. See [P6.3 results](docs/vulkan-p63.md) for
+the upload measurements and pipeline reuse during swapchain recreation.
 
 ## License
 

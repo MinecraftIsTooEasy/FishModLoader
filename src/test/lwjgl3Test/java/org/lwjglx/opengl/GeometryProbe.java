@@ -54,6 +54,8 @@ public final class GeometryProbe {
             assertColor(vk.captureFrame(), 2, 0, 0);
             if (vk.staticUploads() != 2) throw new AssertionError("Incorrect mesh lifetime");
             verifyMenuPixels(vk);
+            verifyTextureStaging(vk);
+            verifyRecreation(vk);
             verifyWorldPixels(vk);
             System.out.println("Indexed quads, nonzero first, matrix stack, nested display lists, replacement and deletion passed");
         } finally {
@@ -93,6 +95,93 @@ public final class GeometryProbe {
         assertColor(vk.captureFrame(), 2, 255, 0);
         if (FrameMetrics.DETAIL && (FrameMetrics.requestedCommands != 21 || FrameMetrics.stateCommands != 8))
             throw new AssertionError("Unexpected depth bias bindings " + FrameMetrics.stateCommands);
+    }
+
+    private static void verifyTextureStaging(VulkanRenderer vk) {
+        int texture = glGenTextures();
+        int target = GL11.GL_TEXTURE_2D;
+        int type = GL12.GL_UNSIGNED_INT_8_8_8_8_REV;
+        glBindTexture(target, texture);
+        glEnable(target);
+        glColor3f(1, 1, 1);
+        var pixels = IntBuffer.allocate(128 * 128 + 1).position(1);
+        FrameMetrics.beginLoop();
+        // Two writes fill a 32 KiB page exactly. Oversized data must not invalidate pending slices.
+        java.util.Arrays.fill(pixels.array(), 0xffff0000);
+        glTexImage2D(target, 0, GL11.GL_RGBA, 64, 64, 0, GL12.GL_BGRA, type, pixels);
+        glTexSubImage2D(target, 0, 0, 0, 64, 64, GL12.GL_BGRA, type, pixels);
+        strip(-1, 0);
+        java.util.Arrays.fill(pixels.array(), 0xff00ff00);
+        glTexImage2D(target, 0, GL11.GL_RGBA, 128, 128, 0, GL12.GL_BGRA, type, pixels);
+        strip(0, 1);
+        glTexSubImage2D(target, 0, 1, 2, 1, 1, GL12.GL_BGRA, type, pixels);
+        java.util.Arrays.fill(pixels.array(), 0);
+        var frame = vk.captureFrame();
+        assertColor(frame, 1, 255, 0);
+        assertColor(frame, 3, 0, 255);
+        if (pixels.position() != 1 || (FrameMetrics.DETAIL && FrameMetrics.stagingFlushes != 3))
+            throw new AssertionError("Incorrect staging offsets or page boundaries");
+
+        var pixel = org.lwjgl.BufferUtils.createIntBuffer(2).position(1);
+        glTexImage2D(target, 0, GL11.GL_RGBA, 1, 1, 0, GL12.GL_BGRA, type, pixel);
+        for (int i = 0; i < 8; i++) {
+            FrameMetrics.beginLoop();
+            pixel.put(1, 0xffff0000);
+            glTexSubImage2D(target, 0, 0, 0, 1, 1, GL12.GL_BGRA, type, pixel);
+            strip(-1, 0);
+            pixel.put(1, 0xff00ff00);
+            glTexSubImage2D(target, 0, 0, 0, 1, 1, GL12.GL_BGRA, type, pixel);
+            strip(0, 1);
+            pixel.put(1, 0);
+            if (i < 7) Display.update();
+            else {
+                glDeleteTextures(texture);
+                frame = vk.captureFrame();
+                assertColor(frame, 1, 255, 0);
+                assertColor(frame, 3, 0, 255);
+            }
+            if (FrameMetrics.DETAIL && i >= 3 && (FrameMetrics.stagingAllocations != 0 || FrameMetrics.stagingFlushes != 1))
+                throw new AssertionError("Expected one recycled texture page");
+        }
+        glDisable(target);
+        System.out.println("Ordered texture staging, page rollover, oversized uploads and fence reuse passed");
+    }
+
+    private static void verifyRecreation(VulkanRenderer vk) {
+        // Warm up the same textured style before measuring four swapchain rebuilds.
+        long created = 0, nanos = 0;
+        int texture = glGenTextures();
+        glBindTexture(GL11.GL_TEXTURE_2D, texture);
+        glEnable(GL11.GL_TEXTURE_2D);
+        var pixels = IntBuffer.wrap(new int[]{0xffff0000});
+        for (int i = 0; i <= 4; i++) {
+            FrameMetrics.beginLoop();
+            if (i == 0) {
+                glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, 1, 1, 0, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
+            } else {
+                pixels.put(0, i % 2 == 0 ? 0xffff0000 : 0xff00ff00);
+                glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
+            }
+            strip(-1, 1);
+            int previousFormat = FrameMetrics.surfaceFormat;
+            long previousCount = FrameMetrics.pipelines;
+            Display.setVSyncEnabled(i % 2 == 0);
+            var frame = vk.captureFrame();
+            assertColor(frame, 2, i % 2 == 0 ? 255 : 0, i % 2 == 0 ? 0 : 255);
+            if (i == 0) {
+                created = FrameMetrics.pipelines;
+                nanos = FrameMetrics.pipelineNanos;
+            } else if (FrameMetrics.ENABLED) {
+                if (!FrameMetrics.rebuild) throw new AssertionError("Expected a VSync-triggered rebuild");
+                long expected = previousFormat == FrameMetrics.surfaceFormat ? 0 : 2;
+                if (FrameMetrics.pipelines - previousCount != expected)
+                    throw new AssertionError("Unexpected pipeline count after VSync change");
+            }
+        }
+        glDeleteTextures(texture);
+        glDisable(GL11.GL_TEXTURE_2D);
+        System.out.printf(java.util.Locale.ROOT, "Four rebuilds created %d pipelines in %.3f ms%n",
+                FrameMetrics.pipelines - created, (FrameMetrics.pipelineNanos - nanos) / 1e6);
     }
 
     private static void verifyWorldPixels(VulkanRenderer vk) {

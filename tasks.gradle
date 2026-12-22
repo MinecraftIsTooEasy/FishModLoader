@@ -256,6 +256,7 @@ tasks.named('check') { dependsOn checkRendererModes }
         }
         if (name == 'runVulkanPreview') args 'preview'
         if (name == 'testVulkanWindow') {
+            systemProperty 'fish.profile', 'true'
             args layout.buildDirectory.file('reports/vulkan/triangle.png').get().asFile
             systemProperty 'java.awt.headless', 'true'
         }
@@ -554,6 +555,7 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
                 timeout = java.time.Duration.ofSeconds(300 + (long) (count / 10))
                 systemProperty 'fish.profile', 'true'
                 systemProperty 'fish.profile.rebind', providers.gradleProperty('profileRebind').isPresent()
+                systemProperty 'fish.profile.dedicatedStaging', providers.gradleProperty('profileDedicatedStaging').isPresent()
                 systemProperty 'fish.profile.minimal', providers.gradleProperty('profileMinimal').isPresent()
                 def route = providers.gradleProperty('profileRoute').getOrElse(budget.isPresent() ? 'travel' : 'static')
                 if (budget.isPresent()) {

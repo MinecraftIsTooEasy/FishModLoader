@@ -43,7 +43,8 @@ public final class WorldProfile {
             + "sync_ns,tick_ns,camera_ns,chunk_ns,chunk_calls,updated,backlog,chunk_record_ns,chunk_replay_ns,"
             + "records,replays,upload_ns,uploads,upload_bytes,fence_ns,acquire_ns,geometry_ns,record_ns,submit_ns,"
             + "present_ns,draws,vertex_snapshot_ns,vertex_bytes,texture_bytes,interrupted,route_tick,"
-            + "budget_ns,yielded,oldest_pending_ns,stopped,state_requested,state_emitted\n";
+            + "budget_ns,yielded,oldest_pending_ns,stopped,state_requested,state_emitted,"
+            + "texture_writes,staging_allocations,staging_flushes,staging_ns\n";
 
     private static final class Sample {
         final long frame = FrameMetrics.frame, submission = FrameMetrics.submission;
@@ -59,6 +60,8 @@ public final class WorldProfile {
                 FrameMetrics.vertexBytes, FrameMetrics.textureBytes};
         final double pathTick = routeTick;
         final long requested = FrameMetrics.requestedCommands, emitted = FrameMetrics.stateCommands;
+        final long writes = FrameMetrics.textureWrites, allocations = FrameMetrics.stagingAllocations;
+        final long flushes = FrameMetrics.stagingFlushes, staging = FrameMetrics.stagingNanos;
         final long budget = ChunkBudget.limit, oldest = ChunkBudget.oldest;
         final boolean yielded = ChunkBudget.yielded, stopped = ChunkBudget.stopped && pathTick >= 0;
         final boolean bypass = unpaced;
@@ -83,7 +86,9 @@ public final class WorldProfile {
             csv.append(',').append(interrupted ? 1 : 0).append(',').append(pathTick)
                     .append(',').append(budget).append(',').append(yielded ? 1 : 0)
                     .append(',').append(oldest).append(',').append(stopped ? 1 : 0)
-                    .append(',').append(requested).append(',').append(emitted).append('\n');
+                    .append(',').append(requested).append(',').append(emitted)
+                    .append(',').append(writes).append(',').append(allocations)
+                    .append(',').append(flushes).append(',').append(staging).append('\n');
         }
     }
 
@@ -291,6 +296,12 @@ public final class WorldProfile {
                     if (emitted == 0 || emitted > requested || FrameMetrics.REBIND != (emitted == requested))
                         throw new AssertionError("Unexpected Vulkan state count " + emitted + " / " + requested);
                     line("State commands %d / %d (%.2f%% removed)", emitted, requested, 100.0 * (requested - emitted) / requested);
+                    line("Texture staging (%s) %d writes, %d new buffers, %d flushes, %.3f ms CPU wall time",
+                            FrameMetrics.DEDICATED_STAGING ? "dedicated" : "pooled",
+                            batch.stream().mapToLong(s -> s.writes).sum(),
+                            batch.stream().mapToLong(s -> s.allocations).sum(),
+                            batch.stream().mapToLong(s -> s.flushes).sum(),
+                            batch.stream().mapToLong(s -> s.staging).sum() / 1e6);
                     line("Queue submit %s", percentiles(batch, s -> s.submit));
                     line("Slowest 5%% chunk recording %s, upload %s, queue submit %s",
                             percentiles(tail, s -> s.recording), percentiles(tail, s -> s.upload), percentiles(tail, s -> s.submit));
