@@ -99,6 +99,10 @@ and `-PchunkBudgetUs=0` for the control, then repeat with
 frame cap and checks the pending update queue after the camera stops.
 These [experiments](docs/vulkan-p61.md) only affect the isolated benchmark.
 
+Vulkan world profiles also count state commands before and after reuse.
+Add `-PprofileRebind` to a detailed Vulkan profile to force all bindings for
+each draw. See [P6.2 results](docs/vulkan-p62.md) for the comparison.
+
 ## License
 
 FishLoader is licensed under the [GNU General Public License v3.0](LICENSE) (GPL-3.0-only). Third-party components retain their respective licenses.

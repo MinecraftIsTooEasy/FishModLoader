@@ -147,8 +147,8 @@ final class Swapchain implements AutoCloseable {
             if (FrameMetrics.DETAIL) start = System.nanoTime();
             frame.begin(vk, images[i]);
             if (scene == null) {
-                GraphicsPipeline.begin(frame.cmd, views[i], width, height, new org.joml.Vector4f(.01f,.02f,.04f,1), false, 0);
-                pipeline.draw(frame.cmd, width, height, null, 0, 0, 0, 0);
+                GraphicsPipeline.begin(frame, views[i], width, height, new org.joml.Vector4f(.01f,.02f,.04f,1), false, 0);
+                pipeline.draw(frame, width, height, null, 0, 0, 0, 0);
             } else {
                 long before = FrameMetrics.DETAIL ? System.nanoTime() : 0;
                 frame.geometry.prepare(scene);
@@ -171,9 +171,13 @@ final class Swapchain implements AutoCloseable {
                     }
                     if (d == 0 || transfers != null) {
                         frame.depth.begin(vk, frame.cmd, width, height, d != 0);
-                        GraphicsPipeline.begin(frame.cmd, views[i], width, height, scene.clear, d != 0, frame.depth.view);
+                        GraphicsPipeline.begin(frame, views[i], width, height, scene.clear, d != 0, frame.depth.view);
                     }
-                    if (d != 0 && scene.depthClears.get(d)) GraphicsPipeline.clearDepth(frame.cmd, width, height);
+                    if (d != 0 && scene.depthClears.get(d)) {
+                        GraphicsPipeline.clearDepth(frame.cmd, width, height);
+                        // Re-emit state after a mid-pass clear, including on MoltenVK.
+                        frame.bindings.reset();
+                    }
                     if (d == scene.draws.size()) break;
                     var draw = scene.draws.get(d);
                     var selected = pipelines.computeIfAbsent(draw.style(), style -> {
@@ -184,7 +188,7 @@ final class Swapchain implements AutoCloseable {
                     });
                     var mesh = draw.mesh();
                     boolean dynamic = mesh.dynamic != null;
-                    selected.draw(frame.cmd, width, height, draw, dynamic ? frame.geometry.dynamic() : mesh.fixed.buffer,
+                    selected.draw(frame, width, height, draw, dynamic ? frame.geometry.dynamic() : mesh.fixed.buffer,
                             dynamic ? offset : 0, frame.geometry.indices(), frame.geometry.stateSet);
                     if (dynamic) offset += mesh.dynamic.length;
                 }

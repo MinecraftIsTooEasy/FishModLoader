@@ -250,7 +250,10 @@ tasks.named('check') { dependsOn checkRendererModes }
             args 'partial'
         }
         mainClass = fallback ? 'org.lwjglx.opengl.VulkanFallbackProbe' : 'org.lwjglx.opengl.VulkanWindowProbe'
-        if (name == 'testVulkanGeometry') mainClass = 'org.lwjglx.opengl.GeometryProbe'
+        if (name == 'testVulkanGeometry') {
+            mainClass = 'org.lwjglx.opengl.GeometryProbe'
+            systemProperty 'fish.profile', 'true'
+        }
         if (name == 'runVulkanPreview') args 'preview'
         if (name == 'testVulkanWindow') {
             args layout.buildDirectory.file('reports/vulkan/triangle.png').get().asFile
@@ -550,6 +553,7 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
                 if (count < 100 || count > 30000) throw new GradleException('profileFrames must be 100..30000')
                 timeout = java.time.Duration.ofSeconds(300 + (long) (count / 10))
                 systemProperty 'fish.profile', 'true'
+                systemProperty 'fish.profile.rebind', providers.gradleProperty('profileRebind').isPresent()
                 systemProperty 'fish.profile.minimal', providers.gradleProperty('profileMinimal').isPresent()
                 def route = providers.gradleProperty('profileRoute').getOrElse(budget.isPresent() ? 'travel' : 'static')
                 if (budget.isPresent()) {

@@ -15,7 +15,6 @@ import java.util.function.ToLongFunction;
 /** Test mod only. Collect on the client thread, write after the last world has closed. */
 public final class WorldProfile {
     public static final int WARMUP = 600;
-    public static final boolean TERRAIN_ONLY = Boolean.getBoolean("probe.terrainOnly");
     private static final String ROUTE = System.getProperty("probe.route", "static");
     private static int startTick = -1;
     private static double routeTick;
@@ -44,7 +43,7 @@ public final class WorldProfile {
             + "sync_ns,tick_ns,camera_ns,chunk_ns,chunk_calls,updated,backlog,chunk_record_ns,chunk_replay_ns,"
             + "records,replays,upload_ns,uploads,upload_bytes,fence_ns,acquire_ns,geometry_ns,record_ns,submit_ns,"
             + "present_ns,draws,vertex_snapshot_ns,vertex_bytes,texture_bytes,interrupted,route_tick,"
-            + "budget_ns,yielded,oldest_pending_ns,stopped\n";
+            + "budget_ns,yielded,oldest_pending_ns,stopped,state_requested,state_emitted\n";
 
     private static final class Sample {
         final long frame = FrameMetrics.frame, submission = FrameMetrics.submission;
@@ -59,6 +58,7 @@ public final class WorldProfile {
                 FrameMetrics.present, FrameMetrics.draws, FrameMetrics.vertexSnapshot,
                 FrameMetrics.vertexBytes, FrameMetrics.textureBytes};
         final double pathTick = routeTick;
+        final long requested = FrameMetrics.requestedCommands, emitted = FrameMetrics.stateCommands;
         final long budget = ChunkBudget.limit, oldest = ChunkBudget.oldest;
         final boolean yielded = ChunkBudget.yielded, stopped = ChunkBudget.stopped && pathTick >= 0;
         final boolean bypass = unpaced;
@@ -82,7 +82,8 @@ public final class WorldProfile {
             for (long n : counters) csv.append(',').append(n);
             csv.append(',').append(interrupted ? 1 : 0).append(',').append(pathTick)
                     .append(',').append(budget).append(',').append(yielded ? 1 : 0)
-                    .append(',').append(oldest).append(',').append(stopped ? 1 : 0).append('\n');
+                    .append(',').append(oldest).append(',').append(stopped ? 1 : 0)
+                    .append(',').append(requested).append(',').append(emitted).append('\n');
         }
     }
 
@@ -171,7 +172,7 @@ public final class WorldProfile {
                     : "GL swap interval " + (FrameMetrics.swapInterval == Integer.MIN_VALUE ? "unknown" : FrameMetrics.swapInterval);
             line("Framebuffer %dx%d, %s, order %s, detail %s", Display.getFramebufferWidth(),
                     Display.getFramebufferHeight(), presentation, ORDER, FrameMetrics.DETAIL);
-            line("Route %s, terrain only %s", ROUTE, TERRAIN_ONLY);
+            line("Route %s, terrain only %s", ROUTE, Scenario.TERRAIN_ONLY);
             line("Display.create to first present %.2f ms", FrameMetrics.firstPresent / 1e6);
         }
         if (FrameMetrics.liveChunks != 0) throw new AssertionError("Retained chunk buffers " + FrameMetrics.liveChunks);
@@ -285,6 +286,11 @@ public final class WorldProfile {
                         1e9 * batch.stream().mapToLong(s -> s.updates).sum() / Arrays.stream(times).sum(),
                         batch.stream().mapToInt(s -> s.queued).max().orElseThrow(), percentiles(tail, s -> s.chunks));
                 if (Display.isVulkan()) {
+                    long requested = batch.stream().mapToLong(s -> s.requested).sum();
+                    long emitted = batch.stream().mapToLong(s -> s.emitted).sum();
+                    if (emitted == 0 || emitted > requested || FrameMetrics.REBIND != (emitted == requested))
+                        throw new AssertionError("Unexpected Vulkan state count " + emitted + " / " + requested);
+                    line("State commands %d / %d (%.2f%% removed)", emitted, requested, 100.0 * (requested - emitted) / requested);
                     line("Queue submit %s", percentiles(batch, s -> s.submit));
                     line("Slowest 5%% chunk recording %s, upload %s, queue submit %s",
                             percentiles(tail, s -> s.recording), percentiles(tail, s -> s.upload), percentiles(tail, s -> s.submit));

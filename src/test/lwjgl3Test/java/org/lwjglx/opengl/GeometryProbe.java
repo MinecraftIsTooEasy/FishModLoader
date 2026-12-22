@@ -3,6 +3,7 @@ package org.lwjglx.opengl;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
+import org.lwjglx.graphics.FrameMetrics;
 import org.lwjglx.graphics.RendererMode;
 import org.lwjglx.vulkan.VulkanRenderer;
 
@@ -41,6 +42,7 @@ public final class GeometryProbe {
                 assertColor(capture, left ? 1 : 3, 255, 0);
                 assertColor(capture, left ? 3 : 1, 0, 0);
             }
+            verifyBindings(vk, list);
             if (vk.staticUploads() != 1) throw new AssertionError("Display list was reuploaded");
             glCallList(list);
             Display.update();
@@ -59,6 +61,40 @@ public final class GeometryProbe {
         }
     }
 
+    private static void verifyBindings(VulkanRenderer vk, int list) {
+        int w = Display.getFramebufferWidth(), h = Display.getFramebufferHeight();
+        for (int i = 0; i < 3; i++) {
+            FrameMetrics.beginLoop();
+            glViewport(0, 0, w / 2, h);
+            glCallList(list);
+            glViewport(0, 0, 0, h);
+            glCallList(list); // Skipped. The previous viewport must remain bound.
+            glViewport(0, 0, w / 2, h);
+            glCallList(list);
+            glViewport(w / 2, 0, w / 2, h);
+            glCallList(list);
+            var frame = vk.captureFrame();
+            assertColor(frame, 1, 255, 0);
+            assertColor(frame, 3, 255, 0);
+            // First indexed draw needs six state commands, the other two only one viewport change.
+            if (FrameMetrics.DETAIL && (FrameMetrics.requestedCommands != 18 || FrameMetrics.stateCommands != 7))
+                throw new AssertionError("Unexpected binding count " + FrameMetrics.stateCommands + "/" + FrameMetrics.requestedCommands);
+        }
+        glViewport(0, 0, w, h);
+        FrameMetrics.beginLoop();
+        glEnable(GL11.GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(1, 1);
+        glCallList(list);
+        glCallList(list);
+        glPolygonOffset(1, 2);
+        glCallList(list);
+        glDisable(GL11.GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(0, 0);
+        assertColor(vk.captureFrame(), 2, 255, 0);
+        if (FrameMetrics.DETAIL && (FrameMetrics.requestedCommands != 21 || FrameMetrics.stateCommands != 8))
+            throw new AssertionError("Unexpected depth bias bindings " + FrameMetrics.stateCommands);
+    }
+
     private static void verifyWorldPixels(VulkanRenderer vk) {
         glPushMatrix();
         glTranslatef(2, 3, 4);
@@ -70,6 +106,11 @@ public final class GeometryProbe {
         }
         glPopMatrix();
         glEnable(GL11.GL_DEPTH_TEST);
+        glPushAttrib(GL11.GL_DEPTH_BUFFER_BIT);
+        glDisable(GL11.GL_DEPTH_TEST);
+        if (glIsEnabled(GL11.GL_DEPTH_TEST)) throw new AssertionError("Depth disable ignored");
+        glPopAttrib();
+        if (!glIsEnabled(GL11.GL_DEPTH_TEST)) throw new AssertionError("Depth flag not restored");
         glDepthFunc(GL11.GL_LESS);
         glColor3f(1, 0, 0);
         strip(-1, 1);

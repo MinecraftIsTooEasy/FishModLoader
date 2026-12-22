@@ -7,6 +7,7 @@ public final class FrameMetrics {
     private FrameMetrics() {}
     public static final boolean ENABLED = Boolean.getBoolean("fish.profile");
     public static final boolean DETAIL = ENABLED && !Boolean.getBoolean("fish.profile.minimal");
+    public static final boolean REBIND = DETAIL && Boolean.getBoolean("fish.profile.rebind");
     public static long started, firstPresent, frame, chunkBytes, chunkUploads, pipelineNanos, pipelines;
     public static long allocatedBytes, allocations, liveChunks;
     public static BiConsumer<Long, Long> gpuResult = (id, nanos) -> {};
@@ -18,12 +19,14 @@ public final class FrameMetrics {
     public static long fence, acquire, geometry, record, submit, present;
     public static long listRecord, listReplay, upload, uploadedBytes, uploads, replays, recordings, draws;
     public static long vertexSnapshot, vertexBytes, textureBytes;
+    public static long requestedCommands, stateCommands;
     public static boolean readback, rebuild;
 
     public static void beginLoop() {
         fence = acquire = geometry = record = submit = present = 0;
         listRecord = listReplay = upload = uploadedBytes = uploads = replays = recordings = draws = 0;
         vertexSnapshot = vertexBytes = textureBytes = 0;
+        requestedCommands = stateCommands = 0;
         readback = rebuild = false;
     }
 

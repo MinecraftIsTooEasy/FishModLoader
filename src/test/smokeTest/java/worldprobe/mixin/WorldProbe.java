@@ -78,7 +78,7 @@ public class WorldProbe {
             if (org.lwjglx.opengl.Display.isVulkan() != Boolean.getBoolean("probe.expectVulkan"))
                 throw new AssertionError("Unexpected world renderer");
             if (FrameMetrics.ENABLED) WorldProfile.menu(probeRuns);
-            boolean terrain = FrameMetrics.ENABLED && WorldProfile.TERRAIN_ONLY;
+            boolean terrain = FrameMetrics.ENABLED && Scenario.TERRAIN_ONLY;
             if (probeRuns == (terrain ? 1 : FrameMetrics.ENABLED ? 5 : 2)) {
                 if (FrameMetrics.ENABLED) WorldProfile.finish();
                 if (!terrain) Scenario.checkScreenshots();
@@ -91,6 +91,8 @@ public class WorldProbe {
                     new WorldSettings(7837L, EnumGameType.SURVIVAL, true, false, WorldType.DEFAULT, false));
             return;
         }
+        if (Scenario.TERRAIN_ONLY && mc.thePlayer != null && mc.thePlayer.isDead)
+            throw new AssertionError("Player died during terrain benchmark");
         if (mc.theWorld == null || mc.thePlayer == null || mc.currentScreen != null) return;
         int step = Scenario.requested;
         if (step != Scenario.completed || mc.thePlayer.dimension != (step == 3 ? -1 : 0)) return;
@@ -111,7 +113,7 @@ public class WorldProbe {
         if (probeFrames >= 120) {
             if (FrameMetrics.ENABLED && step == 0 && (probeFrames < WorldProfile.WARMUP || WorldProfile.sample())) return;
             if (step == 0) BlockIdProbe.verify(mc.theWorld);
-            if (step < 4 && !(FrameMetrics.ENABLED && WorldProfile.TERRAIN_ONLY)) {
+            if (step < 4 && !(FrameMetrics.ENABLED && Scenario.TERRAIN_ONLY)) {
                 probeFrames = 0;
                 Scenario.requested = step + 1;
                 return;

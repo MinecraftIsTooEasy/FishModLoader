@@ -11,6 +11,7 @@ import static org.lwjglx.vulkan.VulkanContext.check;
 /** Resources reused together after the graphics submission fence signals. */
 final class Frame {
     final DepthTarget depth = new DepthTarget();
+    final GraphicsPipeline.Bindings bindings = new GraphicsPipeline.Bindings();
     final FrameGeometry geometry = new FrameGeometry();
     VkCommandBuffer cmd;
     long acquired;

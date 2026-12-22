@@ -80,7 +80,9 @@ final class LegacyScene implements AutoCloseable {
     final Matrix4fStack model = new Matrix4fStack(64), projection = new Matrix4fStack(16);
     final Matrix4fStack[] texture = {new Matrix4fStack(16), new Matrix4fStack(16)};
     final Vector4f color = new Vector4f(1), clear = new Vector4f();
-    final Set<Integer> enabled = new HashSet<>();
+    // Avoid boxing GL enums for every draw. Keep arbitrary extension values outside the bitset.
+    final BitSet enabled = new BitSet();
+    final Set<Integer> extraCaps = new HashSet<>();
     final List<Draw> draws = new ArrayList<>();
     final List<Runnable> retired = new ArrayList<>();
     private final Map<Integer, DisplayList> lists = new HashMap<>();
@@ -158,22 +160,22 @@ final class LegacyScene implements AutoCloseable {
                 case GL_LINE_STRIP -> VK_PRIMITIVE_TOPOLOGY_LINE_STRIP;
                 default -> throw new UnsupportedOperationException("GL primitive " + primitive);
             };
-            boolean blend = enabled.contains(GL_BLEND);
-            boolean selection = enabled.contains(GL_COLOR_LOGIC_OP);
-            int faces = outline || !enabled.contains(GL_CULL_FACE) ? VK_CULL_MODE_NONE : switch (cull) {
+            boolean blend = enabled.get(GL_BLEND);
+            boolean selection = enabled.get(GL_COLOR_LOGIC_OP);
+            int faces = outline || !enabled.get(GL_CULL_FACE) ? VK_CULL_MODE_NONE : switch (cull) {
                 case GL_BACK -> VK_CULL_MODE_BACK_BIT;
                 case GL_FRONT -> VK_CULL_MODE_FRONT_BIT;
                 default -> VK_CULL_MODE_FRONT_AND_BACK;
             };
-            boolean test = enabled.contains(GL_DEPTH_TEST);
+            boolean test = enabled.get(GL_DEPTH_TEST);
             var style = new Style(topology, blend ? source : GL_ONE, blend ? destination : GL_ZERO, mask, selection,
-                    test ? depthFunc - GL_NEVER : -1, test && depthMask, faces, enabled.contains(GL_POLYGON_OFFSET_FILL));
+                    test ? depthFunc - GL_NEVER : -1, test && depthMask, faces, enabled.get(GL_POLYGON_OFFSET_FILL));
             if (uniforms.remaining() < WorldState.STRIDE) {
                 uniforms = org.lwjgl.BufferUtils.createByteBuffer(Math.multiplyExact(2, uniforms.capacity())).put(uniforms.flip());
             }
             world.store(this, mesh, uniforms);
             draws.add(new Draw(mesh, style, view, projection.mul(model, new Matrix4f()),
-                    mesh.colored || selection ? new Vector4f(1) : new Vector4f(color), enabled.contains(GL_ALPHA_TEST) ? alpha : -1,
+                    mesh.colored || selection ? new Vector4f(1) : new Vector4f(color), enabled.get(GL_ALPHA_TEST) ? alpha : -1,
                     textures.descriptor(0), textures.descriptor(1), draws.size(), world.factor, world.units,
                     outline ? world.lineWidth : 0));
         });

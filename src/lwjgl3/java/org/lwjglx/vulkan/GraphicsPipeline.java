@@ -132,7 +132,7 @@ final class GraphicsPipeline implements AutoCloseable {
         }
     }
 
-    static void begin(VkCommandBuffer cmd, long view, int width, int height, org.joml.Vector4f clear, boolean load, long depthView) {
+    static void begin(Frame frame, long view, int width, int height, org.joml.Vector4f clear, boolean load, long depthView) {
         try (var stack = MemoryStack.stackPush()) {
             var color = VkRenderingAttachmentInfo.calloc(1, stack);
             color.get(0).sType$Default().imageView(view).imageLayout(VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
@@ -148,7 +148,8 @@ final class GraphicsPipeline implements AutoCloseable {
                 rendering.pDepthAttachment(depth);
             }
             rendering.renderArea().extent().set(width, height);
-            vkCmdBeginRendering(cmd, rendering);
+            vkCmdBeginRendering(frame.cmd, rendering);
+            frame.bindings.reset();
         }
     }
 
@@ -162,36 +163,90 @@ final class GraphicsPipeline implements AutoCloseable {
         }
     }
 
-    void draw(VkCommandBuffer cmd, int width, int height, LegacyScene.Draw draw, long buffer, long offset, long indices, long stateSet) {
+    /** Owned by one frame slot. Each rendering segment starts with no assumed command state. */
+    static final class Bindings {
+        private long pipeline, layout, texture, lightmap, state, buffer, offset, indices;
+        private LegacyScene.View view;
+        private float units, factor;
+
+        void reset() {
+            pipeline = layout = buffer = indices = VK_NULL_HANDLE;
+            view = null;
+            units = Float.NaN;
+        }
+    }
+
+    void draw(Frame frame, int width, int height, LegacyScene.Draw draw, long buffer, long offset, long indices, long stateSet) {
+        var view = draw == null ? null : draw.view();
+        if (view != null && (view.width() <= 0 || view.height() <= 0)) return;
+        var cmd = frame.cmd;
+        var bound = frame.bindings;
+        if (FrameMetrics.REBIND) bound.reset();
+        boolean first = bound.pipeline == VK_NULL_HANDLE;
         try (var stack = MemoryStack.stackPush()) {
-            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
-            var viewport = VkViewport.calloc(1, stack);
-            viewport.get(0).width(width).height(height).maxDepth(1);
-            if (draw != null && draw.view() != null) {
-                var v = draw.view();
-                if (v.width() <= 0 || v.height() <= 0) return;
-                viewport.get(0).x(v.x()).y(height - v.y() - v.height()).width(v.width()).height(v.height());
+            if (FrameMetrics.DETAIL && draw == null) FrameMetrics.requestedCommands += 3;
+            if (bound.pipeline != pipeline) {
+                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+                bound.pipeline = pipeline;
+                if (FrameMetrics.DETAIL) FrameMetrics.stateCommands++;
             }
-            vkCmdSetViewport(cmd, 0, viewport);
-            var scissor = VkRect2D.calloc(1, stack);
-            scissor.get(0).extent().set(width, height);
-            vkCmdSetScissor(cmd, 0, scissor);
+            // Every pipeline here declares viewport, scissor and depth bias dynamic.
+            if (first || !java.util.Objects.equals(bound.view, view)) {
+                var viewport = VkViewport.calloc(1, stack);
+                viewport.get(0).width(width).height(height).maxDepth(1);
+                if (view != null)
+                    viewport.get(0).x(view.x()).y(height - view.y() - view.height()).width(view.width()).height(view.height());
+                vkCmdSetViewport(cmd, 0, viewport);
+                bound.view = view;
+                if (FrameMetrics.DETAIL) FrameMetrics.stateCommands++;
+            }
+            if (first) {
+                var scissor = VkRect2D.calloc(1, stack);
+                scissor.get(0).extent().set(width, height);
+                vkCmdSetScissor(cmd, 0, scissor);
+                if (FrameMetrics.DETAIL) FrameMetrics.stateCommands++;
+            }
             if (draw == null) {
                 vkCmdDraw(cmd, 3, 1, 0, 0);
                 return;
             }
+            boolean indexed = draw.mesh().mode == org.lwjgl.opengl.GL11.GL_QUADS;
+            if (FrameMetrics.DETAIL) FrameMetrics.requestedCommands += 5 + (indexed ? 1 : 0) + (draw.style().bias() ? 1 : 0);
             var constants = stack.malloc(PUSH_SIZE);
             draw.mvp().get(0, constants);
             draw.color().get(64, constants);
             float line = draw.lineWidth();
             constants.putFloat(80, draw.alpha()).putInt(84, draw.index()).putFloat(88, line / width)
                     .putFloat(92, line / height);
-            if (draw.style().bias()) vkCmdSetDepthBias(cmd, draw.units(), 0, draw.factor());
+            if (draw.style().bias() && (bound.units != draw.units() || bound.factor != draw.factor())) {
+                vkCmdSetDepthBias(cmd, draw.units(), 0, draw.factor());
+                bound.units = draw.units();
+                bound.factor = draw.factor();
+                if (FrameMetrics.DETAIL) FrameMetrics.stateCommands++;
+            }
             vkCmdPushConstants(cmd, layout, STAGES, 0, constants);
-            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, stack.longs(draw.descriptor(), draw.lightmap(), stateSet), null);
-            vkCmdBindVertexBuffers(cmd, 0, stack.longs(buffer), stack.longs(offset));
-            if (draw.mesh().mode == org.lwjgl.opengl.GL11.GL_QUADS) {
-                vkCmdBindIndexBuffer(cmd, indices, 0, VK_INDEX_TYPE_UINT32);
+            if (bound.layout != layout || bound.texture != draw.descriptor()
+                    || bound.lightmap != draw.lightmap() || bound.state != stateSet) {
+                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0,
+                        stack.longs(draw.descriptor(), draw.lightmap(), stateSet), null);
+                bound.layout = layout;
+                bound.texture = draw.descriptor();
+                bound.lightmap = draw.lightmap();
+                bound.state = stateSet;
+                if (FrameMetrics.DETAIL) FrameMetrics.stateCommands++;
+            }
+            if (bound.buffer != buffer || bound.offset != offset) {
+                vkCmdBindVertexBuffers(cmd, 0, stack.longs(buffer), stack.longs(offset));
+                bound.buffer = buffer;
+                bound.offset = offset;
+                if (FrameMetrics.DETAIL) FrameMetrics.stateCommands++;
+            }
+            if (indexed) {
+                if (bound.indices != indices) {
+                    vkCmdBindIndexBuffer(cmd, indices, 0, VK_INDEX_TYPE_UINT32);
+                    bound.indices = indices;
+                    if (FrameMetrics.DETAIL) FrameMetrics.stateCommands++;
+                }
                 vkCmdDrawIndexed(cmd, draw.mesh().count / 4 * 6, 1, 0, 0, 0);
             } else vkCmdDraw(cmd, draw.mesh().count, 1, 0, 0);
         }

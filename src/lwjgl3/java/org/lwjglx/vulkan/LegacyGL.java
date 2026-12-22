@@ -68,15 +68,17 @@ public final class LegacyGL {
         var s = scene();
         s.command(() -> {
             if (cap == GL_TEXTURE_2D) s.textures.enabled[s.unit] = value;
-            else if (value) s.enabled.add(cap);
-            else s.enabled.remove(cap);
+            else if ((cap & ~0xffff) == 0) s.enabled.set(cap, value);
+            else if (value) s.extraCaps.add(cap);
+            else s.extraCaps.remove(cap);
         });
     }
     public static void glEnable(int cap) { enable(cap, true); }
     public static void glDisable(int cap) { enable(cap, false); }
     public static boolean glIsEnabled(int cap) {
         var s = scene();
-        return cap == GL_TEXTURE_2D ? s.textures.enabled[s.unit] : s.enabled.contains(cap);
+        if (cap == GL_TEXTURE_2D) return s.textures.enabled[s.unit];
+        return (cap & ~0xffff) == 0 ? s.enabled.get(cap) : s.extraCaps.contains(cap);
     }
     public static void glAlphaFunc(int function, float alpha) {
         var s = scene();

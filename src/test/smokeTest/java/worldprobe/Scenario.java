@@ -10,6 +10,7 @@ import javax.imageio.ImageIO;
 
 /** Only loaded by the isolated test mod. Mutate the world exclusively on the server thread. */
 public final class Scenario {
+    public static final boolean TERRAIN_ONLY = Boolean.getBoolean("probe.terrainOnly");
     public static volatile int requested, completed;
     public static int baseX, baseZ;
 
@@ -30,6 +31,12 @@ public final class Scenario {
     }
 
     public static void tick(MinecraftServer server) {
+        // Keep random mob attacks from interrupting a long benchmark on its disposable copy.
+        if (TERRAIN_ONLY) {
+            var players = server.getConfigurationManager().playerEntityList;
+            if (!players.isEmpty()) ((ServerPlayer) players.getFirst()).capabilities.disableDamage = true;
+            return;
+        }
         int step = requested;
         if (step == completed) return;
         var players = server.getConfigurationManager();
