@@ -1,0 +1,171 @@
+package org.lwjglx.vulkan;
+
+import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.SharedLibrary;
+import org.lwjgl.util.vma.VmaAllocatorCreateInfo;
+import org.lwjgl.util.vma.VmaVulkanFunctions;
+import org.lwjgl.vulkan.*;
+
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.lwjgl.sdl.SDLError.SDL_GetError;
+import static org.lwjgl.sdl.SDLVulkan.*;
+import static org.lwjgl.util.vma.Vma.*;
+import static org.lwjgl.vulkan.KHRPortabilityEnumeration.*;
+import static org.lwjgl.vulkan.KHRPortabilitySubset.VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME;
+import static org.lwjgl.vulkan.KHRSurface.*;
+import static org.lwjgl.vulkan.KHRSwapchain.VK_KHR_SWAPCHAIN_EXTENSION_NAME;
+import static org.lwjgl.vulkan.VK14.*;
+
+/** Owns the SDL Vulkan library reference, instance, surface and logical device, in that order. */
+final class VulkanContext implements AutoCloseable {
+    private boolean loaded;
+    private VkInstance instance;
+    long surface, allocator;
+    VkPhysicalDevice physical;
+    VkDevice device;
+    VkQueue graphics, presentation;
+    int graphicsFamily, presentFamily;
+    String adapter, version;
+
+    static void check(int result, String operation) {
+        if (result != VK_SUCCESS) throw new IllegalStateException(operation + " failed (VkResult " + result + ")");
+    }
+
+    private static String version(int api) {
+        return VK_API_VERSION_MAJOR(api) + "." + VK_API_VERSION_MINOR(api) + "." + VK_API_VERSION_PATCH(api);
+    }
+
+    void load() {
+        // LWJGL extracts MoltenVK from the classifier JAR. SDL must use that very same library.
+        var library = (SharedLibrary) VK.getFunctionProvider();
+        if (!SDL_Vulkan_LoadLibrary(library.getPath()))
+            throw new IllegalStateException("SDL_Vulkan_LoadLibrary: " + SDL_GetError());
+        loaded = true;
+        if (SDL_Vulkan_GetVkGetInstanceProcAddr() != library.getFunctionAddress("vkGetInstanceProcAddr"))
+            throw new IllegalStateException("SDL and LWJGL loaded different Vulkan libraries");
+        int api = VK.getInstanceVersionSupported();
+        if (api < VK_API_VERSION_1_4) throw new IllegalStateException("Vulkan 1.4 required, loader reports " + version(api));
+    }
+
+    void create(long window) {
+        try (var stack = MemoryStack.stackPush()) {
+            var required = SDL_Vulkan_GetInstanceExtensions();
+            if (required == null) throw new IllegalStateException("SDL instance extensions: " + SDL_GetError());
+            var extensions = stack.mallocPointer(required.remaining() + 1).put(required);
+            var count = stack.callocInt(1);
+            check(vkEnumerateInstanceExtensionProperties((ByteBuffer) null, count, null), "Count instance extensions");
+            var available = VkExtensionProperties.malloc(count.get(0), stack);
+            check(vkEnumerateInstanceExtensionProperties((ByteBuffer) null, count, available), "List instance extensions");
+            var app = VkApplicationInfo.calloc(stack).sType$Default().pApplicationName(stack.UTF8("FishLoader"))
+                    .apiVersion(VK_API_VERSION_1_4);
+            var info = VkInstanceCreateInfo.calloc(stack).sType$Default().pApplicationInfo(app);
+            if (available.stream().anyMatch(e -> e.extensionNameString().equals(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME))) {
+                extensions.put(stack.UTF8(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME));
+                info.flags(VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR);
+            }
+            info.ppEnabledExtensionNames(extensions.flip());
+            var pointer = stack.mallocPointer(1);
+            check(vkCreateInstance(info, null, pointer), "Create Vulkan 1.4 instance");
+            instance = new VkInstance(pointer.get(0), info);
+            var handle = stack.mallocLong(1);
+            if (!SDL_Vulkan_CreateSurface(window, instance, null, handle))
+                throw new IllegalStateException("SDL surface: " + SDL_GetError());
+            surface = handle.get(0);
+            check(vkEnumeratePhysicalDevices(instance, count, null), "Count GPUs");
+            if (count.get(0) == 0) throw new IllegalStateException("No Vulkan devices detected");
+            var devices = stack.mallocPointer(count.get(0));
+            check(vkEnumeratePhysicalDevices(instance, count, devices), "List GPUs");
+            var rejected = new ArrayList<String>();
+            for (int i = 0; i < count.get(0); i++) {
+                if (select(new VkPhysicalDevice(devices.get(i), instance), rejected)) return;
+            }
+            throw new IllegalStateException("No suitable Vulkan 1.4 device: " + rejected);
+        }
+    }
+
+    private boolean select(VkPhysicalDevice gpu, List<String> rejected) {
+        try (var stack = MemoryStack.stackPush()) {
+            var properties = VkPhysicalDeviceProperties.malloc(stack);
+            vkGetPhysicalDeviceProperties(gpu, properties);
+            String name = properties.deviceNameString() + " " + version(properties.apiVersion());
+            if (properties.apiVersion() < VK_API_VERSION_1_4) return reject(rejected, name, "requires 1.4");
+
+            var features = VkPhysicalDeviceVulkan13Features.calloc(stack).sType$Default();
+            vkGetPhysicalDeviceFeatures2(gpu, VkPhysicalDeviceFeatures2.calloc(stack).sType$Default().pNext(features));
+            if (!features.dynamicRendering() || !features.synchronization2())
+                return reject(rejected, name, "missing dynamic rendering or synchronization2");
+
+            var count = stack.callocInt(1);
+            vkGetPhysicalDeviceQueueFamilyProperties(gpu, count, null);
+            var families = VkQueueFamilyProperties.malloc(count.get(0), stack);
+            vkGetPhysicalDeviceQueueFamilyProperties(gpu, count, families);
+            int draw = -1, present = -1;
+            var supported = stack.mallocInt(1);
+            for (int i = 0; i < count.get(0); i++) {
+                check(vkGetPhysicalDeviceSurfaceSupportKHR(gpu, i, surface, supported), "Check presentation");
+                boolean canDraw = (families.get(i).queueFlags() & VK_QUEUE_GRAPHICS_BIT) != 0;
+                boolean canPresent = supported.get(0) != 0;
+                if (canDraw && canPresent) { draw = present = i; break; }
+                if (canDraw) draw = i;
+                if (canPresent) present = i;
+            }
+            if (draw < 0 || present < 0) return reject(rejected, name, "missing graphics or presentation queue");
+
+            check(vkEnumerateDeviceExtensionProperties(gpu, (ByteBuffer) null, count, null), "Count device extensions");
+            // Extension lists on desktop drivers can exceed the thread-local stack.
+            var extensions = stack.mallocPointer(2);
+            try (var available = VkExtensionProperties.malloc(count.get(0))) {
+                check(vkEnumerateDeviceExtensionProperties(gpu, (ByteBuffer) null, count, available), "List device extensions");
+                for (var ext : available) {
+                    String id = ext.extensionNameString();
+                    if (id.equals(VK_KHR_SWAPCHAIN_EXTENSION_NAME) || id.equals(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME))
+                        extensions.put(stack.UTF8(id));
+                }
+                if (available.stream().noneMatch(e -> e.extensionNameString().equals(VK_KHR_SWAPCHAIN_EXTENSION_NAME)))
+                    return reject(rejected, name, "missing swapchain");
+            }
+            var queues = VkDeviceQueueCreateInfo.calloc(draw == present ? 1 : 2, stack);
+            for (int i = 0; i < queues.capacity(); i++)
+                queues.get(i).sType$Default().queueFamilyIndex(i == 0 ? draw : present).pQueuePriorities(stack.floats(1f));
+            var enabled = VkPhysicalDeviceVulkan13Features.calloc(stack).sType$Default()
+                    .dynamicRendering(true).synchronization2(true);
+            var info = VkDeviceCreateInfo.calloc(stack).sType$Default().pNext(enabled)
+                    .pQueueCreateInfos(queues).ppEnabledExtensionNames(extensions.flip());
+            var pointer = stack.mallocPointer(1);
+            int result = vkCreateDevice(gpu, info, null, pointer);
+            if (result != VK_SUCCESS) return reject(rejected, name, "vkCreateDevice returned " + result);
+            physical = gpu;
+            device = new VkDevice(pointer.get(0), gpu, info);
+            graphicsFamily = draw;
+            presentFamily = present;
+            vkGetDeviceQueue(device, draw, 0, pointer);
+            graphics = new VkQueue(pointer.get(0), device);
+            vkGetDeviceQueue(device, present, 0, pointer);
+            presentation = new VkQueue(pointer.get(0), device);
+            var allocatorInfo = VmaAllocatorCreateInfo.calloc(stack).instance(instance).physicalDevice(gpu)
+                    .device(device).vulkanApiVersion(VK_API_VERSION_1_4)
+                    .pVulkanFunctions(VmaVulkanFunctions.calloc(stack).set(instance, device));
+            check(vmaCreateAllocator(allocatorInfo, pointer), "Create VMA allocator");
+            allocator = pointer.get(0);
+            adapter = properties.deviceNameString();
+            version = version(properties.apiVersion());
+            return true;
+        }
+    }
+
+    private static boolean reject(List<String> rejected, String name, String reason) {
+        rejected.add(name + " (" + reason + ")");
+        return false;
+    }
+
+    @Override public void close() {
+        if (allocator != 0) vmaDestroyAllocator(allocator);
+        if (device != null) vkDestroyDevice(device, null);
+        if (surface != 0) SDL_Vulkan_DestroySurface(instance, surface, null);
+        if (instance != null) vkDestroyInstance(instance, null);
+        if (loaded) SDL_Vulkan_UnloadLibrary();
+    }
+}

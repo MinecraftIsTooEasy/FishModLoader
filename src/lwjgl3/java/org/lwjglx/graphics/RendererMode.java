@@ -1,6 +1,7 @@
 package org.lwjglx.graphics;
 
 import org.lwjglx.LWJGLException;
+import org.lwjglx.vulkan.VulkanRenderer;
 
 import java.util.Locale;
 
@@ -24,15 +25,15 @@ public enum RendererMode {
         };
     }
 
-    public Renderer newRenderer() throws LWJGLException {
-        return switch (this) {
-            case OPENGL -> new OpenGLRenderer();
-            case AUTO -> {
-                System.out.println("FishLoader: Vulkan 1.4 backend not implemented yet, using OpenGL.");
-                yield new OpenGLRenderer();
-            }
-            case VULKAN -> throw new LWJGLException(
-                    "Vulkan 1.4 backend not implemented yet. Use -Dfish.renderer=opengl or auto.");
-        };
+    /** The game still issues direct GL calls. Only the standalone preview is Vulkan-ready. */
+    public RendererMode forGame() throws LWJGLException {
+        if (this == VULKAN) throw new LWJGLException(
+                "Vulkan 1.4 game rendering is not ready. Use runVulkanPreview or -Dfish.renderer=opengl.");
+        if (this == AUTO) System.out.println("FishLoader: legacy game rendering requires OpenGL for now.");
+        return OPENGL;
+    }
+
+    public Renderer newRenderer() {
+        return this == OPENGL ? new OpenGLRenderer() : new VulkanRenderer();
     }
 }

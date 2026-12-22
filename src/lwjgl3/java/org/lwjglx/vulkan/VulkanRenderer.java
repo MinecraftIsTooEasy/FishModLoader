@@ -1,0 +1,94 @@
+package org.lwjglx.vulkan;
+
+import org.lwjgl.system.MemoryStack;
+import org.lwjglx.graphics.Renderer;
+import org.lwjglx.opengl.PixelFormat;
+
+import static org.lwjgl.sdl.SDLError.SDL_GetError;
+import static org.lwjgl.sdl.SDLVideo.*;
+
+public final class VulkanRenderer implements Renderer {
+    private VulkanContext vk;
+    private Swapchain chain;
+    private Thread owner;
+    private long window;
+    private boolean vsync = true, rebuild;
+    private int width, height;
+
+    @Override public long prepareWindow(PixelFormat format) {
+        vk = new VulkanContext();
+        vk.load();
+        return SDL_WINDOW_VULKAN | SDL_WINDOW_HIDDEN;
+    }
+
+    @Override public void create(long window) {
+        this.window = window;
+        vk.create(window);
+        owner = Thread.currentThread();
+        if (!recreate()) throw new IllegalStateException("Vulkan surface has no drawable pixels");
+        System.out.println("FishLoader SDL3 / Vulkan " + version() + " / " + adapter());
+    }
+
+    private boolean recreate() {
+        try (var stack = MemoryStack.stackPush()) {
+            var w = stack.callocInt(1);
+            var h = stack.callocInt(1);
+            if (!SDL_GetWindowSizeInPixels(window, w, h)) throw new IllegalStateException(SDL_GetError());
+            width = w.get(0);
+            height = h.get(0);
+        }
+        if (width <= 0 || height <= 0) return false;
+        if (chain != null) chain.close();
+        chain = new Swapchain(vk);
+        rebuild = !chain.create(width, height, vsync);
+        return !rebuild;
+    }
+
+    @Override public void resize(int width, int height) {
+        if (width != this.width || height != this.height) rebuild = true;
+    }
+
+    @Override public void setSwapInterval(int interval) {
+        boolean enabled = interval != 0;
+        if (enabled != vsync) rebuild = true;
+        vsync = enabled;
+    }
+
+    @Override public boolean present() {
+        render(null);
+        return true;
+    }
+
+    private void render(Readback readback) {
+        if (!isCurrent()) throw new IllegalStateException("Vulkan window belongs to another thread");
+        if ((SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) != 0) {
+            rebuild = true;
+            return;
+        }
+        if (rebuild && !recreate()) return;
+        rebuild = !chain.draw(readback);
+    }
+
+    /** Packed 8-bit pixels in surface order, top row first. */
+    public record Capture(int width, int height, boolean bgra, byte[] pixels) {}
+
+    public Capture captureFrame() {
+        try (var readback = new Readback()) {
+            render(readback);
+            return readback.result;
+        }
+    }
+
+    @Override public boolean isCurrent() { return owner == Thread.currentThread(); }
+    @Override public String adapter() { return vk.adapter; }
+    @Override public String version() { return vk.version; }
+
+    @Override public void close() {
+        owner = null;
+        if (chain != null) chain.close();
+        chain = null;
+        if (vk != null) vk.close();
+        vk = null;
+        window = 0;
+    }
+}

@@ -9,6 +9,7 @@ plugins {
 sourceSets {
     bootstrap
     lwjgl3
+    shaderCompiler
     lwjglCheck {
         java.srcDirs = ['src/test/lwjglCheck/java']
         resources.srcDirs = ['src/test/lwjglCheck/resources']
@@ -114,6 +115,7 @@ configurations {
     lwjgl3Natives
     vulkanLibraries { transitive = false; canBeConsumed = false }
     vulkanNatives { transitive = false; canBeConsumed = false }
+    shaderNatives { transitive = false; canBeConsumed = false }
     lwjgl3CompileOnly.extendsFrom vulkanLibraries
     legacyUtilitySources { transitive = false; canBeConsumed = false }
 }
@@ -122,7 +124,8 @@ configurations {
 def lockedConfigurations = ['miteInstaller', 'miteMappings', 'miteTools', 'shaded', 'compileClasspath',
                             'runtimeClasspath', 'launchLibs', 'legacyRuntime',
                             'lwjgl3CompileClasspath', 'lwjgl3RuntimeClasspath', 'lwjgl3Natives',
-                            'vulkanLibraries', 'vulkanNatives'].collect {
+                            'vulkanLibraries', 'vulkanNatives', 'shaderCompilerCompileClasspath',
+                            'shaderCompilerRuntimeClasspath', 'shaderNatives'].collect {
     configurations.getByName(it)
 }
 lockedConfigurations.each { it.resolutionStrategy.activateDependencyLocking() }
@@ -226,6 +229,9 @@ dependencies {
     }
 
     vulkanLibraries(libs.joml) { transitive = false }
+    def shaderc = "org.lwjgl:lwjgl-shaderc:${libs.versions.lwjgl3.get()}"
+    shaderCompilerImplementation shaderc
+    lwjgl3Platforms.each { platform -> shaderNatives "${shaderc}:natives-${platform}" }
     vulkanModules.each { module, platforms ->
         def coordinate = "org.lwjgl:${module}:${libs.versions.lwjgl3.get()}"
         vulkanLibraries coordinate

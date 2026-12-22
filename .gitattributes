@@ -2,6 +2,8 @@
 * text=auto
 /gradlew text eol=lf
 *.java text eol=lf
+*.vert text eol=lf
+*.frag text eol=lf
 src/main/resources/** text=auto eol=lf
 
 # Vendored third-party sources: keep exact bytes, do not touch line endings.

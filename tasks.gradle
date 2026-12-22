@@ -57,6 +57,24 @@ def renderer = providers.systemProperty('fish.renderer').orElse('opengl').get().
 def hostVulkanNatives = configurations.vulkanNatives.filter { it.name.endsWith("-natives-${classifier}.jar") }
 def vulkanFiles = files(configurations.vulkanLibraries, hostVulkanNatives)
 def useVulkanLibraries = renderer in ['auto', 'vulkan']
+def shaderSources = fileTree('src/lwjgl3/shaders') { include '**/*.vert', '**/*.frag' }
+def shaderOutput = layout.buildDirectory.dir('generated/spirv')
+def shaderPaths = shaderSources.files.collect { shaderSources.dir.toPath().relativize(it.toPath()).toString().replace('\\', '/') }.sort()
+def compileShaders = tasks.register('compileVulkanShaders', JavaExec) {
+    group = 'build'
+    classpath = files(sourceSets.shaderCompiler.runtimeClasspath,
+            hostNatives.filter { it.name.startsWith("lwjgl-${libs.versions.lwjgl3.get()}-natives-") },
+            configurations.shaderNatives.filter { it.name.endsWith("-natives-${classifier}.jar") })
+    mainClass = 'ShaderCompiler'
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    inputs.files(shaderSources).withPathSensitivity(PathSensitivity.RELATIVE)
+    args shaderSources.dir, shaderOutput.get().asFile
+    args shaderPaths
+    outputs.dir(shaderOutput)
+}
+tasks.named('processLwjgl3Resources') {
+    from(compileShaders) { include shaderPaths.collect { it + '.spv' } }
+}
 def lwjgl3Jar = tasks.register('lwjgl3Jar', Jar) {
     group = 'fishloader'
     archiveClassifier = 'lwjgl3'
@@ -157,7 +175,7 @@ sourceSets {
     lwjgl3Test {
         java.srcDirs = ['src/test/lwjgl3Test/java']
         resources.srcDirs = ['src/test/lwjgl3Test/resources']
-        compileClasspath += sourceSets.lwjgl3.runtimeClasspath + sourceSets.main.output + configurations.shaded
+        compileClasspath += sourceSets.lwjgl3.runtimeClasspath + sourceSets.main.output + configurations.shaded + configurations.vulkanLibraries
     }
     smokeTest {
         java.srcDirs = ['src/test/smokeTest/java']
@@ -196,6 +214,32 @@ def checkRendererModes = tasks.register('checkRendererModes', JavaExec) {
     systemProperty 'fish.renderer', 'vulkan'
 }
 tasks.named('check') { dependsOn checkRendererModes }
+
+['runVulkanPreview', 'testVulkanWindow', 'testVulkanFallback', 'testVulkanPartialFallback'].each { name ->
+    tasks.register(name, JavaExec) {
+        group = name == 'runVulkanPreview' ? 'fishloader' : 'verification'
+        description = name == 'runVulkanPreview' ? 'Show the Vulkan 1.4 triangle until the window closes.' :
+                'Verify Vulkan presentation or fallback on a graphical desktop.'
+        def fallback = name.endsWith('Fallback')
+        classpath = files(sourceSets.lwjgl3Test.output, lwjgl3Jar, configurations.lwjgl3RuntimeClasspath, hostNatives)
+        if (!fallback) classpath vulkanFiles
+        // Fail after window/surface/device creation by withholding the allocator.
+        if (name == 'testVulkanPartialFallback') {
+            classpath vulkanFiles.filter { !it.name.startsWith('lwjgl-vma-') }
+            args 'partial'
+        }
+        mainClass = fallback ? 'org.lwjglx.opengl.VulkanFallbackProbe' : 'org.lwjglx.opengl.VulkanWindowProbe'
+        if (name == 'runVulkanPreview') args 'preview'
+        if (name == 'testVulkanWindow') {
+            args layout.buildDirectory.file('reports/vulkan/triangle.png').get().asFile
+            systemProperty 'java.awt.headless', 'true'
+        }
+        systemProperty 'fish.renderer', fallback ? 'auto' : 'vulkan'
+        systemProperty 'fish.lwjgl3.hidpi', providers.gradleProperty('hidpi').getOrElse('true')
+        jvmArgs '--enable-native-access=ALL-UNNAMED'
+        if (platform == 'macos') jvmArgs '-XstartOnFirstThread'
+    }
+}
 
 tasks.register('testLwjgl3Window', JavaExec) {
     group = 'verification'

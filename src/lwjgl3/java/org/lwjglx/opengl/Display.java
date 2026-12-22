@@ -197,33 +197,57 @@ public final class Display {
     public static void create() throws LWJGLException { create(new PixelFormat()); }
 
     public static void create(PixelFormat format) throws LWJGLException {
+        create(format, RendererMode.requested().forGame());
+    }
+
+    // The standalone GPU probe exercises this same window lifecycle without starting MITE.
+    static Renderer create(PixelFormat format, RendererMode policy) throws LWJGLException {
         if (window != 0) throw new IllegalStateException("Display already created");
         try {
-            renderer = RendererMode.requested().newRenderer();
             initVideo();
-            long flags = renderer.prepareWindow(format) | (resizable ? SDL_WINDOW_RESIZABLE : 0)
-                    | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0);
-            if (Platform.get() == Platform.MACOSX && Boolean.parseBoolean(System.getProperty("fish.lwjgl3.hidpi", "true"))) {
-                flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+            try {
+                openWindow(format, policy);
+            } catch (LWJGLException | RuntimeException | LinkageError failure) {
+                if (policy != RendererMode.AUTO) throw failure;
+                closeWindow();
+                System.err.println("FishLoader: Vulkan startup failed, retrying OpenGL: " + failure);
+                try {
+                    openWindow(format, RendererMode.OPENGL);
+                } catch (Throwable fallback) {
+                    fallback.addSuppressed(failure);
+                    throw fallback;
+                }
             }
-            window = SDL_CreateWindow(title, mode.width(), mode.height(), flags);
-            if (window == 0) throw new LWJGLException("SDL window: " + SDL_GetError());
-            if (!fullscreen && (x != -1 || y != -1)) SDL_SetWindowPosition(window, x, y);
-            renderer.create(window);
-            if (swapInterval != null) renderer.setSwapInterval(swapInterval);
-            dirty = true;
-            if (icons != null) setIcon(icons);
-            SDL_StartTextInput(window);
-            closeRequested = false;
-            measure();
-            if (width == 0 || height == 0) throw new LWJGLException("Invalid SDL window size: " + SDL_GetError());
-            resized = width != mode.width() || height != mode.height();
-            System.out.println("FishLoader SDL3 window " + width + "x" + height
-                    + " / framebuffer " + framebufferWidth + "x" + framebufferHeight);
+            return renderer;
         } catch (Throwable failure) {
             destroy();
             throw failure;
         }
+    }
+
+    private static void openWindow(PixelFormat format, RendererMode policy) throws LWJGLException {
+        renderer = policy.newRenderer();
+        long flags = renderer.prepareWindow(format) | (resizable ? SDL_WINDOW_RESIZABLE : 0)
+                | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0);
+        if (Platform.get() == Platform.MACOSX && Boolean.parseBoolean(System.getProperty("fish.lwjgl3.hidpi", "true"))) {
+            flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+        }
+        window = SDL_CreateWindow(title, mode.width(), mode.height(), flags);
+        if (window == 0) throw new LWJGLException("SDL window: " + SDL_GetError());
+        if (!fullscreen && (x != -1 || y != -1)) SDL_SetWindowPosition(window, x, y);
+        renderer.create(window);
+        if ((flags & SDL_WINDOW_HIDDEN) != 0 && !SDL_ShowWindow(window))
+            throw new LWJGLException("SDL show window: " + SDL_GetError());
+        if (swapInterval != null) renderer.setSwapInterval(swapInterval);
+        dirty = true;
+        if (icons != null) setIcon(icons);
+        SDL_StartTextInput(window);
+        closeRequested = false;
+        measure();
+        if (width == 0 || height == 0) throw new LWJGLException("Invalid SDL window size: " + SDL_GetError());
+        resized = width != mode.width() || height != mode.height();
+        System.out.println("FishLoader SDL3 window " + width + "x" + height
+                + " / framebuffer " + framebufferWidth + "x" + framebufferHeight);
     }
 
     private static void measure() {
@@ -315,9 +339,17 @@ public final class Display {
         if (fullscreen) mode = windowedMode;
         dirty = resized = closeRequested = fullscreen = false;
         nextFrame = 0;
-        width = height = framebufferWidth = framebufferHeight = 0;
         Keyboard.reset();
         Mouse.reset();
+        closeWindow();
+        if (initialized) {
+            SDL_QuitSubSystem(SDL_INIT_VIDEO);
+            initialized = false;
+        }
+    }
+
+    private static void closeWindow() {
+        width = height = framebufferWidth = framebufferHeight = 0;
         if (renderer != null) {
             renderer.close();
             renderer = null;
@@ -325,10 +357,6 @@ public final class Display {
         if (window != 0) {
             SDL_DestroyWindow(window);
             window = 0;
-        }
-        if (initialized) {
-            SDL_QuitSubSystem(SDL_INIT_VIDEO);
-            initialized = false;
         }
     }
 }

@@ -1,0 +1,151 @@
+package org.lwjglx.vulkan;
+
+import org.lwjgl.system.MemoryStack;
+import org.lwjgl.vulkan.*;
+
+import static org.lwjgl.vulkan.KHRSurface.*;
+import static org.lwjgl.vulkan.KHRSwapchain.*;
+import static org.lwjgl.vulkan.VK14.*;
+import static org.lwjglx.vulkan.VulkanContext.check;
+
+/** All resources bound to a particular surface extent. Rebuilt only at a frame boundary. */
+final class Swapchain implements AutoCloseable {
+    private final VulkanContext vk;
+    private final TrianglePipeline pipeline;
+    private long handle;
+    private long[] images, views, ready;
+    private int width, height, format;
+    private boolean canRead;
+    private final Frame[] frames = { new Frame(), new Frame() };
+    private int current;
+
+    Swapchain(VulkanContext vk) {
+        this.vk = vk;
+        this.pipeline = new TrianglePipeline(vk.device);
+    }
+
+    boolean create(int pixelWidth, int pixelHeight, boolean vsync) {
+        try (var stack = MemoryStack.stackPush()) {
+            var caps = VkSurfaceCapabilitiesKHR.malloc(stack);
+            check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vk.physical, vk.surface, caps), "Get surface capabilities");
+            width = caps.currentExtent().width();
+            height = caps.currentExtent().height();
+            if (width == -1) {
+                width = Math.clamp(pixelWidth, caps.minImageExtent().width(), caps.maxImageExtent().width());
+                height = Math.clamp(pixelHeight, caps.minImageExtent().height(), caps.maxImageExtent().height());
+            }
+            if (width == 0 || height == 0) return false;
+            int count = caps.minImageCount() + 1;
+            if (caps.maxImageCount() > 0) count = Math.min(count, caps.maxImageCount());
+            format = chooseFormat(stack);
+            int presentMode = choosePresentMode(stack, vsync);
+            int usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+            if ((caps.supportedUsageFlags() & usage) == 0) throw new IllegalStateException("No color attachment support");
+            canRead = (caps.supportedUsageFlags() & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
+            if (canRead) usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+            var info = VkSwapchainCreateInfoKHR.calloc(stack).sType$Default().surface(vk.surface)
+                    .minImageCount(count).imageFormat(format).imageColorSpace(VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
+                    .imageArrayLayers(1).imageUsage(usage).preTransform(caps.currentTransform())
+                    .compositeAlpha(Integer.lowestOneBit(caps.supportedCompositeAlpha()))
+                    .presentMode(presentMode).clipped(true);
+            info.imageExtent().set(width, height);
+            if (vk.graphicsFamily != vk.presentFamily)
+                info.imageSharingMode(VK_SHARING_MODE_CONCURRENT).pQueueFamilyIndices(stack.ints(vk.graphicsFamily, vk.presentFamily));
+            var out = stack.mallocLong(1);
+            check(vkCreateSwapchainKHR(vk.device, info, null, out), "Create swapchain");
+            handle = out.get(0);
+            var n = stack.mallocInt(1);
+            check(vkGetSwapchainImagesKHR(vk.device, handle, n, null), "Count swapchain images");
+            var handles = stack.mallocLong(n.get(0));
+            check(vkGetSwapchainImagesKHR(vk.device, handle, n, handles), "Get swapchain images");
+            images = new long[n.get(0)];
+            views = new long[images.length];
+            ready = new long[images.length];
+            var view = VkImageViewCreateInfo.calloc(stack).sType$Default().viewType(VK_IMAGE_VIEW_TYPE_2D).format(format);
+            view.subresourceRange().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).levelCount(1).layerCount(1);
+            var semaphore = VkSemaphoreCreateInfo.calloc(stack).sType$Default();
+            for (int i = 0; i < images.length; i++) {
+                images[i] = handles.get(i);
+                check(vkCreateImageView(vk.device, view.image(images[i]), null, out), "Create image view");
+                views[i] = out.get(0);
+                // Presentation may outlive the submission fence. Reuse only after reacquiring this image.
+                check(vkCreateSemaphore(vk.device, semaphore, null, out), "Create presentation semaphore");
+                ready[i] = out.get(0);
+            }
+            pipeline.create(format);
+            for (var frame : frames) frame.create(vk);
+            System.out.println("FishLoader Vulkan swapchain " + width + "x" + height + ", images=" + images.length
+                    + ", presentMode=" + presentMode + ", format=" + format);
+            return true;
+        }
+    }
+
+    private int chooseFormat(MemoryStack stack) {
+        var n = stack.mallocInt(1);
+        check(vkGetPhysicalDeviceSurfaceFormatsKHR(vk.physical, vk.surface, n, null), "Count surface formats");
+        if (n.get(0) == 0) throw new IllegalStateException("No surface formats");
+        var formats = VkSurfaceFormatKHR.malloc(n.get(0), stack);
+        check(vkGetPhysicalDeviceSurfaceFormatsKHR(vk.physical, vk.surface, n, formats), "Get surface formats");
+        for (int preferred : new int[]{VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM,
+                VK_FORMAT_B8G8R8A8_SRGB, VK_FORMAT_R8G8B8A8_SRGB}) {
+            for (var candidate : formats) {
+                if (candidate.colorSpace() == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR
+                        && (candidate.format() == preferred || candidate.format() == VK_FORMAT_UNDEFINED)) return preferred;
+            }
+        }
+        throw new IllegalStateException("No 8-bit RGBA/BGRA surface format");
+    }
+
+    private int choosePresentMode(MemoryStack stack, boolean vsync) {
+        if (vsync) return VK_PRESENT_MODE_FIFO_KHR;
+        var n = stack.mallocInt(1);
+        check(vkGetPhysicalDeviceSurfacePresentModesKHR(vk.physical, vk.surface, n, null), "Count presentation modes");
+        var modes = stack.mallocInt(n.get(0));
+        check(vkGetPhysicalDeviceSurfacePresentModesKHR(vk.physical, vk.surface, n, modes), "Get presentation modes");
+        int mode = VK_PRESENT_MODE_FIFO_KHR;
+        for (int i = 0; i < n.get(0); i++) {
+            if (modes.get(i) == VK_PRESENT_MODE_MAILBOX_KHR) return VK_PRESENT_MODE_MAILBOX_KHR;
+            if (modes.get(i) == VK_PRESENT_MODE_IMMEDIATE_KHR) mode = VK_PRESENT_MODE_IMMEDIATE_KHR;
+        }
+        return mode;
+    }
+
+    /** False requests recreation on the next non-minimized frame. */
+    boolean draw(Readback capture) {
+        if (capture != null && !canRead) throw new IllegalStateException("Surface does not support image readback");
+        try (var stack = MemoryStack.stackPush()) {
+            Frame frame = frames[current];
+            frame.waitForCompletion(vk);
+            var index = stack.mallocInt(1);
+            int acquired = vkAcquireNextImageKHR(vk.device, handle, -1L, frame.acquired, 0, index);
+            if (acquired == VK_ERROR_OUT_OF_DATE_KHR) return false;
+            if (acquired != VK_SUBOPTIMAL_KHR) check(acquired, "Acquire image");
+            int i = index.get(0);
+            frame.begin(vk, images[i]);
+            pipeline.draw(frame.cmd, views[i], width, height);
+            if (capture != null) capture.record(vk, frame.cmd, images[i], width, height, format);
+            frame.submit(vk, images[i], ready[i], capture != null);
+            current = (current + 1) % frames.length;
+            var info = VkPresentInfoKHR.calloc(stack).sType$Default().pWaitSemaphores(stack.longs(ready[i]))
+                    .swapchainCount(1).pSwapchains(stack.longs(handle)).pImageIndices(index);
+            int result = vkQueuePresentKHR(vk.presentation, info);
+            if (capture != null) {
+                frame.waitForCompletion(vk);
+                capture.copy();
+            }
+            if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) return false;
+            check(result, "Present image");
+            return acquired == VK_SUCCESS;
+        }
+    }
+
+    @Override public void close() {
+        // Only teardown/recreation waits for both the graphics and present queues.
+        if (handle != 0) vkDeviceWaitIdle(vk.device);
+        for (var frame : frames) frame.destroy(vk);
+        pipeline.close();
+        if (ready != null) for (long semaphore : ready) if (semaphore != 0) vkDestroySemaphore(vk.device, semaphore, null);
+        if (views != null) for (long view : views) if (view != 0) vkDestroyImageView(vk.device, view, null);
+        if (handle != 0) vkDestroySwapchainKHR(vk.device, handle, null);
+    }
+}

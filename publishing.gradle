@@ -10,10 +10,12 @@ def loaderSources = tasks.register('loaderSourcesJar', Jar) {
 
 def bundle = tasks.named('shadowJar', Jar)
 def lwjgl3 = tasks.named('lwjgl3Jar', Jar)
+def shaderSources = fileTree('src/lwjgl3/shaders') { include '**/*.vert', '**/*.frag' }
 def lwjgl3Sources = tasks.register('lwjgl3SourcesJar', Jar) {
     group = 'build'
     archiveClassifier = 'lwjgl3-sources'
     from sourceSets.lwjgl3.java
+    from shaderSources
 }
 
 // IDE launches may not inherit the shell environment. Keep username and password together.
@@ -65,6 +67,8 @@ def checkPublication = tasks.register('checkPublication') {
     def javaTrees = [sourceSets.main.java, sourceSets.bootstrap.java]
     def clientSources = sourceSets.lwjgl3.java
     def clientNotices = sourceSets.lwjgl3.resources.matching { include "META-INF/LICENSE-lwjgl-util.txt" }
+    def spirv = sourceSets.lwjgl3.output.asFileTree.matching { include 'org/lwjglx/vulkan/*.spv' }
+    inputs.files(shaderSources, spirv)
     def clientClasses = sourceSets.lwjgl3.output.classesDirs.asFileTree
     inputs.files(pomTask, bundle, loaderSources, javaTrees, lwjgl3, lwjgl3Sources, clientSources, clientClasses, clientNotices)
     doLast {
@@ -95,8 +99,8 @@ def checkPublication = tasks.register('checkPublication') {
         // Match every file against the corresponding source set, including nested classes.
         [
                 [sources, javaTrees, '.java', ''],
-                [bridge, [clientClasses, clientNotices], '.class', 'org/lwjglx/'],
-                [bridgeSources, [clientSources], '.java', 'org/lwjglx/']
+                [bridge, [clientClasses, clientNotices, spirv], '.class', 'org/lwjglx/'],
+                [bridgeSources, [clientSources, shaderSources], '.java', 'org/lwjglx/']
         ].each { file, trees, suffix, prefix ->
             new JarFile(file).withCloseable { archive ->
                 def names = new HashSet<String>()
@@ -104,7 +108,9 @@ def checkPublication = tasks.register('checkPublication') {
                     def path = entry.name
                     if (entry.directory || path == 'META-INF/MANIFEST.MF') return
                     boolean notice = file == bridge && path == 'META-INF/LICENSE-lwjgl-util.txt'
-                    if (!names.add(path) || (!notice && (!path.endsWith(suffix) || !path.startsWith(prefix))) || path.startsWith('net/minecraft/') ||
+                    boolean shader = file == bridge ? path.endsWith('.spv') :
+                            file == bridgeSources && (path.endsWith('.vert') || path.endsWith('.frag'))
+                    if (!names.add(path) || (!notice && !shader && (!path.endsWith(suffix) || !path.startsWith(prefix))) || path.startsWith('net/minecraft/') ||
                             path.startsWith('smoke/') || !path.contains('/')) {
                         throw new GradleException("Unexpected entry in ${file.name}: $path")
                     }

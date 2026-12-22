@@ -19,7 +19,7 @@ public final class RendererModeProbe {
             }
         }
         try (var gl = RendererMode.parse(" OpenGL ").newRenderer();
-             var auto = RendererMode.parse("AUTO").newRenderer()) {
+             var auto = RendererMode.parse("AUTO").forGame().newRenderer()) {
             if (!(gl instanceof OpenGLRenderer) || !(auto instanceof OpenGLRenderer)) {
                 throw new AssertionError("Expected OpenGL in both modes");
             }
