@@ -23,6 +23,10 @@ import static org.objectweb.asm.Opcodes.PUTFIELD;
 
 /** Adapt game and mod references after Mixin. Unchanged GL/AL calls go directly to LWJGL 3. */
 public final class Lwjgl3Transformer {
+    private static final boolean VULKAN_MENU = Boolean.getBoolean("fish.vulkan.menu")
+            && "vulkan".equalsIgnoreCase(System.getProperty("fish.renderer", "").strip());
+    private static final String LEGACY_GL = "org/lwjglx/vulkan/LegacyGL";
+    private static final String CAPS = "org/lwjglx/vulkan/LegacyCapabilities";
     private static final String DISPLAY = "org/lwjglx/opengl/Display";
     private static final MappingResolver MAPPINGS = RuntimeNamespace.current() == RuntimeNamespace.NAMED
             ? FishLoader.getMappingResolver() : null;
@@ -30,6 +34,11 @@ public final class Lwjgl3Transformer {
     static final String CLIENT_CLASS = CLIENT.replace('/', '.');
     private static final String GL_HELPER = type("OpenGlHelper");
     private static final String MENU = type("GuiMainMenu");
+    private static final String BUTTON = type("GuiButton");
+    private static final String ENABLED = MAPPINGS == null ? "enabled"
+            : MAPPINGS.mapFieldName("intermediary", "net.minecraft.GuiButton", "enabled", "Z");
+    private static final String WORLD_BUTTONS = method("GuiMainMenu", "addSingleplayerMultiplayerButtons", "(II)V");
+    private static final String DEMO_BUTTONS = method("GuiMainMenu", "addDemoButtons", "(II)V");
     private static final String SCREEN = type("GuiScreen");
     private static final String CONFIRM = type("GuiConfirmOpenLink");
     private static final String SCREENSHOT = type("ScreenShotHelper");
@@ -55,6 +64,19 @@ public final class Lwjgl3Transformer {
         return MAPPINGS == null ? name : MAPPINGS.mapFieldName("intermediary", "net.minecraft.Minecraft", name, desc);
     }
 
+    private static boolean legacyCall(String owner, String name) {
+        return switch (owner) {
+            case "org/lwjgl/opengl/GL11", "org/lwjgl/opengl/GL13", "org/lwjgl/opengl/ARBMultitexture",
+                    "org/lwjgl/opengl/ARBOcclusionQuery", "org/lwjgl/opengl/ARBVertexBufferObject" -> true;
+            case "org/lwjgl/util/glu/Project", "org/lwjgl/util/glu/GLU" -> name.equals("gluPerspective");
+            default -> false;
+        };
+    }
+
+    private static String legacyName(String name) {
+        return name.endsWith("ARB") ? name.substring(0, name.length() - 3) : name;
+    }
+
     private static final Remapper TYPES = new Remapper(ASM9) {
         @Override
         public Object mapValue(Object value) {
@@ -62,6 +84,10 @@ public final class Lwjgl3Transformer {
                     && h.getOwner().startsWith("org/lwjgl/openal/")) {
                 value = new Handle(h.getTag(), audioOwner(h.getOwner(), h.getName(), h.getDesc()),
                         h.getName(), h.getDesc(), h.isInterface());
+            }
+            if (VULKAN_MENU && value instanceof Handle h && h.getTag() == org.objectweb.asm.Opcodes.H_INVOKESTATIC
+                    && legacyCall(h.getOwner(), h.getName())) {
+                value = new Handle(h.getTag(), LEGACY_GL, legacyName(h.getName()), h.getDesc(), false);
             }
             return super.mapValue(value);
         }
@@ -103,8 +129,8 @@ public final class Lwjgl3Transformer {
                      "org/lwjgl/util/glu/Util", "org/lwjgl/util/glu/MipMap", "org/lwjgl/util/glu/Quadric",
                      "org/lwjgl/util/glu/Sphere", "org/lwjgl/util/glu/Cylinder", "org/lwjgl/util/glu/Disk",
                      "org/lwjgl/util/glu/PartialDisk" -> type.replace("org/lwjgl/", "org/lwjglx/");
-                case "org/lwjgl/opengl/GLContext" -> "org/lwjgl/opengl/GL";
-                case "org/lwjgl/opengl/ContextCapabilities" -> "org/lwjgl/opengl/GLCapabilities";
+                case "org/lwjgl/opengl/GLContext" -> VULKAN_MENU ? CAPS : "org/lwjgl/opengl/GL";
+                case "org/lwjgl/opengl/ContextCapabilities" -> VULKAN_MENU ? CAPS : "org/lwjgl/opengl/GLCapabilities";
                 case "org/lwjgl/Sys", "org/lwjgl/LWJGLException",
                      "org/lwjgl/input/Keyboard", "org/lwjgl/input/Mouse",
                      "org/lwjgl/opengl/Display", "org/lwjgl/opengl/DisplayMode", "org/lwjgl/opengl/PixelFormat",
@@ -199,6 +225,15 @@ public final class Lwjgl3Transformer {
 
                     @Override
                     public void visitMethodInsn(int opcode, String owner, String name, String desc, boolean itf) {
+                        // R196 adds only world entry buttons in these two helpers. Disable them at insertion
+                        // after the game has applied its own resource pack and Java version checks.
+                        if (VULKAN_MENU && className.equals(MENU)
+                                && (method.equals(WORLD_BUTTONS) || method.equals(DEMO_BUTTONS))
+                                && owner.equals("java/util/List") && name.equals("add") && desc.equals("(Ljava/lang/Object;)Z")) {
+                            super.visitInsn(DUP);
+                            super.visitInsn(ICONST_0);
+                            super.visitFieldInsn(PUTFIELD, BUTTON, ENABLED, "Z");
+                        }
                         if (game && opcode == INVOKESPECIAL && method.equals(TOGGLE)
                                 && owner.equals(CLIENT) && name.equals(UPDATE) && desc.equals("()V")) {
                             // MITE 196 otherwise restores the launch size even after the user resized the window.
@@ -219,6 +254,14 @@ public final class Lwjgl3Transformer {
                             owner = "org/lwjglx/Sys";
                             name = name.equals(GET_CLIPBOARD) ? "getClipboardString" : "setClipboardString";
                         } else if (opcode == INVOKESTATIC && owner.startsWith("org/lwjgl/")) {
+                            if (VULKAN_MENU && legacyCall(owner, name)) {
+                                name = legacyName(name);
+                                if (name.equals("glViewport")) {
+                                    if (panorama) panorama = false;
+                                    else if (game) name = "windowViewport";
+                                }
+                                owner = LEGACY_GL;
+                            }
                             if (owner.startsWith("org/lwjgl/openal/")) owner = audioOwner(owner, name, desc);
                             switch (owner + "." + name + desc) {
                                 // Minecraft owns the SDL window. Legacy helpers may only borrow it.

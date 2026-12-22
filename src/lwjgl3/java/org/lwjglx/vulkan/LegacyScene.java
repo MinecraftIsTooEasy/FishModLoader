@@ -12,8 +12,8 @@ import static org.lwjgl.vulkan.VK14.*;
 /** Render-thread state. A display list keeps geometry and ordered operations, never the camera. */
 final class LegacyScene implements AutoCloseable {
     record View(int x, int y, int width, int height) {}
-    record Style(int topology, int source, int destination, int colorMask) {}
-    record Draw(Mesh mesh, Style style, View view, Matrix4f mvp, Vector4f color, float alpha) {}
+    record Style(int topology, int source, int destination, int colorMask, boolean selection) {}
+    record Draw(Mesh mesh, Style style, View view, Matrix4f mvp, Vector4f color, float alpha, long descriptor) {}
     private record DisplayList(List<Runnable> commands, List<Mesh> meshes) {
         DisplayList() { this(new ArrayList<>(), new ArrayList<>()); }
     }
@@ -42,6 +42,14 @@ final class LegacyScene implements AutoCloseable {
         }
     }
 
+    interface Transfer {
+        void record(org.lwjgl.vulkan.VkCommandBuffer cmd, long source, int width, int height);
+    }
+
+    interface FrameCopy extends Transfer {}
+
+    final Map<Integer, List<Transfer>> transfers = new LinkedHashMap<>();
+    final MenuTextures textures;
     final VulkanContext vk;
     final VertexArrays arrays = new VertexArrays();
     final Matrix4fStack model = new Matrix4fStack(64), projection = new Matrix4fStack(16);
@@ -57,7 +65,38 @@ final class LegacyScene implements AutoCloseable {
     float alpha;
     View view;
 
-    LegacyScene(VulkanContext vk) { this.vk = vk; }
+    final VulkanRenderer renderer;
+    boolean presented, depthMask = true;
+    int depthFunc = GL_LESS, cull = GL_BACK, shading = GL_SMOOTH;
+    final java.nio.ByteBuffer glyph = java.nio.ByteBuffer.allocate(VertexArrays.STRIDE * 4)
+            .order(java.nio.ByteOrder.nativeOrder());
+    float u, v;
+
+    LegacyScene(VulkanContext vk, VulkanRenderer renderer) {
+        this.renderer = renderer;
+        this.vk = vk;
+        try { textures = new MenuTextures(this); }
+        catch (Throwable failure) {
+            retired.forEach(Runnable::run);
+            throw failure;
+        }
+    }
+
+    void transfer(Transfer transfer) {
+        transfers.computeIfAbsent(draws.size(), key -> new ArrayList<>()).add(transfer);
+    }
+
+    void finishFrame() {
+        draws.clear();
+        // Preserve pending texture uploads while presentation is suspended.
+        if (!transfers.isEmpty()) {
+            var pending = new ArrayList<Transfer>();
+            transfers.values().forEach(pending::addAll);
+            transfers.clear();
+            pending.removeIf(transfer -> transfer instanceof FrameCopy);
+            if (!pending.isEmpty()) transfers.put(0, pending);
+        }
+    }
 
     Matrix4fStack matrix() {
         return switch (mode) {
@@ -85,9 +124,11 @@ final class LegacyScene implements AutoCloseable {
                 default -> throw new UnsupportedOperationException("GL primitive " + primitive);
             };
             boolean blend = enabled.contains(GL_BLEND);
-            var style = new Style(topology, blend ? source : GL_ONE, blend ? destination : GL_ZERO, mask);
+            boolean selection = enabled.contains(GL_COLOR_LOGIC_OP);
+            var style = new Style(topology, blend ? source : GL_ONE, blend ? destination : GL_ZERO, mask, selection);
             draws.add(new Draw(mesh, style, view, projection.mul(model, new Matrix4f()),
-                    mesh.colored ? new Vector4f(1) : new Vector4f(color), enabled.contains(GL_ALPHA_TEST) ? alpha : -1));
+                    mesh.colored || selection ? new Vector4f(1) : new Vector4f(color), enabled.contains(GL_ALPHA_TEST) ? alpha : -1,
+                    textures.descriptor()));
         });
     }
 
@@ -137,5 +178,6 @@ final class LegacyScene implements AutoCloseable {
         release(recording);
         lists.values().forEach(this::release);
         retired.forEach(Runnable::run);
+        textures.close();
     }
 }

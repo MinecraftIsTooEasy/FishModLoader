@@ -17,6 +17,9 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 | `bash gradlew runVulkanPreview` | Show a standalone Vulkan 1.4 triangle until the window closes |
 | `bash gradlew testVulkanWindow` | Verify GPU pixels, resizing, fullscreen, VSync changes and window recreation on a Vulkan 1.4 desktop |
 | `bash gradlew testVulkanGeometry` | Verify MITE-style vertex arrays, matrix transforms, indexed quads and GPU display-list reuse |
+| `bash gradlew runVulkanMenu` | Open the R196 menu in an isolated Vulkan 1.4 client |
+| `bash gradlew smokeVulkanMenu` | Check R196 linkage and detect direct OpenGL calls in Vulkan mode without a window |
+| `bash gradlew testVulkanMenu testOpenGLMenu` | Reload resources and verify mixed Chinese and English text, panorama orientation and F2 screenshots on both backends |
 | `bash gradlew testVulkanFallback testVulkanPartialFallback` | Check OpenGL fallback with missing Vulkan bindings and missing VMA on a Vulkan-capable desktop |
 
 ## Client renderer
@@ -26,9 +29,15 @@ two frames in flight. The build compiles GLSL to SPIR-V with shaderc. The test
 also requires transfer-source support on the swapchain and saves a GPU capture
 to `build/reports/vulkan/triangle.png`.
 
-MITE still issues direct OpenGL calls. For `runClient`, `-Dfish.renderer=opengl`
-is the default, `auto` selects OpenGL, and forcing `vulkan` reports that game
-rendering is not ready. Use `runVulkanPreview` to exercise the Vulkan backend.
+Use `runVulkanMenu` to try the actual MITE menu. It uses `build/menu/runVulkanMenu`
+as the game directory. World entry buttons are disabled until world rendering is
+available. The panorama requires a swapchain that supports transfer reads and
+blits into BGRA8 textures. The two menu tests use separate directories under
+`build/menu/` and save their F2 captures in each directory's `screenshots/` folder.
+Only the tests replace a button label with a bilingual sample.
+
+For `runClient`, `-Dfish.renderer=opengl` is the default, `auto` selects OpenGL,
+and forcing `vulkan` directs you to the menu preview.
 
 The existing `lwjgl3` section of `META-INF/fishloader/runtime.json` remains sufficient
 for OpenGL. The optional `vulkan` section lists additional client libraries and

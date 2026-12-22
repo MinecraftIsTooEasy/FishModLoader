@@ -14,7 +14,7 @@ public final class VulkanRenderer implements Renderer {
 
     public void beginLegacy() {
         if (!isCurrent() || scene != null) throw new IllegalStateException("Invalid legacy session");
-        scene = new LegacyScene(vk);
+        scene = new LegacyScene(vk, this);
         LegacyGL.attach(scene);
     }
 
@@ -64,6 +64,11 @@ public final class VulkanRenderer implements Renderer {
     }
 
     @Override public boolean present() {
+        // In R196 F2 can read the completed scene before the next Display.update.
+        if (scene != null && scene.presented) {
+            scene.presented = false;
+            if (scene.draws.isEmpty()) return true;
+        }
         render(null);
         return true;
     }
@@ -71,7 +76,7 @@ public final class VulkanRenderer implements Renderer {
     private void render(Readback readback) {
         if (!isCurrent()) throw new IllegalStateException("Vulkan window belongs to another thread");
         try { presentScene(readback); }
-        finally { if (scene != null) scene.draws.clear(); }
+        finally { if (scene != null) scene.finishFrame(); }
     }
 
     private void presentScene(Readback readback) {

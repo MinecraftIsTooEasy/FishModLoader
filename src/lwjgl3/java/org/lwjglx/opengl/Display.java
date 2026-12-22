@@ -197,7 +197,15 @@ public final class Display {
     public static void create() throws LWJGLException { create(new PixelFormat()); }
 
     public static void create(PixelFormat format) throws LWJGLException {
-        create(format, RendererMode.requested().forGame());
+        var mode = RendererMode.requested().forGame();
+        var active = create(format, mode);
+        if (mode == RendererMode.VULKAN) {
+            try { ((org.lwjglx.vulkan.VulkanRenderer) active).beginLegacy(); }
+            catch (Throwable failure) {
+                destroy();
+                throw failure;
+            }
+        }
     }
 
     // The standalone GPU probe exercises this same window lifecycle without starting MITE.

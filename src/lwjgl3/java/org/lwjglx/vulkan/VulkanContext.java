@@ -27,7 +27,7 @@ final class VulkanContext implements AutoCloseable {
     VkPhysicalDevice physical;
     VkDevice device;
     VkQueue graphics, presentation;
-    int graphicsFamily, presentFamily;
+    int graphicsFamily, presentFamily, maxTextureSize;
     String adapter, version;
 
     static void check(int result, String operation) {
@@ -150,6 +150,7 @@ final class VulkanContext implements AutoCloseable {
                     .pVulkanFunctions(VmaVulkanFunctions.calloc(stack).set(instance, device));
             check(vmaCreateAllocator(allocatorInfo, pointer), "Create VMA allocator");
             allocator = pointer.get(0);
+            maxTextureSize = properties.limits().maxImageDimension2D();
             adapter = properties.deviceNameString();
             version = version(properties.apiVersion());
             return true;

@@ -1,0 +1,107 @@
+package smoke;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import javax.imageio.ImageIO;
+import org.lwjgl.sdl.SDL_Event;
+import static org.lwjgl.sdl.SDLEvents.*;
+import static org.lwjgl.sdl.SDLScancode.*;
+
+/** Drive the real R196 screenshot listener after the first menu frames. */
+public final class MenuProbe {
+    // Load through Knot so events reach the same SDL instance as the game window.
+    public static class Keys {
+        public static void screenshot() {
+            try (var event = SDL_Event.calloc()) {
+                event.key().type(SDL_EVENT_KEY_DOWN).scancode(SDL_SCANCODE_F2).down(true);
+                if (!SDL_PushEvent(event)) throw new AssertionError("F2 dispatch failed");
+            }
+        }
+    }
+
+    private static void verifyPixels(java.awt.image.BufferedImage image) {
+        int width = image.getWidth(), height = image.getHeight();
+        int chinese = 0, latin = 0;
+        for (int y = height * 45 / 100; y < height * 53 / 100; y++) {
+            for (int x = width / 3; x < width * 2 / 3; x++) {
+                int pixel = image.getRGB(x, y) & 0xffffff;
+                if (pixel == 0x55ff55) chinese++;
+                if (pixel == 0x55ffff) latin++;
+            }
+        }
+        if (chinese < 30 || latin < 30) throw new AssertionError("Missing colored glyphs " + chinese + "/" + latin);
+        int sky = image.getRGB(width / 12, height / 10);
+        int water = image.getRGB(width / 5, height * 3 / 4);
+        if ((sky & 255) < 130 || (water & 255) >= (sky & 255) - 25)
+            throw new AssertionError("Missing or flipped panorama");
+        System.out.println("Chinese/Latin glyph pixels " + chinese + "/" + latin);
+    }
+
+    public static void main(String[] args) throws Exception {
+        var main = Thread.currentThread();
+        Thread.ofPlatform().daemon().start(() -> {
+            try {
+                for (int i = 0; i < 400; i++) {
+                    Thread.sleep(100);
+                    if (java.util.Arrays.stream(main.getStackTrace()).noneMatch(f -> f.getMethodName().equals("runGameLoop"))) continue;
+                    var loader = main.getContextClassLoader();
+                    var mc = Class.forName("net.minecraft.Minecraft", false, loader);
+                    var client = mc.getMethod("getMinecraft").invoke(null);
+                    var screen = mc.getField("currentScreen").get(client);
+                    if (screen == null || !screen.getClass().getSimpleName().equals("GuiMainMenu")) continue;
+                    Thread.sleep(600);
+                    var reload = mc.getDeclaredField("refreshTexturePacksScheduled");
+                    reload.setAccessible(true);
+                    reload.setBoolean(client, true);
+                    for (int j = 0; j < 50 && reload.getBoolean(client); j++) Thread.sleep(100);
+                    if (reload.getBoolean(client)) throw new AssertionError("Resource reload never started");
+                    var buttons = Class.forName("net.minecraft.GuiScreen", false, loader).getDeclaredField("buttonList");
+                    buttons.setAccessible(true);
+                    int guarded = 0;
+                    for (var button : (java.util.List<?>) buttons.get(screen)) {
+                        var type = button.getClass();
+                        int id = type.getField("id").getInt(button);
+                        if (id == 1 || id == 2) {
+                            if (!type.getField("enabled").getBoolean(button)) guarded++;
+                            if (id == 1) type.getField("displayString").set(button, "§a中文测试 §bFishLoader");
+                        }
+                    }
+                    if (Boolean.getBoolean("fish.vulkan.menu") && guarded != 2)
+                        throw new AssertionError("World buttons are still enabled");
+                    Thread.sleep(800);
+                    Class.forName("smoke.MenuProbe$Keys", true, loader).getMethod("screenshot").invoke(null);
+                    var folder = Path.of("screenshots");
+                    for (int attempt = 0; attempt < 100; attempt++) {
+                        Thread.sleep(100);
+                        if (!Files.isDirectory(folder)) continue;
+                        try (var files = Files.list(folder)) {
+                            var file = files.filter(f -> f.toString().endsWith(".png")).findFirst();
+                            if (file.isEmpty()) continue;
+                            // ImageIO creates the file before it finishes writing the PNG.
+                            byte[] png = Files.readAllBytes(file.get());
+                            if (png.length < 12 || java.nio.ByteBuffer.wrap(png).getInt(png.length - 8) != 0x49454e44)
+                                continue; // IEND
+                            var image = ImageIO.read(new java.io.ByteArrayInputStream(png));
+                            if (image == null) continue;
+                            var display = Class.forName("org.lwjglx.opengl.Display", false, loader);
+                            if (image.getWidth() != (int)display.getMethod("getFramebufferWidth").invoke(null)
+                                    || image.getHeight() != (int)display.getMethod("getFramebufferHeight").invoke(null))
+                                throw new AssertionError("Incorrect framebuffer size");
+                            verifyPixels(image);
+                            System.out.println("Menu screenshot " + image.getWidth() + "x" + image.getHeight());
+                            Files.writeString(Path.of("verified.txt"), file.get().toString());
+                            mc.getMethod("shutdown").invoke(client);
+                            return;
+                        }
+                    }
+                    throw new AssertionError("Missing screenshot");
+                }
+                throw new AssertionError("Timed out waiting for menu");
+            } catch (Throwable failure) {
+                failure.printStackTrace();
+                System.exit(2);
+            }
+        });
+        Class.forName("net.xiaoyu233.fml.relaunch.client.Main").getMethod("main", String[].class).invoke(null, (Object) args);
+    }
+}

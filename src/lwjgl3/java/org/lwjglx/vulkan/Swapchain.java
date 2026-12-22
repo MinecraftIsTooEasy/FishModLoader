@@ -16,7 +16,7 @@ final class Swapchain implements AutoCloseable {
     private long handle;
     private long[] images, views, ready;
     private int width, height, format;
-    private boolean canRead;
+    private boolean canRead, canBlit;
     private final Frame[] frames = { new Frame(), new Frame() };
     private int current;
 
@@ -44,6 +44,11 @@ final class Swapchain implements AutoCloseable {
             if ((caps.supportedUsageFlags() & usage) == 0) throw new IllegalStateException("No color attachment support");
             canRead = (caps.supportedUsageFlags() & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
             if (canRead) usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+            var features = VkFormatProperties.malloc(stack);
+            vkGetPhysicalDeviceFormatProperties(vk.physical, format, features);
+            canBlit = (features.optimalTilingFeatures() & VK_FORMAT_FEATURE_BLIT_SRC_BIT) != 0;
+            vkGetPhysicalDeviceFormatProperties(vk.physical, VK_FORMAT_B8G8R8A8_UNORM, features);
+            canBlit &= (features.optimalTilingFeatures() & VK_FORMAT_FEATURE_BLIT_DST_BIT) != 0;
             var info = VkSwapchainCreateInfoKHR.calloc(stack).sType$Default().surface(vk.surface)
                     .minImageCount(count).imageFormat(format).imageColorSpace(VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
                     .imageArrayLayers(1).imageUsage(usage).preTransform(caps.currentTransform())
@@ -73,7 +78,7 @@ final class Swapchain implements AutoCloseable {
                 check(vkCreateSemaphore(vk.device, semaphore, null, out), "Create presentation semaphore");
                 ready[i] = out.get(0);
             }
-            pipeline.create(format, null);
+            pipeline.create(format, null, 0);
             for (var frame : frames) frame.create(vk);
             System.out.println("FishLoader Vulkan swapchain " + width + "x" + height + ", images=" + images.length
                     + ", presentMode=" + presentMode + ", format=" + format);
@@ -113,7 +118,8 @@ final class Swapchain implements AutoCloseable {
 
     /** False requests recreation on the next non-minimized frame. */
     boolean draw(Readback capture, LegacyScene scene) {
-        if (capture != null && !canRead) throw new IllegalStateException("Surface does not support image readback");
+        if (scene != null && !canBlit) throw new IllegalStateException("Surface does not support panorama blits");
+        if ((capture != null || scene != null) && !canRead) throw new IllegalStateException("Surface does not support image readback");
         try (var stack = MemoryStack.stackPush()) {
             Frame frame = frames[current];
             frame.waitForCompletion(vk);
@@ -128,12 +134,26 @@ final class Swapchain implements AutoCloseable {
                 pipeline.draw(frame.cmd, width, height, null, 0, 0, 0);
             } else {
                 frame.geometry.prepare(scene);
-                GraphicsPipeline.begin(frame.cmd, views[i], width, height, scene.clear, false);
                 int offset = 0;
-                for (var draw : scene.draws) {
+                for (int d = 0; d <= scene.draws.size(); d++) {
+                    var transfers = scene.transfers.get(d);
+                    if (transfers != null) {
+                        if (d != 0) {
+                            vkCmdEndRendering(frame.cmd);
+                            Frame.transition(frame.cmd, images[i], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                    VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                                    VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                                    VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+                        }
+                        for (var transfer : transfers) transfer.record(frame.cmd, images[i], width, height);
+                    }
+                    if (d == 0 || transfers != null)
+                        GraphicsPipeline.begin(frame.cmd, views[i], width, height, scene.clear, d != 0);
+                    if (d == scene.draws.size()) break;
+                    var draw = scene.draws.get(d);
                     var selected = pipelines.computeIfAbsent(draw.style(), style -> {
                         var created = new GraphicsPipeline(vk.device);
-                        try { created.create(format, style); }
+                        try { created.create(format, style, scene.textures.layout); }
                         catch (Throwable failure) { created.close(); throw failure; }
                         return created;
                     });
@@ -147,6 +167,7 @@ final class Swapchain implements AutoCloseable {
             vkCmdEndRendering(frame.cmd);
             if (capture != null) capture.record(vk, frame.cmd, images[i], width, height, format);
             frame.submit(vk, images[i], ready[i], capture != null);
+            if (scene != null) scene.transfers.clear();
             current = (current + 1) % frames.length;
             var info = VkPresentInfoKHR.calloc(stack).sType$Default().pWaitSemaphores(stack.longs(ready[i]))
                     .swapchainCount(1).pSwapchains(stack.longs(handle)).pImageIndices(index);

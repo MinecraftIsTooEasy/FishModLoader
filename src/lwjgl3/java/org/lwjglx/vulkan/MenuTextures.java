@@ -1,0 +1,241 @@
+package org.lwjglx.vulkan;
+
+import org.lwjgl.system.MemoryStack;
+import org.lwjgl.util.vma.*;
+import org.lwjgl.vulkan.*;
+
+import java.nio.IntBuffer;
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.lwjgl.opengl.GL11.*;
+import static org.lwjgl.util.vma.Vma.*;
+import static org.lwjgl.vulkan.VK14.*;
+import static org.lwjglx.vulkan.VulkanContext.check;
+
+/** Base-level BGRA images used by MITE's texture manager. Queue writes in draw order. */
+final class MenuTextures implements AutoCloseable {
+    private final LegacyScene scene;
+    private final VulkanContext vk;
+    private final Map<Integer, Texture> textures = new HashMap<>();
+    private final Map<Integer, Long> samplers = new HashMap<>();
+    private final int[] bound = new int[2];
+    final boolean[] enabled = new boolean[2];
+    private long pool;
+    long layout;
+    private int next = 1;
+    int proxyWidth;
+    private final Texture white = new Texture();
+
+    private final class Texture {
+        int flags;
+        Image image;
+    }
+
+    private final class Image implements AutoCloseable {
+        final int width, height;
+        long handle, allocation, view;
+        boolean initialized, populated;
+        final Map<Integer, Long> sets = new HashMap<>();
+
+        Image(int width, int height) {
+            this.width = width;
+            this.height = height;
+            try (var stack = MemoryStack.stackPush()) {
+                var info = VkImageCreateInfo.calloc(stack).sType$Default().imageType(VK_IMAGE_TYPE_2D)
+                        .format(VK_FORMAT_B8G8R8A8_UNORM).mipLevels(1).arrayLayers(1).samples(VK_SAMPLE_COUNT_1_BIT)
+                        .usage(VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+                info.extent().set(width, height, 1);
+                var memory = VmaAllocationCreateInfo.calloc(stack).usage(VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE);
+                var out = stack.mallocLong(1);
+                var pointer = stack.mallocPointer(1);
+                check(vmaCreateImage(vk.allocator, info, memory, out, pointer, null), "Allocate texture");
+                handle = out.get(0);
+                allocation = pointer.get(0);
+                var viewInfo = VkImageViewCreateInfo.calloc(stack).sType$Default().image(handle)
+                        .viewType(VK_IMAGE_VIEW_TYPE_2D).format(info.format());
+                viewInfo.subresourceRange().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).levelCount(1).layerCount(1);
+                check(vkCreateImageView(vk.device, viewInfo, null, out), "Create texture view");
+                view = out.get(0);
+            } catch (Throwable failure) {
+                close();
+                throw failure;
+            }
+        }
+
+        long descriptor(int flags) {
+            return sets.computeIfAbsent(flags, key -> {
+                try (var stack = MemoryStack.stackPush()) {
+                    long sampler = samplers.computeIfAbsent(key, MenuTextures.this::sampler);
+                    var alloc = VkDescriptorSetAllocateInfo.calloc(stack).sType$Default()
+                            .descriptorPool(pool).pSetLayouts(stack.longs(layout));
+                    var out = stack.mallocLong(1);
+                    check(vkAllocateDescriptorSets(vk.device, alloc, out), "Allocate texture descriptor");
+                    var info = VkDescriptorImageInfo.calloc(1, stack);
+                    info.get(0).sampler(sampler).imageView(view).imageLayout(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+                    var write = VkWriteDescriptorSet.calloc(1, stack);
+                    write.get(0).sType$Default().dstSet(out.get(0)).descriptorCount(1)
+                            .descriptorType(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER).pImageInfo(info);
+                    vkUpdateDescriptorSets(vk.device, write, null);
+                    return out.get(0);
+                }
+            });
+        }
+
+        void transfer(VkCommandBuffer cmd, Runnable copy) {
+            Frame.transition(cmd, handle, initialized ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED,
+                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                    VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+            copy.run();
+            Frame.transition(cmd, handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                    VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                    VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+            initialized = true;
+        }
+
+        @Override public void close() {
+            for (long set : sets.values()) vkFreeDescriptorSets(vk.device, pool, set);
+            if (view != 0) vkDestroyImageView(vk.device, view, null);
+            if (handle != 0) vmaDestroyImage(vk.allocator, handle, allocation);
+        }
+    }
+
+    MenuTextures(LegacyScene scene) {
+        this.scene = scene;
+        this.vk = scene.vk;
+        try (var stack = MemoryStack.stackPush()) {
+            var binding = VkDescriptorSetLayoutBinding.calloc(1, stack);
+            binding.get(0).descriptorCount(1).descriptorType(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER)
+                    .stageFlags(VK_SHADER_STAGE_FRAGMENT_BIT);
+            var info = VkDescriptorSetLayoutCreateInfo.calloc(stack).sType$Default().pBindings(binding);
+            var out = stack.mallocLong(1);
+            check(vkCreateDescriptorSetLayout(vk.device, info, null, out), "Create texture layout");
+            layout = out.get(0);
+            var sizes = VkDescriptorPoolSize.calloc(1, stack);
+            sizes.get(0).descriptorCount(4096).type(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
+            var poolInfo = VkDescriptorPoolCreateInfo.calloc(stack).sType$Default().maxSets(4096)
+                    .flags(VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT).pPoolSizes(sizes);
+            check(vkCreateDescriptorPool(vk.device, poolInfo, null, out), "Create texture pool");
+            pool = out.get(0);
+            white.image = new Image(1, 1);
+            upload(white.image, 0, 0, 1, 1, IntBuffer.wrap(new int[]{-1}));
+        } catch (Throwable failure) {
+            close();
+            throw failure;
+        }
+    }
+
+    private long sampler(int flags) {
+        try (var stack = MemoryStack.stackPush()) {
+            var info = VkSamplerCreateInfo.calloc(stack).sType$Default()
+                    .magFilter((flags & 1) != 0 ? VK_FILTER_LINEAR : VK_FILTER_NEAREST)
+                    .minFilter((flags & 2) != 0 ? VK_FILTER_LINEAR : VK_FILTER_NEAREST)
+                    .addressModeU((flags & 4) != 0 ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_REPEAT)
+                    .addressModeV((flags & 8) != 0 ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_REPEAT);
+            var out = stack.mallocLong(1);
+            check(vkCreateSampler(vk.device, info, null, out), "Create sampler");
+            return out.get(0);
+        }
+    }
+
+    int generate() { return next++; }
+    void bind(int id) { bound[scene.unit] = id; }
+    private Texture active() { return textures.computeIfAbsent(bound[scene.unit], id -> new Texture()); }
+
+    void delete(int id) {
+        var old = textures.remove(id);
+        if (old != null && old.image != null) scene.retired.add(old.image::close);
+        for (int i = 0; i < bound.length; i++) if (bound[i] == id) bound[i] = 0;
+    }
+
+    long descriptor() {
+        Texture texture = enabled[0] ? textures.get(bound[0]) : null;
+        if (texture == null || texture.image == null || !texture.image.populated) texture = white;
+        return texture.image.descriptor(texture.flags);
+    }
+
+    void parameter(int name, int value) {
+        int bit = switch (name) {
+            case GL_TEXTURE_MAG_FILTER -> 1;
+            case GL_TEXTURE_MIN_FILTER -> 2;
+            case GL_TEXTURE_WRAP_S -> 4;
+            case GL_TEXTURE_WRAP_T -> 8;
+            default -> 0;
+        };
+        boolean set = bit <= 2 ? value == GL_LINEAR : value != GL_REPEAT;
+        var texture = active();
+        texture.flags = set ? texture.flags | bit : texture.flags & ~bit;
+    }
+
+    void allocate(int width, int height) {
+        if (width < 1 || height < 1 || width > vk.maxTextureSize || height > vk.maxTextureSize)
+            throw new IllegalArgumentException("Invalid texture dimensions " + width + "x" + height);
+        var texture = active();
+        var replacement = new Image(width, height);
+        if (texture.image != null) scene.retired.add(texture.image::close);
+        texture.image = replacement;
+    }
+
+    void upload(int x, int y, int w, int h, IntBuffer pixels) {
+        upload(active().image, x, y, w, h, pixels);
+    }
+
+    private void upload(Image dst, int x, int y, int w, int h, IntBuffer pixels) {
+        int count = Math.multiplyExact(w, h);
+        if (dst == null || x < 0 || y < 0 || w <= 0 || h <= 0 || x > dst.width - w || y > dst.height - h
+                || pixels.remaining() < count) throw new IllegalArgumentException("Invalid texture region");
+        var staging = new UploadBuffer(vk, Math.multiplyExact(count, 4), VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+        scene.retired.add(staging::close);
+        staging.data.asIntBuffer().put(pixels.slice(pixels.position(), count));
+        staging.flush(count * 4);
+        dst.populated = true;
+        scene.transfer((cmd, image, width, height) -> dst.transfer(cmd, () -> {
+            try (var stack = MemoryStack.stackPush()) {
+                var region = VkBufferImageCopy.calloc(1, stack);
+                region.get(0).imageSubresource().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
+                region.get(0).imageOffset().set(x, y, 0);
+                region.get(0).imageExtent().set(w, h, 1);
+                vkCmdCopyBufferToImage(cmd, staging.buffer, dst.handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, region);
+            }
+        }));
+    }
+
+    void copy(int dx, int dy, int x, int y, int w, int h) {
+        Image dst = active().image;
+        if (dst == null || x < 0 || y < 0 || dx < 0 || dy < 0 || w <= 0 || h <= 0
+                || dx > dst.width - w || dy > dst.height - h) throw new IllegalArgumentException("Invalid texture copy");
+        dst.populated = true;
+        scene.transfer((LegacyScene.FrameCopy) (cmd, source, width, height) -> dst.transfer(cmd, () -> {
+            // A small window may expose only part of the fixed 256x256 panorama viewport.
+            int columns = Math.min(width - x, w), rows = Math.min(height - y, h);
+            if (columns <= 0 || rows <= 0) return;
+            try (var stack = MemoryStack.stackPush()) {
+                Frame.transition(cmd, source, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                        VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                        VK_PIPELINE_STAGE_2_BLIT_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+                var blit = VkImageBlit.calloc(1, stack);
+                var region = blit.get(0);
+                region.srcSubresource().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
+                region.dstSubresource().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
+                // GL copies from the lower left. Row zero of a sampled texture is its first row.
+                region.srcOffsets(0).set(x, height - y, 0);
+                region.srcOffsets(1).set(x + columns, height - y - rows, 1);
+                region.dstOffsets(0).set(dx, dy, 0);
+                region.dstOffsets(1).set(dx + columns, dy + rows, 1);
+                vkCmdBlitImage(cmd, source, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                        dst.handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, blit, VK_FILTER_NEAREST);
+                Frame.transition(cmd, source, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                        VK_PIPELINE_STAGE_2_BLIT_BIT, VK_ACCESS_2_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                        VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+            }
+        }));
+    }
+
+    @Override public void close() {
+        if (white.image != null) white.image.close();
+        for (var texture : textures.values()) if (texture.image != null) texture.image.close();
+        if (pool != 0) vkDestroyDescriptorPool(vk.device, pool, null);
+        for (long sampler : samplers.values()) vkDestroySampler(vk.device, sampler, null);
+        if (layout != 0) vkDestroyDescriptorSetLayout(vk.device, layout, null);
+    }
+}

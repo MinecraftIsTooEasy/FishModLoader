@@ -50,7 +50,7 @@ final class GraphicsPipeline implements AutoCloseable {
         };
     }
 
-    void create(int format, LegacyScene.Style style) {
+    void create(int format, LegacyScene.Style style, long textures) {
         long vert = 0, frag = 0;
         try (var stack = MemoryStack.stackPush()) {
             String name = style == null ? "triangle" : "legacy";
@@ -69,10 +69,17 @@ final class GraphicsPipeline implements AutoCloseable {
             if (style != null) {
                 var constants = VkPushConstantRange.calloc(1, stack);
                 constants.get(0).stageFlags(STAGES).size(PUSH_SIZE);
-                layoutInfo.pPushConstantRanges(constants);
+                layoutInfo.pPushConstantRanges(constants).pSetLayouts(stack.longs(textures));
                 int src = factor(style.source()), dst = factor(style.destination());
                 blend.get(0).colorWriteMask(style.colorMask()).blendEnable(src != VK_BLEND_FACTOR_ONE || dst != VK_BLEND_FACTOR_ZERO)
                         .srcColorBlendFactor(src).dstColorBlendFactor(dst).srcAlphaBlendFactor(src).dstAlphaBlendFactor(dst);
+                // GuiTextField selects with blue OR_REVERSE. Blend white with 1 - dst,
+                // then add back the blue and alpha channels. No optional logicOp feature needed.
+                if (style.selection()) {
+                    blend.get(0).blendEnable(true).srcColorBlendFactor(VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR)
+                            .dstColorBlendFactor(VK_BLEND_FACTOR_CONSTANT_COLOR)
+                            .srcAlphaBlendFactor(VK_BLEND_FACTOR_ONE).dstAlphaBlendFactor(VK_BLEND_FACTOR_ZERO);
+                }
                 var binding = VkVertexInputBindingDescription.calloc(1, stack);
                 binding.get(0).stride(VertexArrays.STRIDE).inputRate(VK_VERTEX_INPUT_RATE_VERTEX);
                 var attributes = VkVertexInputAttributeDescription.calloc(3, stack);
@@ -89,6 +96,8 @@ final class GraphicsPipeline implements AutoCloseable {
                             .pColorAttachmentFormats(stack.ints(format)))
                     .pVertexInputState(input)
                     .pInputAssemblyState(VkPipelineInputAssemblyStateCreateInfo.calloc(stack).sType$Default()
+                            .primitiveRestartEnable(style != null && (style.topology() == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP
+                                    || style.topology() == VK_PRIMITIVE_TOPOLOGY_LINE_STRIP))
                             .topology(style == null ? VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST : style.topology()))
                     .pViewportState(VkPipelineViewportStateCreateInfo.calloc(stack).sType$Default()
                             .viewportCount(1).scissorCount(1))
@@ -96,7 +105,8 @@ final class GraphicsPipeline implements AutoCloseable {
                             .polygonMode(VK_POLYGON_MODE_FILL).cullMode(VK_CULL_MODE_NONE).lineWidth(1))
                     .pMultisampleState(VkPipelineMultisampleStateCreateInfo.calloc(stack).sType$Default()
                             .rasterizationSamples(VK_SAMPLE_COUNT_1_BIT))
-                    .pColorBlendState(VkPipelineColorBlendStateCreateInfo.calloc(stack).sType$Default().pAttachments(blend))
+                    .pColorBlendState(VkPipelineColorBlendStateCreateInfo.calloc(stack).sType$Default().pAttachments(blend)
+                            .blendConstants(2, 1).blendConstants(3, 1))
                     .pDynamicState(VkPipelineDynamicStateCreateInfo.calloc(stack).sType$Default()
                             .pDynamicStates(stack.ints(VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR)));
             check(vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, info, null, out), "Create " + name + " pipeline");
@@ -142,6 +152,7 @@ final class GraphicsPipeline implements AutoCloseable {
             draw.color().get(64, constants);
             constants.putFloat(80, draw.alpha());
             vkCmdPushConstants(cmd, layout, STAGES, 0, constants);
+            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, stack.longs(draw.descriptor()), null);
             vkCmdBindVertexBuffers(cmd, 0, stack.longs(buffer), stack.longs(offset));
             if (draw.mesh().mode == org.lwjgl.opengl.GL11.GL_QUADS) {
                 vkCmdBindIndexBuffer(cmd, indices, 0, VK_INDEX_TYPE_UINT32);

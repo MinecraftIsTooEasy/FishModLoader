@@ -197,6 +197,17 @@ tasks.register('smokeLwjgl3', JavaExec) {
     args namedGame.absolutePath
 }
 
+tasks.register('smokeVulkanMenu', JavaExec) {
+    group = 'verification'
+    description = 'Verify R196 linkage and reject native GL calls in the Vulkan preview without a GPU.'
+    dependsOn shadowJar, prepareMite, lwjgl3TestClasses
+    classpath = files(sourceSets.lwjgl3Test.output, clientFiles, vulkanFiles)
+    mainClass = 'smoke.Lwjgl3Probe'
+    systemProperty 'fish.renderer', 'vulkan'
+    systemProperty 'fish.vulkan.menu', true
+    args namedGame.absolutePath
+}
+
 tasks.register('testLegacyAudio', JavaExec) {
     group = 'verification'
     description = 'Run a transformed LWJGL 2 sound fixture on the default OpenAL device using silent PCM.'
@@ -468,4 +479,44 @@ tasks.register('checkMixins') {
     group = 'verification'
     description = 'Verify every declared built-in Mixin target on client and server.'
     dependsOn mixinChecks
+}
+
+// Keep the incomplete world renderer away from player saves and the normal launch classpath.
+['runVulkanMenu', 'testVulkanMenu', 'testOpenGLMenu'].each { taskName ->
+    def verify = taskName.startsWith('test')
+    def vulkan = taskName != 'testOpenGLMenu'
+    def folder = layout.buildDirectory.dir("menu/${taskName}").get().asFile
+    tasks.register(taskName, JavaExec) {
+        group = verify ? 'verification' : 'fishloader'
+        description = 'Launch the isolated R196 menu' + (verify ? ' and verify a screenshot.' : ' with Vulkan 1.4.')
+        dependsOn shadowJar, prepareLwjgl3Resources, 'prepareLegacyAudio'
+        classpath = files(clientFiles)
+        if (vulkan) classpath vulkanFiles
+        mainClass = 'net.xiaoyu233.fml.relaunch.client.Main'
+        if (verify) {
+            dependsOn lwjgl3TestClasses
+            classpath sourceSets.lwjgl3Test.output
+            mainClass = 'smoke.MenuProbe'
+            timeout = java.time.Duration.ofSeconds(75)
+            doLast { assert new File(folder, 'verified.txt').isFile() }
+        }
+        workingDir = folder
+        jvmArgs(runConfig.jvmArgs)
+        jvmArgs '--enable-native-access=ALL-UNNAMED'
+        if (platform == 'macos') jvmArgs '-XstartOnFirstThread', '-Djava.awt.headless=true'
+        systemProperty 'fish.renderer', vulkan ? 'vulkan' : 'opengl'
+        systemProperty 'fish.vulkan.menu', vulkan
+        systemProperty 'fish.lwjgl3.hidpi', providers.gradleProperty('hidpi').getOrElse('true')
+        args runConfig.gameArgs.collect { it == runDir ? folder : it }
+        doFirst {
+            if (verify) project.delete(new File(folder, 'screenshots'), new File(folder, 'verified.txt'))
+            project.copy {
+                from packDir
+                include packName + '.zip', packName + '/**'
+                into new File(folder, 'resourcepacks')
+            }
+            if (verify || !new File(folder, 'options.txt').exists())
+                new File(folder, 'options.txt').text = "lang:en_US\n"
+        }
+    }
 }

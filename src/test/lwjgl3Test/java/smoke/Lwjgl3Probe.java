@@ -23,6 +23,8 @@ import static org.objectweb.asm.Opcodes.*;
 
 /** Link every direct LWJGL call without initializing a native library or the game. */
 public final class Lwjgl3Probe {
+    private static final boolean MENU = Boolean.getBoolean("fish.vulkan.menu");
+    private static final String LEGACY = "org/lwjglx/vulkan/LegacyGL";
     private static final ClassLoader LOADER = Lwjgl3Probe.class.getClassLoader();
     private static final Set<String> checked = new HashSet<>();
     private static final Map<String, Integer> glCalls = new TreeMap<>();
@@ -62,13 +64,17 @@ public final class Lwjgl3Probe {
                                 @Override
                                 public void visitMethodInsn(int op, String owner, String name, String desc, boolean itf) {
                                     check(op, owner, name, desc);
+                                    if (MENU && (owner.startsWith("org/lwjgl/opengl/")
+                                            || name.equals("gluPerspective") && !owner.equals(LEGACY)))
+                                        throw new AssertionError("Native GL in Vulkan preview: " + owner + "." + name);
+                                    if (MENU && owner.equals(LEGACY) && name.equals("windowViewport")) windowCalls++;
                                     if (name.equals("glViewport")) {
                                         if (owner.equals("org/lwjglx/opengl/GL11Compat")) {
                                             if (method.equals("renderSkybox") && panoramaCalls == 0) {
                                                 throw new AssertionError("Scaled the fixed panorama texture");
                                             }
                                             windowCalls++;
-                                        } else if (owner.equals("org/lwjgl/opengl/GL11") && method.equals("renderSkybox")
+                                        } else if (owner.equals(MENU ? LEGACY : "org/lwjgl/opengl/GL11") && method.equals("renderSkybox")
                                                 && entry.getName().equals("net/minecraft/GuiMainMenu.class")) {
                                             if (panoramaCalls != 0) throw new AssertionError("Unscaled skybox restore");
                                             panoramaCalls++;

@@ -25,10 +25,11 @@ public enum RendererMode {
         };
     }
 
-    /** The game still issues direct GL calls. Only the standalone preview is Vulkan-ready. */
+    /** World rendering still needs OpenGL. The isolated menu preview opts in explicitly. */
     public RendererMode forGame() throws LWJGLException {
+        if (this == VULKAN && Boolean.getBoolean("fish.vulkan.menu")) return VULKAN;
         if (this == VULKAN) throw new LWJGLException(
-                "Vulkan 1.4 game rendering is not ready. Use runVulkanPreview or -Dfish.renderer=opengl.");
+                "Vulkan 1.4 game rendering is not ready. Use runVulkanMenu or -Dfish.renderer=opengl.");
         if (this == AUTO) System.out.println("FishLoader: legacy game rendering requires OpenGL for now.");
         return OPENGL;
     }
