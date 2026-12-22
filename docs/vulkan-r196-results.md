@@ -100,3 +100,44 @@ bash gradlew testVulkanWindow -Dfish.vulkan.macPresenter=true -PprobeMinimize
 | 采样 VMA 分配峰值 MB | 51.2 / 52.7 / 59.0 | 60.0 / 68.4 / 60.0 |
 
 中位数录制时间下降 42.4%，约 66.5% 的绘制进入批次。帧 P95 仅下降 3.9%，P99 增加 4.6%，1% Low 下降。未达到整帧目标，默认逐条绘制。要复现批绘制，给阶段 3 的直接交换链命令加 `-Dfish.vulkan.terrainBatch=true`。这里的 VMA 数字只计受其管理的分配。三组结果无法推算 Windows 或 Linux 上的帧率。
+
+## 5　组合验证
+
+提交 `1a4fd15`，M2 Pro，R196，854×480，视距 1，关闭 VSync，跳过游戏循环末尾的等待，保留区块调度使用的 120 FPS 目标。以下三组均使用 Vulkan 和同一份存档。每组独立启动三次，交错运行，静止预热 600 帧，每轮采 3,000 帧。表内为各指标的三轮中位数。[逐轮 CSV](vulkan-r196-integrated.csv) 附参数、计时、发布、队列和命令统计。仅 60 FPS 测试打开了最老任务观察器，其余样本的对应字段留空。
+
+| 开关 | 新增生产 Mixin | 发布次数/s | 帧 P95 ms | 帧 P99 ms | 1% Low FPS | 循环到发布 P95 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| 全关 | 0 | 215.44 | 11.16 | 15.89 | 59.00 | 13.53 |
+| macPresenter + terrainBatch | 0 | 390.22 | 5.35 | 12.74 | 67.42 | 9.57 |
+| 再开 terrainBudget | 1 | 389.98 | 6.58 | 11.00 | 85.55 | 10.10 |
+
+**在这台 Mac 上建议先试双开。** 静止场景窗口发布吞吐提高约 81%，1% Low 提高约 14%，循环到发布的 P95 降低 3.96 ms。三开时发布吞吐与双开接近，1% Low 比全关提高约 45%，但 P95 比双开慢 1.23 ms，另有阶段 1 观察到的区块等待风险。各项单测收益无法直接相加。九次采样的发布丢弃计数均为零，六次与同轮全关组对比的初始截图中部平均绝对差最大为 0.021 / 255。另做了一次三开旋转测试，发布 391.97 次/s，帧 P99 为 11.10 ms，无同路线对照。
+
+这里的发布速率衡量应用向窗口系统提交的吞吐，不能推算显示器刷新率、正常限帧下的实际 FPS 或其他平台的提升。组合测试只覆盖单机、单一分辨率和默认资源，单项试验也有未达标的指标，因此默认保留兼容路径。试用双开的客户端命令如下，需关闭游戏内垂直同步。
+
+```sh
+bash gradlew runClient -Dfish.renderer=vulkan -Dfish.vulkan.macPresenter=true -Dfish.vulkan.terrainBatch=true
+```
+
+### 60 FPS 与兼容路径
+
+在视距 2 的相机移动路线用 `-PprofileCap=60 -PprofileFrames=750 -PchunkBudgetUs=0` 做一轮对照。原调度和开启预算的帧 P99 分别为 18.50 / 18.52 ms。生产调度被调用 15,476 次，提前结束循环 0 次。两组停车后第一次见到空队列分别在第 12 帧、第 3 帧，随后均未在 600 帧内连续 6 帧排空。不能把等待时间波动归因于优化。
+
+- `check`、`checkMixins`、渲染模式、LWJGL3、自动选择、运行时元数据和分发检查通过。常规客户端和服务端各应用 75 个生产 Mixin，启用预算的客户端为 76 个。新增 1 个 `@WrapOperation`，未增加 `@Overwrite` 或 `@Redirect`。测试模组单独加载。
+- Khronos 同步验证覆盖窗口、几何、菜单与世界。窗口实测 IOSurface 和直接交换链切换，几何实测间接绘制，菜单走原路径。世界测试同时启用三项，验证跨区块光源和方块实体增删、维度切换、重载与退出，没有报告验证层错误。
+- 分别移除 Vulkan 绑定和 VMA 后，自动选择回退 OpenGL。带 `-PautoWorld -PprofileWorld -PstressWorld` 的对照中，两条路径各进退世界五次。OpenGL 回退路径的生产预算计数为 0。地形、传送门、区块边界、下界、返回、重载六张截图的中部区域每通道平均绝对差依次为 0.299、0.198、2.827、4.322、4.846、2.974，均低于 12 / 255 的门槛。
+- 实机验证使用 R196。另一套 Yarn 命名只静态核对了方法签名和调用位置。未对外部地形模组、Windows 或 Linux 做实机验收。R195 保留原路径，未单独测试。显示列表纹理修复位于共用 Vulkan 渲染器。
+
+### 跨平台复测
+
+Windows 使用 `gradlew.bat`，Linux 和 macOS 使用 `bash gradlew`。在同一台机器上交替运行以下每对命令，各至少三次。每次保留日志中的 Archived 目录，用 `python3 tools/terrain_report.py` 汇总同一场景。移动对照追加 `--ticks 125 325`。先检查实际后端和采样参数，批绘制组还应看到 `batched_draws/frame` 大于 0。若驱动缺少所需特性，日志会提示使用逐条绘制。
+
+```sh
+bash gradlew benchmarkVulkanTerrain -PworldFixture=/path/to/save -PprofileFrames=1550 -PchunkBudgetUs=0
+bash gradlew benchmarkVulkanTerrain -PworldFixture=/path/to/save -PprofileFrames=1550 -PchunkBudgetUs=0 -Dfish.vulkan.terrainBudget=true
+
+bash gradlew benchmarkVulkanTerrain -PworldFixture=/path/to/save -PprofileWorld=bypass -PprofileDistance=1 -PprofileFrames=3000
+bash gradlew benchmarkVulkanTerrain -PworldFixture=/path/to/save -PprofileWorld=bypass -PprofileDistance=1 -PprofileFrames=3000 -Dfish.vulkan.terrainBatch=true
+```
+
+在 macOS 上可给最后一条追加 `-Dfish.vulkan.macPresenter=true` 测试双开，再追加 `-Dfish.vulkan.terrainBudget=true` 测试三开。正常客户端保留原帧率上限，移除实验参数并重启即可恢复默认路径。
