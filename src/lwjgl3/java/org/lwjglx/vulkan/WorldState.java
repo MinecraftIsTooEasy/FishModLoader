@@ -4,6 +4,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
+import java.util.Set;
 
 import static org.lwjgl.opengl.GL11.*;
 
@@ -22,7 +23,7 @@ final class WorldState {
     private final ArrayDeque<Runnable> attributes = new ArrayDeque<>();
 
     void push(LegacyScene s, int mask) {
-        boolean depthTest = s.enabled.get(GL_DEPTH_TEST);
+        var caps = Set.copyOf(s.enabled);
         var color = new Vector4f(s.color);
         int depth = s.depthFunc, cull = s.cull;
         boolean write = s.depthMask;
@@ -34,7 +35,8 @@ final class WorldState {
             if ((mask & GL_DEPTH_BUFFER_BIT) != 0) {
                 s.depthFunc = depth;
                 s.depthMask = write;
-                s.enabled.set(GL_DEPTH_TEST, depthTest);
+                if (caps.contains(GL_DEPTH_TEST)) s.enabled.add(GL_DEPTH_TEST);
+                else s.enabled.remove(GL_DEPTH_TEST);
             }
         });
     }
@@ -45,26 +47,26 @@ final class WorldState {
         var caps = s.enabled;
         int at = out.position();
         s.model.get(at, out);
-        if (caps.get(GL_TEXTURE_GEN_S)) s.texture[0].mul(planes, new Matrix4f()).get(at + 64, out);
+        if (caps.contains(GL_TEXTURE_GEN_S)) s.texture[0].mul(planes, new Matrix4f()).get(at + 64, out);
         else s.texture[0].get(at + 64, out);
         var light = s.texture[1];
         out.position(at + 128);
         out.putFloat(light.m00()).putFloat(light.m11()).putFloat(light.m30()).putFloat(light.m31());
-        out.putFloat(lightU).putFloat(lightV).putFloat(mesh.light ? 1 : 0).putFloat(caps.get(GL_TEXTURE_GEN_S) ? 1 : 0);
+        out.putFloat(lightU).putFloat(lightV).putFloat(mesh.light ? 1 : 0).putFloat(caps.contains(GL_TEXTURE_GEN_S) ? 1 : 0);
         fog.get(out.position(), out);
         out.position(at + 176);
-        out.putFloat(start).putFloat(end).putFloat(density).putFloat(caps.get(GL_FOG) ? fogMode : 0);
+        out.putFloat(start).putFloat(end).putFloat(density).putFloat(caps.contains(GL_FOG) ? fogMode : 0);
         normal.get(at + 192, out);
         out.putFloat(at + 204, mesh.normals ? 1 : 0);
         ambient.get(at + 208, out);
-        out.putFloat(at + 220, caps.get(GL_LIGHTING) ? 1 : 0);
+        out.putFloat(at + 220, caps.contains(GL_LIGHTING) ? 1 : 0);
         for (int i = 0; i < 2; i++) {
             direction[i].get(at + 224 + i * 32, out);
             diffuse[i].get(at + 240 + i * 32, out);
-            out.putFloat(at + 252 + i * 32, caps.get(GL_LIGHT0 + i) ? 1 : 0);
+            out.putFloat(at + 252 + i * 32, caps.contains(GL_LIGHT0 + i) ? 1 : 0);
         }
         out.position(at + 288);
-        out.putFloat(caps.get(GL_COLOR_MATERIAL) ? material : 0)
+        out.putFloat(caps.contains(GL_COLOR_MATERIAL) ? material : 0)
                 .putFloat(s.shading == GL_FLAT ? 1 : 0).putLong(0);
     }
 }

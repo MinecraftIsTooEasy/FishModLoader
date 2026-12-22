@@ -16,7 +16,6 @@ final class FrameGeometry implements AutoCloseable {
         reclaim();
         retired.addAll(scene.retired);
         scene.retired.clear();
-        scene.textures.staging.submitTo(retired);
         int size = scene.uniforms.position();
         if (size > 0) {
             descriptors = scene.textures;

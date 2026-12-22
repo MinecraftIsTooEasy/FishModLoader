@@ -1,6 +1,5 @@
 package org.lwjglx.opengl;
 
-import org.lwjglx.graphics.FrameMetrics;
 import org.lwjglx.graphics.RendererMode;
 import org.lwjglx.vulkan.VulkanRenderer;
 
@@ -28,14 +27,10 @@ public final class VulkanWindowProbe {
                 return;
             }
             var capture = verify(vk);
-            int initialFormat = FrameMetrics.surfaceFormat;
-            long created = FrameMetrics.pipelines;
             if (args.length > 0) writeCapture(capture, Path.of(args[0]));
             Display.setDisplayMode(new DisplayMode(512, 352));
             Display.setVSyncEnabled(false);
             verify(vk);
-            if (FrameMetrics.ENABLED && initialFormat == FrameMetrics.surfaceFormat && created != FrameMetrics.pipelines)
-                throw new AssertionError("Compatible preview pipeline recreated on resize");
             Display.setFullscreen(true);
             verify(vk);
             Display.setFullscreen(false);
@@ -47,10 +42,7 @@ public final class VulkanWindowProbe {
         }
         if (Display.isCreated() || Display.isCurrent() || Display.isVisible()) throw new AssertionError("Session leaked");
         try {
-            long before = FrameMetrics.pipelines;
             verify((VulkanRenderer) Display.create(new PixelFormat(), RendererMode.AUTO));
-            if (FrameMetrics.ENABLED && FrameMetrics.pipelines <= before)
-                throw new AssertionError("New device must create its own pipeline");
         } finally {
             Display.destroy();
         }

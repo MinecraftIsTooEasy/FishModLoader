@@ -45,17 +45,11 @@ final class LegacyScene implements AutoCloseable {
         // WorldRenderer compiles invisible chunks and occlusion boxes. Allocate only on first replay.
         void prepare(LegacyScene scene) {
             if (!compiled || fixed != null) return;
-            long start = FrameMetrics.DETAIL && chunk ? System.nanoTime() : 0;
             fixed = new UploadBuffer(scene.vk, dynamic.length, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
             fixed.data.put(dynamic);
             fixed.flush(dynamic.length);
             scene.uploads++;
             if (FrameMetrics.ENABLED && chunk) {
-                if (FrameMetrics.DETAIL) {
-                    FrameMetrics.upload += System.nanoTime() - start;
-                    FrameMetrics.uploads++;
-                    FrameMetrics.uploadedBytes += dynamic.length;
-                }
                 FrameMetrics.chunkUploads++;
                 FrameMetrics.liveChunks++;
                 FrameMetrics.chunkBytes += dynamic.length;
@@ -80,15 +74,12 @@ final class LegacyScene implements AutoCloseable {
     final Matrix4fStack model = new Matrix4fStack(64), projection = new Matrix4fStack(16);
     final Matrix4fStack[] texture = {new Matrix4fStack(16), new Matrix4fStack(16)};
     final Vector4f color = new Vector4f(1), clear = new Vector4f();
-    // Avoid boxing GL enums for every draw. Keep arbitrary extension values outside the bitset.
-    final BitSet enabled = new BitSet();
-    final Set<Integer> extraCaps = new HashSet<>();
+    final Set<Integer> enabled = new HashSet<>();
     final List<Draw> draws = new ArrayList<>();
     final List<Runnable> retired = new ArrayList<>();
     private final Map<Integer, DisplayList> lists = new HashMap<>();
     private DisplayList recording;
     private int recordingId, nextList = 1, depth;
-    private long recordingStart;
     int uploads, mode = GL_MODELVIEW, unit, source = GL_ONE, destination = GL_ZERO, mask = 15;
     float alpha;
     View view;
@@ -137,8 +128,6 @@ final class LegacyScene implements AutoCloseable {
         };
     }
 
-    boolean isRecording() { return recording != null; }
-
     void command(Runnable operation) {
         if (recording == null) operation.run();
         else recording.commands.add(operation);
@@ -162,22 +151,22 @@ final class LegacyScene implements AutoCloseable {
                 case GL_LINE_STRIP -> VK_PRIMITIVE_TOPOLOGY_LINE_STRIP;
                 default -> throw new UnsupportedOperationException("GL primitive " + primitive);
             };
-            boolean blend = enabled.get(GL_BLEND);
-            boolean selection = enabled.get(GL_COLOR_LOGIC_OP);
-            int faces = outline || !enabled.get(GL_CULL_FACE) ? VK_CULL_MODE_NONE : switch (cull) {
+            boolean blend = enabled.contains(GL_BLEND);
+            boolean selection = enabled.contains(GL_COLOR_LOGIC_OP);
+            int faces = outline || !enabled.contains(GL_CULL_FACE) ? VK_CULL_MODE_NONE : switch (cull) {
                 case GL_BACK -> VK_CULL_MODE_BACK_BIT;
                 case GL_FRONT -> VK_CULL_MODE_FRONT_BIT;
                 default -> VK_CULL_MODE_FRONT_AND_BACK;
             };
-            boolean test = enabled.get(GL_DEPTH_TEST);
+            boolean test = enabled.contains(GL_DEPTH_TEST);
             var style = new Style(topology, blend ? source : GL_ONE, blend ? destination : GL_ZERO, mask, selection,
-                    test ? depthFunc - GL_NEVER : -1, test && depthMask, faces, enabled.get(GL_POLYGON_OFFSET_FILL));
+                    test ? depthFunc - GL_NEVER : -1, test && depthMask, faces, enabled.contains(GL_POLYGON_OFFSET_FILL));
             if (uniforms.remaining() < WorldState.STRIDE) {
                 uniforms = org.lwjgl.BufferUtils.createByteBuffer(Math.multiplyExact(2, uniforms.capacity())).put(uniforms.flip());
             }
             world.store(this, mesh, uniforms);
             draws.add(new Draw(mesh, style, view, projection.mul(model, new Matrix4f()),
-                    mesh.colored || selection ? new Vector4f(1) : new Vector4f(color), enabled.get(GL_ALPHA_TEST) ? alpha : -1,
+                    mesh.colored || selection ? new Vector4f(1) : new Vector4f(color), enabled.contains(GL_ALPHA_TEST) ? alpha : -1,
                     textures.descriptor(0), textures.descriptor(1), draws.size(), world.factor, world.units,
                     outline ? world.lineWidth : 0));
         });
@@ -199,16 +188,11 @@ final class LegacyScene implements AutoCloseable {
     void beginChunkList(int id, int type) {
         beginList(id, type);
         recording.chunk = true;
-        if (FrameMetrics.DETAIL) recordingStart = System.nanoTime();
     }
 
     void endList() {
         if (recording == null) throw new IllegalStateException("No active display list");
         release(lists.put(recordingId, recording));
-        if (FrameMetrics.DETAIL && recording.chunk) {
-            FrameMetrics.listRecord += System.nanoTime() - recordingStart;
-            FrameMetrics.recordings++;
-        }
         recording = null;
     }
 
@@ -217,15 +201,9 @@ final class LegacyScene implements AutoCloseable {
             var list = lists.get(id);
             if (list == null) return;
             if (depth == 64) throw new IllegalStateException("Recursive display list " + id);
-            boolean measure = FrameMetrics.DETAIL && list.chunk && depth == 0;
-            long start = measure ? System.nanoTime() : 0;
             depth++;
             try { list.commands.forEach(Runnable::run); }
             finally { depth--; }
-            if (measure) {
-                FrameMetrics.listReplay += System.nanoTime() - start;
-                FrameMetrics.replays++;
-            }
         });
     }
 

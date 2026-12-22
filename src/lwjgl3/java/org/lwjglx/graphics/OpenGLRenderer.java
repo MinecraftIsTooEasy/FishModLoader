@@ -1,6 +1,5 @@
 package org.lwjglx.graphics;
 
-import org.lwjgl.system.MemoryStack;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL33;
@@ -56,27 +55,15 @@ final class OpenGLRenderer implements Renderer {
 
     // The game updates its own GL viewport, including the fixed-size panorama.
     @Override public void resize(int pixelWidth, int pixelHeight) {}
-    @Override public void setSwapInterval(int interval) {
-        SDL_GL_SetSwapInterval(interval);
-        if (FrameMetrics.ENABLED) {
-            try (var stack = MemoryStack.stackPush()) {
-                var actual = stack.mallocInt(1);
-                if (SDL_GL_GetSwapInterval(actual)) FrameMetrics.swapInterval = actual.get(0);
-            }
-        }
-    }
+    @Override public void setSwapInterval(int interval) { SDL_GL_SetSwapInterval(interval); }
     @Override public boolean present() {
-        if (!FrameMetrics.ENABLED) return SDL_GL_SwapWindow(window);
-        long id = FrameMetrics.submitted();
+        if (queries == null) return SDL_GL_SwapWindow(window);
         if (timing) {
             glEndQuery(GL33.GL_TIME_ELAPSED);
-            pending[current] = id;
+            pending[current] = FrameMetrics.frame;
             current = (current + 1) % queries.length;
         }
-        long start = FrameMetrics.DETAIL ? System.nanoTime() : 0;
         boolean result = SDL_GL_SwapWindow(window);
-        if (FrameMetrics.DETAIL) FrameMetrics.present += System.nanoTime() - start;
-        if (queries == null) return result;
         int query = queries[current];
         if (pending[current] != 0 && glGetQueryObjecti(query, GL_QUERY_RESULT_AVAILABLE) != 0) {
             long nanos = arb ? GL33.glGetQueryObjectui64(query, GL_QUERY_RESULT)

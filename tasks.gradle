@@ -250,13 +250,9 @@ tasks.named('check') { dependsOn checkRendererModes }
             args 'partial'
         }
         mainClass = fallback ? 'org.lwjglx.opengl.VulkanFallbackProbe' : 'org.lwjglx.opengl.VulkanWindowProbe'
-        if (name == 'testVulkanGeometry') {
-            mainClass = 'org.lwjglx.opengl.GeometryProbe'
-            systemProperty 'fish.profile', 'true'
-        }
+        if (name == 'testVulkanGeometry') mainClass = 'org.lwjglx.opengl.GeometryProbe'
         if (name == 'runVulkanPreview') args 'preview'
         if (name == 'testVulkanWindow') {
-            systemProperty 'fish.profile', 'true'
             args layout.buildDirectory.file('reports/vulkan/triangle.png').get().asFile
             systemProperty 'java.awt.headless', 'true'
         }
@@ -510,14 +506,12 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
 }
 
 // The previews and verification clients never use the normal game directory.
-['runVulkanMenu', 'testVulkanMenu', 'testOpenGLMenu', 'testAutoMenu', 'testAutoFallbackMenu', 'runVulkanWorld', 'testVulkanWorld', 'testOpenGLWorld',
- 'benchmarkVulkanTerrain', 'benchmarkOpenGLTerrain'].each { taskName ->
-    def terrain = taskName.endsWith('Terrain')
-    def verify = terrain || taskName.startsWith('test')
+['runVulkanMenu', 'testVulkanMenu', 'testOpenGLMenu', 'testAutoMenu', 'testAutoFallbackMenu', 'runVulkanWorld', 'testVulkanWorld', 'testOpenGLWorld'].each { taskName ->
+    def verify = taskName.startsWith('test')
     def vulkan = taskName.contains('Vulkan') || taskName == 'testAutoMenu'
-    def world = terrain || taskName.endsWith('World')
+    def world = taskName.endsWith('World')
     def auto = taskName.contains('Auto') || (world && verify && providers.gradleProperty('autoWorld').isPresent())
-    def profile = terrain || (world && verify && providers.gradleProperty('profileWorld').isPresent())
+    def profile = world && verify && providers.gradleProperty('profileWorld').isPresent()
     def mode = world ? 'world' : 'menu'
     def folder = layout.buildDirectory.dir("${mode}/${taskName}").get().asFile
     def game = world ? providers.gradleProperty('worldGameJar').map { file(it) }.getOrElse(namedGame) : namedGame
@@ -525,7 +519,7 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
     def save = providers.gradleProperty('worldFixture').map { file(it) }
     tasks.register(taskName, JavaExec) {
         group = verify ? 'verification' : 'fishloader'
-        description = (terrain ? 'Benchmark terrain with ' : "Launch an isolated MITE ${mode} with ") + (vulkan ? 'Vulkan 1.4' : 'OpenGL')
+        description = "Launch an isolated MITE ${mode} with " + (vulkan ? 'Vulkan 1.4' : 'OpenGL')
         dependsOn shadowJar, prepareLwjgl3Resources, 'prepareLegacyAudio'
         classpath = files(clientFiles.minus(vulkanFiles).filter { it != namedGame }, game)
         if (vulkan) classpath vulkanFiles
@@ -543,45 +537,10 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
         if (verify) {
             timeout = java.time.Duration.ofSeconds(profile ? 300 : world ? 150 : 75)
             if (profile) {
-                def budget = providers.gradleProperty('chunkBudgetUs')
-                if (!budget.isPresent() && providers.gradleProperty('chunkTail').isPresent())
-                    throw new GradleException('chunkTail requires -PchunkBudgetUs')
-                def policy = providers.gradleProperty('profileWorld').getOrElse(budget.isPresent() ? 'capped' : 'paired')
-                if (!(policy in ['', 'true', 'paired', 'reverse', 'capped', 'bypass']))
-                    throw new GradleException('Expected -PprofileWorld or one of paired, reverse, capped, bypass')
-                def order = policy in ['', 'true'] ? 'legacy' : policy
-                int count = providers.gradleProperty('profileFrames').getOrElse(order == 'legacy' ? '180' : '3000').toInteger()
-                if (count < 100 || count > 30000) throw new GradleException('profileFrames must be 100..30000')
-                timeout = java.time.Duration.ofSeconds(300 + (long) (count / 10))
                 systemProperty 'fish.profile', 'true'
-                systemProperty 'fish.profile.rebind', providers.gradleProperty('profileRebind').isPresent()
-                systemProperty 'fish.profile.dedicatedStaging', providers.gradleProperty('profileDedicatedStaging').isPresent()
-                systemProperty 'fish.profile.minimal', providers.gradleProperty('profileMinimal').isPresent()
-                def route = providers.gradleProperty('profileRoute').getOrElse(budget.isPresent() ? 'travel' : 'static')
-                if (budget.isPresent()) {
-                    int micros = budget.get().toInteger()
-                    if (!terrain || order != 'capped' || route != 'travel' || providers.gradleProperty('profileMinimal').isPresent())
-                        throw new GradleException('chunkBudgetUs requires a detailed, capped terrain benchmark with the travel route')
-                    if (micros < 0 || micros > 16000) throw new GradleException('chunkBudgetUs must be 0..16000')
-                    systemProperty 'probe.chunkBudgetUs', micros
-                    systemProperty 'probe.chunkTail', providers.gradleProperty('chunkTail').isPresent()
-                }
-                if (!(route in ['static', 'travel', 'turn']))
-                    throw new GradleException('profileRoute must be static, travel or turn')
-                systemProperty 'probe.route', route
-                systemProperty 'probe.terrainOnly', terrain
-                if (providers.gradleProperty('profileJfr').isPresent()) {
-                    def recording = new File(folder, 'profile.jfr')
-                    doFirst { project.delete(recording) }
-                    jvmArgs '-XX:StartFlightRecording=settings=profile,filename=profile.jfr,dumponexit=true'
-                    doLast { assert recording.length() > 0 }
-                }
-                systemProperty 'probe.frames', count
-                systemProperty 'probe.order', order
                 doLast {
                     assert new File(folder, 'profile.txt').isFile()
                     assert new File(folder, 'frames.csv').isFile()
-                    assert new File(folder, 'trace.csv').isFile()
                 }
             }
             if (world) {
@@ -590,10 +549,8 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
                 classpath probe
                 systemProperty 'fabric.addMods', probe.absolutePath
                 doFirst {
-                    if (terrain && providers.gradleProperty('vulkanValidation').isPresent())
-                        throw new GradleException('Run validation and profiling separately')
                     if (profile && !save.isPresent()) throw new GradleException('Profiling requires -PworldFixture=<fixed save>')
-                    project.delete(new File(folder, 'frames.csv'), new File(folder, 'profile.txt'), new File(folder, 'trace.csv'))
+                    project.delete(new File(folder, 'frames.csv'), new File(folder, 'profile.txt'))
                     project.sync {
                         from(sourceSets.smokeTest.output.classesDirs) { include 'worldprobe/**' }
                         from 'src/test/smokeTest/world'

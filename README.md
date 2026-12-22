@@ -1,8 +1,6 @@
 # FishLoader
 
-FishLoader is a Mixin-based mod loader for Minecraft 1.6.4 with MITE R196. It requires **Java 25** and supports both the LWJGL 3 / SDL3 client and headless dedicated servers.
-
-**MITE R196 is the only target for new development and routine testing.** Existing R195 compatibility remains in place. We investigate R195 issues as they are reported.
+FishLoader is a Mixin-based mod loader for Minecraft 1.6.4 with MITE R195 or R196. It requires **Java 25** and supports both the LWJGL 3 / SDL3 client and headless dedicated servers.
 
 ## Build and run FishLoader
 
@@ -52,10 +50,9 @@ resets its own WorldProbe save and screenshots. Supply a save directory containi
 The test mod places a platform across chunk boundaries, aims at glass in front of
 water and gold, checks a portal, switches to the Nether and back, then reloads the
 world. The comparison samples the middle of each frame to exclude the HUD.
-Use a fixed save for comparable camera positions. World tests default to R196.
-To reproduce a reported R195 issue, supply
+Use a fixed save for comparable camera positions. For R195, also supply
 `-PworldGameJar=/path/to/195.jar` and `-PworldPackDir=/path/to/resourcepacks`
-with the matching MITE resource pack.
+with the matching MITE resource pack. The default game is R196.
 
 The regular client defaults to OpenGL. To opt in, use
 `bash gradlew runClient -Dfish.renderer=vulkan` for Vulkan 1.4 or
@@ -86,39 +83,6 @@ off, the view distance setting is 2 and the client uses clear skies at tick 6000
 during the terrain test. Each test writes `frames.csv` and `profile.txt` under
 `build/world/testOpenGLWorld/` or `build/world/testVulkanWorld/`. Copy the reports
 before the next world test. See the [desktop results](docs/vulkan-p5.md).
-
-For longer runs use `bash gradlew benchmarkVulkanTerrain -PworldFixture=/path/to/save`
-or `benchmarkOpenGLTerrain`. The default records 3,000 frames per group with
-the normal 120 FPS cap, then 3,000 with only the final `Display.sync` skipped.
-Use `-PprofileWorld=reverse` to swap the order, or `capped` or `bypass` to test
-one group per launch. The same options work with `compareWorldFrames`.
-The terrain tasks exit after one world and write `frames.csv`, `trace.csv`
-and `profile.txt` under `build/world/<taskName>/`. See the
-[P6 measurements](docs/vulkan-p6.md) for camera routes and timing boundaries.
-
-To compare chunk scheduling use `benchmarkVulkanTerrain` with a fixed save
-and `-PchunkBudgetUs=0` for the control, then repeat with
-`-PchunkBudgetUs=7000 -PchunkTail`. Each run measures travel at the normal
-frame cap and checks the pending update queue after the camera stops.
-These [experiments](docs/vulkan-p61.md) only affect the isolated benchmark.
-
-Vulkan world profiles also count state commands before and after reuse.
-Add `-PprofileRebind` to a detailed Vulkan profile to force all bindings for
-each draw. See [P6.2 results](docs/vulkan-p62.md) for the comparison.
-
-Detailed Vulkan profiles also record texture writes, buffer allocations, flushes
-and CPU time spent staging pixels. Add `-PprofileDedicatedStaging` to allocate
-a separate buffer for each write. See [P6.3 results](docs/vulkan-p63.md) for
-the upload measurements and pipeline reuse during swapchain recreation.
-
-For a paired R196 comparison, run
-`python3 tools/benchmark_renderers.py --save /path/to/save` with Python 3.9+
-and JDK 25. This runs three independent pairs of 3,000 travel frames, alternating
-which backend runs first. A screenshot comparison checks the initial terrain
-before accepting each pair. Each session keeps the captures, profiles and
-`summary.csv` under `build/reports/vulkan/terrain-*`. Recheck a session with
-`--summarize /path/to/session` in place of `--save`. See the
-[P6.4 comparison](docs/vulkan-p64.md) for matched camera intervals and limits.
 
 ## License
 
