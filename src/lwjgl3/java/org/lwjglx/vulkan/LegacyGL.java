@@ -1,6 +1,7 @@
 package org.lwjglx.vulkan;
 
 import org.joml.Vector4f;
+import org.lwjglx.graphics.FrameMetrics;
 import org.lwjglx.opengl.Display;
 
 import java.nio.*;
@@ -130,7 +131,13 @@ public final class LegacyGL {
     }
     public static void glDrawArrays(int mode, int first, int count) {
         var s = scene();
-        s.vertices(mode, s.arrays.snapshot(first, count), s.arrays.colorEnabled);
+        long start = FrameMetrics.DETAIL ? System.nanoTime() : 0;
+        byte[] vertices = s.arrays.snapshot(first, count);
+        if (FrameMetrics.DETAIL) {
+            FrameMetrics.vertexSnapshot += System.nanoTime() - start;
+            FrameMetrics.vertexBytes += vertices.length;
+        }
+        s.vertices(mode, vertices, s.arrays.colorEnabled);
     }
     public static int glGenLists(int count) { return scene().allocate(count); }
     public static void glNewList(int id, int mode) { scene().beginList(id, mode); }

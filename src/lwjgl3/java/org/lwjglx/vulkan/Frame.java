@@ -103,8 +103,13 @@ final class Frame {
                     .pCommandBufferInfos(commands).pSignalSemaphoreInfos(signal);
             // Do not reset until acquire succeeded, otherwise OUT_OF_DATE would strand the fence.
             check(vkResetFences(vk.device, fence), "Reset frame fence");
+            long start = FrameMetrics.DETAIL ? System.nanoTime() : 0;
             check(vkQueueSubmit2(vk.graphics, submit, fence), "Submit frame");
-            if (queries != 0) submitted = FrameMetrics.frame;
+            if (FrameMetrics.DETAIL) FrameMetrics.submit += System.nanoTime() - start;
+            if (FrameMetrics.ENABLED) {
+                long id = FrameMetrics.submitted();
+                if (queries != 0) submitted = id;
+            }
         }
     }
 

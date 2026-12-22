@@ -2,6 +2,6 @@
   "required": true,
   "minVersion": "0.8",
   "package": "worldprobe.mixin",
-  "client": ["WorldProbe", "ServerProbe"],
+  "client": ["WorldProbe", "ServerProbe", "ChunkProbe"],
   "injectors": { "defaultRequire": 1 }
 }

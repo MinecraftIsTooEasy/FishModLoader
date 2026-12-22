@@ -19,10 +19,11 @@ public final class CompareWorld {
     }
 
     public static void main(String[] args) throws Exception {
-        var root = Path.of(args[0]);
-        var gl = shots(root, "OpenGL");
-        var vk = shots(root, "Vulkan");
-        for (int stage = 0; stage < STAGES.size(); stage++) {
+        // Terrain benchmarks capture only the initial camera, before starting the measured route.
+        boolean terrainOnly = args.length == 2;
+        var gl = terrainOnly ? List.of(Path.of(args[0])) : shots(Path.of(args[0]), "OpenGL");
+        var vk = terrainOnly ? List.of(Path.of(args[1])) : shots(Path.of(args[0]), "Vulkan");
+        for (int stage = 0; stage < gl.size(); stage++) {
             var reference = ImageIO.read(gl.get(stage).toFile());
             var actual = ImageIO.read(vk.get(stage).toFile());
             int width = reference.getWidth(), height = reference.getHeight();

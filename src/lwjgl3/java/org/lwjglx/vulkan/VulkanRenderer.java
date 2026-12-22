@@ -93,12 +93,17 @@ public final class VulkanRenderer implements Renderer {
     }
 
     private void presentScene(Readback readback) {
+        if (FrameMetrics.ENABLED) {
+            FrameMetrics.readback |= readback != null;
+            FrameMetrics.rebuild |= rebuild;
+        }
         if ((SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) != 0) {
             rebuild = true;
             return;
         }
         if (rebuild && !recreate()) return;
         rebuild = !chain.draw(readback, scene);
+        if (FrameMetrics.ENABLED && rebuild) FrameMetrics.rebuild = true;
     }
 
     /** Packed 8-bit pixels in surface order, top row first. */

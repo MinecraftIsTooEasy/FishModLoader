@@ -10,7 +10,11 @@ import javax.imageio.ImageIO;
 
 /** Only loaded by the isolated test mod. Mutate the world exclusively on the server thread. */
 public final class Scenario {
+    public static final boolean TERRAIN_ONLY = Boolean.getBoolean("probe.terrainOnly");
     public static volatile int requested, completed;
+    public static volatile boolean movePlayer;
+    private static int travelTicks;
+    private static double originX, originZ;
     public static int baseX, baseZ;
 
     public static void checkScreenshots() throws IOException {
@@ -30,6 +34,24 @@ public final class Scenario {
     }
 
     public static void tick(MinecraftServer server) {
+        // Keep random mob attacks from interrupting a long benchmark on its disposable copy.
+        if (TERRAIN_ONLY) {
+            var players = server.getConfigurationManager().playerEntityList;
+            if (players.isEmpty()) return;
+            var player = (ServerPlayer) players.getFirst();
+            player.capabilities.disableDamage = true;
+            // Move the actual server player through chunk boundaries on the disposable save.
+            if (movePlayer) {
+                if (travelTicks == 0) {
+                    originX = player.posX;
+                    originZ = player.posZ;
+                }
+                double phase = (travelTicks++ % 200) / 200.0;
+                player.playerNetServerHandler.setPlayerLocation(
+                        originX + 32 - 128 * Math.abs(phase - .5), 150, originZ, 0, 45);
+            }
+            return;
+        }
         int step = requested;
         if (step == completed) return;
         var players = server.getConfigurationManager();
@@ -38,6 +60,7 @@ public final class Scenario {
         switch (step) {
             case 1 -> {
                 World world = player.worldObj;
+                BlockIdProbe.verify(world);
                 baseX = (int)Math.floor(player.posX / 16) * 16;
                 baseZ = (int)Math.floor(player.posZ / 16) * 16;
                 // A checkerboard straddles both X and Z chunk boundaries at 16.
