@@ -11,8 +11,8 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 | `bash gradlew shadowJar lwjgl3Jar` | Build the loader and client bridge in `build/libs/` |
 | `bash gradlew runClient` | Launch the MITE client |
 | `bash gradlew runServer` | Launch a dedicated server |
-| `bash gradlew checkFishLoaderRuntimeMetadata` | Verify the packaged runtime descriptor |
-| `bash gradlew checkRendererModes smokeLwjgl3` | Check renderer selection, legacy GL calls and LWJGL linkage without a window |
+| `bash gradlew checkFishLoaderRuntimeMetadata` | Verify the runtime descriptor and 32 native binaries for x64 and ARM64 on Windows, Linux and macOS |
+| `bash gradlew checkRendererModes smokeLwjgl3 smokeAutoRenderer` | Check renderer selection, legacy GL calls and LWJGL linkage without a window |
 | `bash gradlew testLwjgl3Window` | Exercise window creation, fullscreen, framebuffer, input, audio and recreation on a desktop |
 | `bash gradlew runVulkanPreview` | Show a standalone Vulkan 1.4 triangle until the window closes |
 | `bash gradlew testVulkanWindow` | Verify GPU pixels, resizing, fullscreen, VSync changes and window recreation on a Vulkan 1.4 desktop |
@@ -23,6 +23,8 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 | `bash gradlew runVulkanWorld` | Try single-player world rendering in an isolated Vulkan 1.4 client |
 | `bash gradlew testVulkanWorld` | Verify terrain, a cross-chunk scene, dimension changes, saving and re-entry on a desktop |
 | `bash gradlew compareWorldFrames -PworldFixture=/path/to/save` | Compare six screenshots from Vulkan and OpenGL using copies of the same save |
+| `bash gradlew testAutoMenu testAutoFallbackMenu` | Verify the actual menu on Vulkan and after automatic OpenGL fallback |
+| `bash gradlew compareWorldFrames -PworldFixture=/path/to/save -PautoWorld` | Exercise both paths of automatic selection with and without the Vulkan libraries |
 | `bash gradlew testVulkanFallback testVulkanPartialFallback` | Check OpenGL fallback with missing Vulkan bindings and missing VMA on a Vulkan-capable desktop |
 
 ## Client renderer
@@ -52,14 +54,35 @@ Use a fixed save for comparable camera positions. For R195, also supply
 `-PworldGameJar=/path/to/195.jar` and `-PworldPackDir=/path/to/resourcepacks`
 with the matching MITE resource pack. The default game is R196.
 
-For `runClient`, `-Dfish.renderer=opengl` is the default, `auto` selects OpenGL,
-and forcing `vulkan` directs you to the isolated world preview.
+The regular client defaults to OpenGL. To opt in, use
+`bash gradlew runClient -Dfish.renderer=vulkan` for Vulkan 1.4 or
+`bash gradlew runClient -Dfish.renderer=auto` to retry with OpenGL if Vulkan
+initialization fails. Forced Vulkan reports a startup failure. Once rendering
+begins, changing backends requires a restart. Auto mode advertises the same
+conservative capabilities on both paths. Mods using GL calls outside the
+MITE compatibility set may require `-Dfish.renderer=opengl`.
 
 The existing `lwjgl3` section of `META-INF/fishloader/runtime.json` remains sufficient
 for OpenGL. The optional `vulkan` section lists additional client libraries and
 per-platform natives for `auto` and `vulkan`. Resolve the listed coordinates
 without transitive dependencies. Only macOS needs the MoltenVK native JAR.
 Dedicated servers use neither section.
+
+## Desktop verification
+
+Run `bash gradlew testVulkanWindow testVulkanGeometry testVulkanMenu testVulkanWorld -PvulkanValidation`
+with a Vulkan loader, ICD and `VK_LAYER_KHRONOS_validation` available. On macOS
+pass `-PvulkanLoader=/path/to/libvulkan.1.dylib` and configure `VK_DRIVER_FILES`
+and `VK_LAYER_PATH` for the MoltenVK ICD and layer manifests. The bundled
+MoltenVK library alone cannot load external validation layers.
+
+Run `bash gradlew compareWorldFrames -PworldFixture=/path/to/save -PprofileWorld`
+separately. Each backend warms up for 600 frames, measures three consecutive
+180-frame terrain samples and checks five departures from the world. VSync is
+off, the view distance setting is 2 and the client uses clear skies at tick 6000
+during the terrain test. Each test writes `frames.csv` and `profile.txt` under
+`build/world/testOpenGLWorld/` or `build/world/testVulkanWorld/`. Copy the reports
+before the next world test. See the [desktop results](docs/vulkan-p5.md).
 
 ## License
 

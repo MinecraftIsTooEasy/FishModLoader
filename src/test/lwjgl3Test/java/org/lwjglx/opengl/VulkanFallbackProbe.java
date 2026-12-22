@@ -11,13 +11,15 @@ public final class VulkanFallbackProbe {
                 || VulkanFallbackProbe.class.getResource("/org/lwjgl/util/vma/Vma.class") != null)
             throw new AssertionError("Unexpected fallback test classpath");
         Display.setDisplayMode(new DisplayMode(480, 320));
-        try {
-            Display.create(new PixelFormat(), RendererMode.VULKAN);
-            throw new AssertionError("Forced Vulkan unexpectedly succeeded");
-        } catch (NoClassDefFoundError expected) {
-            String missing = partial ? "org/lwjgl/util/vma/" : "org/lwjgl/vulkan/";
-            if (!expected.getMessage().startsWith(missing)) throw expected;
-            if (Display.isCreated() || Display.isCurrent()) throw new AssertionError("Partial session leaked");
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                Display.create(new PixelFormat(), RendererMode.VULKAN);
+                throw new AssertionError("Forced Vulkan unexpectedly succeeded");
+            } catch (NoClassDefFoundError expected) {
+                String missing = partial ? "org/lwjgl/util/vma/" : "org/lwjgl/vulkan/";
+                if (!expected.getMessage().startsWith(missing)) throw expected;
+                if (Display.isCreated() || Display.isCurrent()) throw new AssertionError("Partial session leaked");
+            }
         }
         try {
             Display.create(new PixelFormat(), RendererMode.AUTO);

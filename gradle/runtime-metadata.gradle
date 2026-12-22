@@ -1,6 +1,8 @@
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import java.util.jar.JarFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 // Schema 1 contains complete, locked sets of Maven artifacts. Resolve each entry
 // non-transitively so that excluded libraries cannot reappear through another POM.
@@ -89,6 +91,37 @@ def generate = tasks.register('generateFishLoaderRuntimeMetadata') {
 }
 tasks.named('processResources') { from(generate) }
 
+// A classifier name alone does not prove the loader can locate the binary or load its ISA.
+def verifyNativeBinary = { File archive, String platform ->
+    def os = platform.split('-')[0]
+    def arm = platform.endsWith('-arm64')
+    def prefix = "${os}/${arm ? 'arm64' : 'x64'}/org/lwjgl/"
+    def suffix = [windows: '.dll', linux: '.so', macos: '.dylib'][os]
+    new JarFile(archive).withCloseable { jar ->
+        def binaries = jar.entries().findAll { it.name.startsWith(prefix) && it.name.endsWith(suffix) }
+        assert binaries.size() == 1 : "Missing or ambiguous native in ${archive.name}"
+        def header = jar.getInputStream(binaries.first()).withCloseable {
+            ByteBuffer.wrap(it.readNBytes(4096)).order(ByteOrder.LITTLE_ENDIAN)
+        }
+        switch (os) {
+            case 'windows':
+                assert header.getShort(0) == 0x5a4d
+                int offset = header.getInt(60)
+                assert header.getInt(offset) == 0x4550
+                assert Short.toUnsignedInt(header.getShort(offset + 4)) == (arm ? 0xaa64 : 0x8664)
+                break
+            case 'linux':
+                assert header.getInt(0) == 0x464c457f && header.get(4) == 2 && header.get(5) == 1
+                assert header.getShort(18) == (arm ? 183 : 62)
+                break
+            case 'macos':
+                assert Integer.toUnsignedLong(header.getInt(0)) == 0xfeedfacfL
+                assert header.getInt(4) == (arm ? 0x0100000c : 0x01000007)
+                break
+        }
+    }
+}
+
 // Verify the actual publication, including every native classifier, independently
 // of the build host and of the optional -PlegacyLaunchLibs development flag.
 def verify = tasks.register('checkFishLoaderRuntimeMetadata') {
@@ -130,12 +163,16 @@ def verify = tasks.register('checkFishLoaderRuntimeMetadata') {
             assert all.collect { it.substring(0, it.lastIndexOf(':')) }.toSet().size() == all.size()
             def verifyNatives = { section, artifacts ->
                 assert section.natives.keySet().sort() == platforms
+                def archives = artifacts.files.collectEntries { [(it.name): it] }
                 def expected = section.natives.collectMany { platform, entries ->
                     entries.collect { coordinate ->
                         def (groupId, module, version, classifier) = coordinate.split(':')
                         assert groupId == 'org.lwjgl' && classifier == "natives-$platform"
                         assert section.libraries.contains("${groupId}:${module}:${version}".toString())
-                        "${module}-${version}-${classifier}.jar".toString()
+                        def name = "${module}-${version}-${classifier}.jar".toString()
+                        assert archives[name] != null
+                        verifyNativeBinary(archives[name], platform)
+                        name
                     }
                 }
                 assert expected.sort() == artifacts.files*.name.sort()

@@ -23,6 +23,8 @@ import static org.objectweb.asm.Opcodes.*;
 
 /** Link every direct LWJGL call without initializing a native library or the game. */
 public final class Lwjgl3Probe {
+    private static final boolean AUTO = "auto".equals(System.getProperty("fish.renderer"));
+    private static int bridges;
     private static final boolean MENU = Boolean.getBoolean("fish.vulkan.menu");
     private static final String LEGACY = "org/lwjglx/vulkan/LegacyGL";
     private static final ClassLoader LOADER = Lwjgl3Probe.class.getClassLoader();
@@ -37,7 +39,8 @@ public final class Lwjgl3Probe {
         }
         verifyJar(new File(args[0]), "net/minecraft/");
         verifyGlBaseline();
-        if (panoramaCalls != 1 || windowCalls != 8 || screenshotWidths != 2 || screenshotHeights != 2) {
+        if (AUTO && bridges == 0) throw new AssertionError("No renderer dispatch generated");
+        if ((!AUTO && (panoramaCalls != 1 || windowCalls != 8)) || screenshotWidths != 2 || screenshotHeights != 2) {
             throw new AssertionError("Unexpected MITE 196 viewport or screenshot call sites: "
                     + panoramaCalls + "/" + windowCalls + "/" + screenshotWidths + "/" + screenshotHeights);
         }
@@ -61,9 +64,26 @@ public final class Lwjgl3Probe {
                         public MethodVisitor visitMethod(int access, String method, String descriptor,
                                                          String signature, String[] exceptions) {
                             return new MethodVisitor(ASM9) {
+                                private final boolean bridge = AUTO && method.startsWith("fish$dispatch$");
+                                private boolean selector, gl, vk;
+
+                                @Override
+                                public void visitEnd() {
+                                    if (!bridge) return;
+                                    if (!selector || !gl || !vk) throw new AssertionError("Incomplete dispatch " + method);
+                                    bridges++;
+                                }
+
                                 @Override
                                 public void visitMethodInsn(int op, String owner, String name, String desc, boolean itf) {
                                     check(op, owner, name, desc);
+                                    if (bridge) {
+                                        selector |= owner.equals("org/lwjglx/opengl/Display") && name.equals("isVulkan");
+                                        vk |= owner.equals(LEGACY);
+                                        gl |= owner.startsWith("org/lwjgl/opengl/") || owner.equals("org/lwjglx/opengl/GL11Compat")
+                                                || owner.startsWith("org/lwjglx/util/glu/");
+                                        return;
+                                    }
                                     if (MENU && (owner.startsWith("org/lwjgl/opengl/")
                                             || name.equals("gluPerspective") && !owner.equals(LEGACY)))
                                         throw new AssertionError("Native GL in Vulkan preview: " + owner + "." + name);

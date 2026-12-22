@@ -2,6 +2,7 @@ package org.lwjglx.vulkan;
 
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.vulkan.*;
+import org.lwjglx.graphics.FrameMetrics;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -51,6 +52,7 @@ final class GraphicsPipeline implements AutoCloseable {
     }
 
     void create(int format, LegacyScene.Style style, LegacyTextures textures) {
+        long start = FrameMetrics.ENABLED ? System.nanoTime() : 0;
         long vert = 0, frag = 0;
         try (var stack = MemoryStack.stackPush()) {
             String name = style == null ? "triangle" : "legacy";
@@ -120,6 +122,10 @@ final class GraphicsPipeline implements AutoCloseable {
                             .pDynamicStates(stack.ints(VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_DEPTH_BIAS)));
             check(vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, info, null, out), "Create " + name + " pipeline");
             pipeline = out.get(0);
+            if (FrameMetrics.ENABLED) {
+                FrameMetrics.pipelines++;
+                FrameMetrics.pipelineNanos += System.nanoTime() - start;
+            }
         } finally {
             if (frag != 0) vkDestroyShaderModule(device, frag, null);
             if (vert != 0) vkDestroyShaderModule(device, vert, null);

@@ -5,6 +5,7 @@ import org.lwjgl.sdl.SDL_Event;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.Platform;
 import org.lwjglx.LWJGLException;
+import org.lwjglx.graphics.FrameMetrics;
 import org.lwjglx.graphics.Renderer;
 import org.lwjglx.graphics.RendererMode;
 import org.lwjglx.input.Keyboard;
@@ -197,30 +198,40 @@ public final class Display {
     public static void create() throws LWJGLException { create(new PixelFormat()); }
 
     public static void create(PixelFormat format) throws LWJGLException {
-        var mode = RendererMode.requested().forGame();
-        var active = create(format, mode);
-        if (mode == RendererMode.VULKAN) {
-            try { ((org.lwjglx.vulkan.VulkanRenderer) active).beginLegacy(); }
-            catch (Throwable failure) {
-                destroy();
-                throw failure;
-            }
-        }
+        create(format, RendererMode.requested(), true);
+    }
+
+    public static boolean isVulkan() {
+        return renderer instanceof org.lwjglx.vulkan.VulkanRenderer;
+    }
+
+    public static void beginChunkList(int id, int type) {
+        if (renderer instanceof org.lwjglx.vulkan.VulkanRenderer vk) vk.beginChunkList(id, type);
+        else org.lwjgl.opengl.GL11.glNewList(id, type);
+    }
+
+    public static void releaseChunks() {
+        if (renderer instanceof org.lwjglx.vulkan.VulkanRenderer vk) vk.releaseChunks();
     }
 
     // The standalone GPU probe exercises this same window lifecycle without starting MITE.
     static Renderer create(PixelFormat format, RendererMode policy) throws LWJGLException {
+        return create(format, policy, false);
+    }
+
+    private static Renderer create(PixelFormat format, RendererMode policy, boolean game) throws LWJGLException {
         if (window != 0) throw new IllegalStateException("Display already created");
         try {
+            if (FrameMetrics.ENABLED) FrameMetrics.started = System.nanoTime();
             initVideo();
             try {
-                openWindow(format, policy);
+                openWindow(format, policy, game);
             } catch (LWJGLException | RuntimeException | LinkageError failure) {
                 if (policy != RendererMode.AUTO) throw failure;
                 closeWindow();
                 System.err.println("FishLoader: Vulkan startup failed, retrying OpenGL: " + failure);
                 try {
-                    openWindow(format, RendererMode.OPENGL);
+                    openWindow(format, RendererMode.OPENGL, game);
                 } catch (Throwable fallback) {
                     fallback.addSuppressed(failure);
                     throw fallback;
@@ -233,7 +244,7 @@ public final class Display {
         }
     }
 
-    private static void openWindow(PixelFormat format, RendererMode policy) throws LWJGLException {
+    private static void openWindow(PixelFormat format, RendererMode policy, boolean game) throws LWJGLException {
         renderer = policy.newRenderer();
         long flags = renderer.prepareWindow(format) | (resizable ? SDL_WINDOW_RESIZABLE : 0)
                 | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0);
@@ -244,6 +255,7 @@ public final class Display {
         if (window == 0) throw new LWJGLException("SDL window: " + SDL_GetError());
         if (!fullscreen && (x != -1 || y != -1)) SDL_SetWindowPosition(window, x, y);
         renderer.create(window);
+        if (game && renderer instanceof org.lwjglx.vulkan.VulkanRenderer vulkan) vulkan.beginLegacy();
         if ((flags & SDL_WINDOW_HIDDEN) != 0 && !SDL_ShowWindow(window))
             throw new LWJGLException("SDL show window: " + SDL_GetError());
         if (swapInterval != null) renderer.setSwapInterval(swapInterval);
@@ -282,13 +294,14 @@ public final class Display {
     public static void swapBuffers() throws LWJGLException {
         if (!isCurrent()) throw new LWJGLException("Display context is not current");
         if (!renderer.present()) throw new LWJGLException(SDL_GetError());
+        if (FrameMetrics.ENABLED) FrameMetrics.presented();
     }
 
     public static void update() { update(true); }
 
     public static void update(boolean pumpEvents) {
         if (window == 0) return;
-        renderer.present();
+        if (renderer.present() && FrameMetrics.ENABLED) FrameMetrics.presented();
         if (pumpEvents) processMessages();
     }
 
@@ -349,22 +362,26 @@ public final class Display {
         nextFrame = 0;
         Keyboard.reset();
         Mouse.reset();
-        closeWindow();
-        if (initialized) {
-            SDL_QuitSubSystem(SDL_INIT_VIDEO);
-            initialized = false;
+        try {
+            closeWindow();
+        } finally {
+            if (initialized) {
+                SDL_QuitSubSystem(SDL_INIT_VIDEO);
+                initialized = false;
+            }
         }
     }
 
     private static void closeWindow() {
         width = height = framebufferWidth = framebufferHeight = 0;
-        if (renderer != null) {
-            renderer.close();
+        try {
+            if (renderer != null) renderer.close();
+        } finally {
             renderer = null;
-        }
-        if (window != 0) {
-            SDL_DestroyWindow(window);
-            window = 0;
+            if (window != 0) {
+                SDL_DestroyWindow(window);
+                window = 0;
+            }
         }
     }
 }

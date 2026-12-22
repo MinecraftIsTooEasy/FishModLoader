@@ -10,6 +10,7 @@ import net.fabricmc.loader.impl.util.log.Log;
 import net.fabricmc.loader.impl.util.log.LogCategory;
 import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.classloading.KnotClassLoaderInterface;
+import net.xiaoyu233.fml.classloading.Lwjgl3Transformer;
 import net.xiaoyu233.fml.mapping.CachedMappedJar;
 import net.xiaoyu233.fml.mapping.RuntimeNamespace;
 import net.xiaoyu233.fml.util.MITEReleaseReader;
@@ -52,6 +53,7 @@ public class Launch {
       knotInterface.addCodeSource(mappedJar);
       ClassLoader gameLoader = knotInterface.getClassLoader();
       Thread.currentThread().setContextClassLoader(gameLoader);
+      if (!server) Lwjgl3Transformer.Selection.initialize(gameLoader);
       FishLoader.setup(mappedJar);
       ModEntrypoints.discovered();
       onEnvironmentChanged();

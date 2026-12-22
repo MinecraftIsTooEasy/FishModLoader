@@ -78,7 +78,7 @@ jobs:
           bash gradlew --no-daemon --stacktrace --continue \
             -Dmaven.repo.local="$workspace/build/test-maven-lowercase" publishToMavenLocal \
             verifyMite build shadowJar checkPublication checkLaunchClasspath checkMixins \
-            smokeClient smokeLwjgl3 smokeServer smokeJarServer smokeDiscovery \
+            smokeClient smokeLwjgl3 smokeVulkanMenu smokeAutoRenderer smokeServer smokeJarServer smokeDiscovery \
             smokeRegistration smokeResources smokeStorage smokeJavaCompatibility
           jars=(build/libs/fishloader-*-all.jar)
           if [[ ${#jars[@]} != 1 || ! -f ${jars[0]} || -L ${jars[0]} ]]; then

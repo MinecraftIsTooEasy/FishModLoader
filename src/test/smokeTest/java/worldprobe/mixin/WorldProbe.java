@@ -7,6 +7,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import worldprobe.Scenario;
+import worldprobe.WorldProfile;
+import org.lwjglx.graphics.FrameMetrics;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,13 +18,29 @@ import java.nio.file.Path;
 public class WorldProbe {
     private int probeFrames, probeRuns, probeWait;
 
+    // Keep the benchmark sky and precipitation identical without changing the server's clock.
+    @Inject(method = "runGameLoop", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/EntityRenderer;updateCameraAndRender(F)V"))
+    private void fixBenchmarkWeather(CallbackInfo ci) {
+        if (!FrameMetrics.ENABLED || Scenario.requested != 0) return;
+        Minecraft mc = (Minecraft)(Object)this;
+        if (mc.theWorld == null) return;
+        mc.theWorld.setTotalWorldTime(6000L);
+        mc.prev_raining_strength_for_render_view_entity = mc.raining_strength_for_render_view_entity = 0;
+    }
+
     @Inject(method = "runGameLoop", at = @At("RETURN"))
     private void verifyWorld(CallbackInfo ci) throws Exception {
+        if (FrameMetrics.ENABLED) WorldProfile.frame();
         Minecraft mc = (Minecraft)(Object)this;
         if (mc.currentScreen instanceof GuiMainMenu) {
-            if (++probeWait < 30) return;
+            if (++probeWait < (FrameMetrics.ENABLED ? 60 : 30)) return;
             probeWait = 0;
-            if (probeRuns == 2) {
+            if (org.lwjglx.opengl.Display.isVulkan() != Boolean.getBoolean("probe.expectVulkan"))
+                throw new AssertionError("Unexpected world renderer");
+            if (FrameMetrics.ENABLED) WorldProfile.menu(probeRuns);
+            if (probeRuns == (FrameMetrics.ENABLED ? 5 : 2)) {
+                if (FrameMetrics.ENABLED) WorldProfile.finish();
                 Scenario.checkScreenshots();
                 Files.writeString(Path.of("verified.txt"), "World re-entry passed");
                 mc.shutdown();
@@ -36,7 +54,8 @@ public class WorldProbe {
         if (mc.theWorld == null || mc.thePlayer == null || mc.currentScreen != null) return;
         int step = Scenario.requested;
         if (step != Scenario.completed || mc.thePlayer.dimension != (step == 3 ? -1 : 0)) return;
-        if (++probeFrames == 100) {
+        probeFrames++;
+        if (probeFrames == 100 && probeRuns < 2) {
             mc.take_screenshot_next_tick = true;
         }
         if (probeFrames == 110) {
@@ -49,7 +68,8 @@ public class WorldProbe {
                 throw new AssertionError("Portal missing");
             System.out.println("World step " + step + " run " + probeRuns + " at " + mc.thePlayer.posX + ", " + mc.thePlayer.posY + ", " + mc.thePlayer.posZ);
         }
-        if (probeFrames == 120) {
+        if (probeFrames >= 120) {
+            if (FrameMetrics.ENABLED && step == 0 && (probeFrames < WorldProfile.WARMUP || WorldProfile.sample())) return;
             if (step < 4) {
                 probeFrames = 0;
                 Scenario.requested = step + 1;

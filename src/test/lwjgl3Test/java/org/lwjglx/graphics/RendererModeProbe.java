@@ -1,9 +1,8 @@
 package org.lwjglx.graphics;
 
-import org.lwjglx.LWJGLException;
-import org.lwjglx.opengl.Display;
+import org.lwjglx.vulkan.VulkanRenderer;
 
-/** Runs without SDL natives. A forced, unavailable backend must fail before creating a window. */
+/** Runs without SDL natives. Verify policy selection before opening a window. */
 public final class RendererModeProbe {
     public static void main(String[] args) throws Exception {
         for (String name : new String[]{"org.lwjgl.vulkan.VK14", "org.lwjgl.util.vma.Vma", "org.joml.Matrix4f"}) {
@@ -19,22 +18,14 @@ public final class RendererModeProbe {
             }
         }
         try (var gl = RendererMode.parse(" OpenGL ").newRenderer();
-             var auto = RendererMode.parse("AUTO").forGame().newRenderer()) {
-            if (!(gl instanceof OpenGLRenderer) || !(auto instanceof OpenGLRenderer)) {
-                throw new AssertionError("Expected OpenGL in both modes");
+             var auto = RendererMode.parse("AUTO").newRenderer()) {
+            if (!(gl instanceof OpenGLRenderer) || !(auto instanceof VulkanRenderer)) {
+                throw new AssertionError("Incorrect startup renderer");
             }
         }
         // MITE retries Display.create after a failure. The original forced mode must survive.
         System.setProperty("fish.renderer", "opengl");
-        for (int attempt = 0; attempt < 2; attempt++) {
-            try {
-                Display.create();
-                throw new AssertionError("Forced Vulkan silently fell back");
-            } catch (LWJGLException expected) {
-                if (!expected.getMessage().contains("Vulkan 1.4")) throw expected;
-            }
-            if (Display.isCreated() || Display.isCurrent()) throw new AssertionError("Renderer leaked");
-        }
+        if (RendererMode.requested() != RendererMode.VULKAN) throw new AssertionError("Forced mode changed");
         System.out.println("Renderer policy, retry and Vulkan library checks passed");
     }
 }

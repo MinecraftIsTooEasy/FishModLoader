@@ -2,6 +2,7 @@ package org.lwjglx.vulkan;
 
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.vulkan.*;
+import org.lwjglx.graphics.FrameMetrics;
 
 import static org.lwjgl.vulkan.KHRSwapchain.VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
 import static org.lwjgl.vulkan.VK14.*;
@@ -13,7 +14,8 @@ final class Frame {
     final FrameGeometry geometry = new FrameGeometry();
     VkCommandBuffer cmd;
     long acquired;
-    private long pool, fence;
+    private long pool, fence, queries;
+    private long submitted = -1;
 
     void create(VulkanContext vk) {
         try (var stack = MemoryStack.stackPush()) {
@@ -32,11 +34,27 @@ final class Frame {
             var info = VkFenceCreateInfo.calloc(stack).sType$Default().flags(VK_FENCE_CREATE_SIGNALED_BIT);
             check(vkCreateFence(vk.device, info, null, out), "Create frame fence");
             fence = out.get(0);
+            if (FrameMetrics.ENABLED && vk.timestampMask != 0) {
+                var timestamps = VkQueryPoolCreateInfo.calloc(stack).sType$Default()
+                        .queryType(VK_QUERY_TYPE_TIMESTAMP).queryCount(2);
+                check(vkCreateQueryPool(vk.device, timestamps, null, out), "Create timestamp pool");
+                queries = out.get(0);
+            }
         }
     }
 
     void waitForCompletion(VulkanContext vk) {
         check(vkWaitForFences(vk.device, fence, true, -1L), "Wait for frame");
+        if (submitted >= 0) {
+            try (var stack = MemoryStack.stackPush()) {
+                var times = stack.mallocLong(2);
+                check(vkGetQueryPoolResults(vk.device, queries, 0, 2, times, Long.BYTES, VK_QUERY_RESULT_64_BIT),
+                        "Read completed timestamps");
+                long ticks = (times.get(1) - times.get(0)) & vk.timestampMask;
+                FrameMetrics.gpuResult.accept(submitted, Math.round(ticks * vk.timestampPeriod));
+                submitted = -1;
+            }
+        }
     }
 
     void begin(VulkanContext vk, long image) {
@@ -44,6 +62,10 @@ final class Frame {
             check(vkResetCommandPool(vk.device, pool, 0), "Reset command pool");
             var begin = VkCommandBufferBeginInfo.calloc(stack).sType$Default().flags(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT);
             check(vkBeginCommandBuffer(cmd, begin), "Begin frame");
+            if (queries != 0) {
+                vkCmdResetQueryPool(cmd, queries, 0, 2);
+                vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, queries, 0);
+            }
             transition(cmd, image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                     VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, 0,
                     VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
@@ -68,6 +90,7 @@ final class Frame {
                     VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
                     copied ? VK_PIPELINE_STAGE_2_COPY_BIT : VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
                     copied ? VK_ACCESS_2_TRANSFER_READ_BIT : VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_NONE, 0);
+            if (queries != 0) vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT, queries, 1);
             check(vkEndCommandBuffer(cmd), "End frame");
             var wait = VkSemaphoreSubmitInfo.calloc(1, stack);
             wait.get(0).sType$Default().semaphore(acquired).stageMask(VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT);
@@ -81,12 +104,14 @@ final class Frame {
             // Do not reset until acquire succeeded, otherwise OUT_OF_DATE would strand the fence.
             check(vkResetFences(vk.device, fence), "Reset frame fence");
             check(vkQueueSubmit2(vk.graphics, submit, fence), "Submit frame");
+            if (queries != 0) submitted = FrameMetrics.frame;
         }
     }
 
     void destroy(VulkanContext vk) {
         depth.close(vk);
         geometry.close();
+        if (queries != 0) vkDestroyQueryPool(vk.device, queries, null);
         if (pool != 0) vkDestroyCommandPool(vk.device, pool, null);
         if (acquired != 0) vkDestroySemaphore(vk.device, acquired, null);
         if (fence != 0) vkDestroyFence(vk.device, fence, null);

@@ -45,6 +45,9 @@ public final class MenuProbe {
                     Thread.sleep(100);
                     if (java.util.Arrays.stream(main.getStackTrace()).noneMatch(f -> f.getMethodName().equals("runGameLoop"))) continue;
                     var loader = main.getContextClassLoader();
+                    var display = Class.forName("org.lwjglx.opengl.Display", false, loader);
+                    if ((boolean) display.getMethod("isVulkan").invoke(null) != Boolean.getBoolean("probe.expectVulkan"))
+                        throw new AssertionError("Unexpected active renderer");
                     var mc = Class.forName("net.minecraft.Minecraft", false, loader);
                     var client = mc.getMethod("getMinecraft").invoke(null);
                     var screen = mc.getField("currentScreen").get(client);
@@ -66,8 +69,8 @@ public final class MenuProbe {
                             if (id == 1) type.getField("displayString").set(button, "§a中文测试 §bFishLoader");
                         }
                     }
-                    if (Boolean.getBoolean("fish.vulkan.menu") && guarded != 2)
-                        throw new AssertionError("World buttons are still enabled");
+                    if (guarded != (Boolean.getBoolean("fish.vulkan.menu") ? 2 : 0))
+                        throw new AssertionError("Unexpected number of disabled world buttons " + guarded);
                     Thread.sleep(800);
                     Class.forName("smoke.MenuProbe$Keys", true, loader).getMethod("screenshot").invoke(null);
                     var folder = Path.of("screenshots");
@@ -83,7 +86,6 @@ public final class MenuProbe {
                                 continue; // IEND
                             var image = ImageIO.read(new java.io.ByteArrayInputStream(png));
                             if (image == null) continue;
-                            var display = Class.forName("org.lwjglx.opengl.Display", false, loader);
                             if (image.getWidth() != (int)display.getMethod("getFramebufferWidth").invoke(null)
                                     || image.getHeight() != (int)display.getMethod("getFramebufferHeight").invoke(null))
                                 throw new AssertionError("Incorrect framebuffer size");

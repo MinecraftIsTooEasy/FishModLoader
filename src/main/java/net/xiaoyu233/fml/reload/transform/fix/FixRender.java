@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class FixRender {
     @Redirect(method = "setActiveTexture", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/ARBMultitexture;glActiveTextureARB(I)V"))
     private static void injectSetClientTextureARB(int textureId) {
+        ARBMultitexture.glActiveTextureARB(textureId);
         if (GL11.glGetString(GL11.GL_VENDOR).toLowerCase().contains("intel"))
             ARBMultitexture.glClientActiveTextureARB(textureId);
     }

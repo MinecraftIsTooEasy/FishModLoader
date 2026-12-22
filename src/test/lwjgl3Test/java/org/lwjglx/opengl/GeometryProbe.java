@@ -27,6 +27,7 @@ public final class GeometryProbe {
             glMatrixMode(GL_MODELVIEW);
             int list = glGenLists(2);
             compile(list, 1, 0);
+            if (vk.staticUploads() != 0) throw new AssertionError("Invisible display list uploaded");
             glNewList(list + 1, GL_COMPILE);
             glCallList(list);
             glEndList();

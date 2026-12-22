@@ -116,6 +116,16 @@ final class Swapchain implements AutoCloseable {
         return mode;
     }
 
+    void requireLegacySupport() {
+        if (!canRead || !canBlit) throw new IllegalStateException("Surface lacks readback or panorama blits");
+        try (var stack = MemoryStack.stackPush()) {
+            var properties = VkFormatProperties.malloc(stack);
+            vkGetPhysicalDeviceFormatProperties(vk.physical, DepthTarget.FORMAT, properties);
+            if ((properties.optimalTilingFeatures() & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) == 0)
+                throw new IllegalStateException("Missing D32 depth attachment support");
+        }
+    }
+
     /** False requests recreation on the next non-minimized frame. */
     boolean draw(Readback capture, LegacyScene scene) {
         if (scene != null && !canBlit) throw new IllegalStateException("Surface does not support panorama blits");

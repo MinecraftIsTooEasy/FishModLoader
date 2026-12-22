@@ -180,7 +180,7 @@ sourceSets {
     smokeTest {
         java.srcDirs = ['src/test/smokeTest/java']
         resources.srcDirs = ['src/test/smokeTest/resources']
-        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath + launchLibraries
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath + launchLibraries + sourceSets.lwjgl3.output
         if (project.hasProperty('ricJar')) {
             java.srcDir 'src/test/smokeTest/ric'
             compileClasspath += files(project.property('ricJar'))
@@ -205,6 +205,16 @@ tasks.register('smokeVulkanMenu', JavaExec) {
     mainClass = 'smoke.Lwjgl3Probe'
     systemProperty 'fish.renderer', 'vulkan'
     systemProperty 'fish.vulkan.menu', true
+    args namedGame.absolutePath
+}
+
+tasks.register('smokeAutoRenderer', JavaExec) {
+    group = 'verification'
+    description = 'Link both branches of generated R196 renderer dispatch methods without a GPU.'
+    dependsOn shadowJar, prepareMite, lwjgl3TestClasses
+    classpath = files(sourceSets.lwjgl3Test.output, clientFiles, vulkanFiles)
+    mainClass = 'smoke.Lwjgl3Probe'
+    systemProperty 'fish.renderer', 'auto'
     args namedGame.absolutePath
 }
 
@@ -481,11 +491,27 @@ tasks.register('checkMixins') {
     dependsOn mixinChecks
 }
 
+// Validation requires a Vulkan loader with the Khronos layer installed. Never enable it in benchmarks.
+if (providers.gradleProperty('vulkanValidation').isPresent()) {
+    if (providers.gradleProperty('profileWorld').isPresent())
+        throw new GradleException('Run validation and profiling separately')
+    tasks.withType(JavaExec).configureEach {
+        if (name in ['testVulkanWindow', 'testVulkanGeometry', 'testVulkanMenu', 'testVulkanWorld']) {
+            systemProperty 'fish.vulkan.validation', 'true'
+            environment 'VK_LAYER_VALIDATE_SYNC', '1'
+            def loader = providers.gradleProperty('vulkanLoader')
+            if (loader.isPresent()) systemProperty 'org.lwjgl.vulkan.libname', loader.get()
+        }
+    }
+}
+
 // The previews and verification clients never use the normal game directory.
-['runVulkanMenu', 'testVulkanMenu', 'testOpenGLMenu', 'runVulkanWorld', 'testVulkanWorld', 'testOpenGLWorld'].each { taskName ->
+['runVulkanMenu', 'testVulkanMenu', 'testOpenGLMenu', 'testAutoMenu', 'testAutoFallbackMenu', 'runVulkanWorld', 'testVulkanWorld', 'testOpenGLWorld'].each { taskName ->
     def verify = taskName.startsWith('test')
-    def vulkan = taskName.contains('Vulkan')
+    def vulkan = taskName.contains('Vulkan') || taskName == 'testAutoMenu'
     def world = taskName.endsWith('World')
+    def auto = taskName.contains('Auto') || (world && verify && providers.gradleProperty('autoWorld').isPresent())
+    def profile = world && verify && providers.gradleProperty('profileWorld').isPresent()
     def mode = world ? 'world' : 'menu'
     def folder = layout.buildDirectory.dir("${mode}/${taskName}").get().asFile
     def game = world ? providers.gradleProperty('worldGameJar').map { file(it) }.getOrElse(namedGame) : namedGame
@@ -495,7 +521,7 @@ tasks.register('checkMixins') {
         group = verify ? 'verification' : 'fishloader'
         description = "Launch an isolated MITE ${mode} with " + (vulkan ? 'Vulkan 1.4' : 'OpenGL')
         dependsOn shadowJar, prepareLwjgl3Resources, 'prepareLegacyAudio'
-        classpath = game == namedGame ? files(clientFiles) : files(clientFiles.filter { it != namedGame }, game)
+        classpath = files(clientFiles.minus(vulkanFiles).filter { it != namedGame }, game)
         if (vulkan) classpath vulkanFiles
         mainClass = 'net.xiaoyu233.fml.relaunch.client.Main'
         workingDir = folder
@@ -503,18 +529,28 @@ tasks.register('checkMixins') {
         systemProperty 'minecraft.client.jar', game.absolutePath
         jvmArgs '--enable-native-access=ALL-UNNAMED'
         if (platform == 'macos') jvmArgs '-XstartOnFirstThread', '-Djava.awt.headless=true'
-        systemProperty 'fish.renderer', vulkan ? 'vulkan' : 'opengl'
-        systemProperty "fish.vulkan.${mode}", vulkan
+        systemProperty 'fish.renderer', auto ? 'auto' : vulkan ? 'vulkan' : 'opengl'
+        if (!world && !auto && vulkan) systemProperty 'fish.vulkan.menu', 'true'
+        if (verify) systemProperty 'probe.expectVulkan', vulkan
         systemProperty 'fish.lwjgl3.hidpi', providers.gradleProperty('hidpi').getOrElse(world ? 'false' : 'true')
         args runConfig.gameArgs.collect { it == runDir ? folder : it }
         if (verify) {
-            timeout = java.time.Duration.ofSeconds(world ? 150 : 75)
+            timeout = java.time.Duration.ofSeconds(profile ? 300 : world ? 150 : 75)
+            if (profile) {
+                systemProperty 'fish.profile', 'true'
+                doLast {
+                    assert new File(folder, 'profile.txt').isFile()
+                    assert new File(folder, 'frames.csv').isFile()
+                }
+            }
             if (world) {
                 dependsOn smokeTestClasses
                 def probe = new File(folder, 'probe')
                 classpath probe
                 systemProperty 'fabric.addMods', probe.absolutePath
                 doFirst {
+                    if (profile && !save.isPresent()) throw new GradleException('Profiling requires -PworldFixture=<fixed save>')
+                    project.delete(new File(folder, 'frames.csv'), new File(folder, 'profile.txt'))
                     project.sync {
                         from(sourceSets.smokeTest.output.classesDirs) { include 'worldprobe/**' }
                         from 'src/test/smokeTest/world'
@@ -542,7 +578,9 @@ tasks.register('checkMixins') {
             }
             if (verify) {
                 project.delete(new File(folder, 'screenshots'), new File(folder, 'verified.txt'))
-                new File(folder, 'options.txt').text = world ? "lang:en_US\nviewDistance:2\nmusic:0.0\nsound:0.0\n" : "lang:en_US\n"
+                def options = new File(folder, 'options.txt')
+                options.text = world ? "lang:en_US\nviewDistance:2\nmusic:0.0\nsound:0.0\n" : "lang:en_US\n"
+                if (profile) options << "enableVsync:false\nfpsLimit:3\n"
             }
         }
     }

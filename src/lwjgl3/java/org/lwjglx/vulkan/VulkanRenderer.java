@@ -1,6 +1,7 @@
 package org.lwjglx.vulkan;
 
 import org.lwjgl.system.MemoryStack;
+import org.lwjglx.graphics.FrameMetrics;
 import org.lwjglx.graphics.Renderer;
 import org.lwjglx.opengl.PixelFormat;
 
@@ -14,9 +15,13 @@ public final class VulkanRenderer implements Renderer {
 
     public void beginLegacy() {
         if (!isCurrent() || scene != null) throw new IllegalStateException("Invalid legacy session");
+        chain.requireLegacySupport();
         scene = new LegacyScene(vk, this);
         LegacyGL.attach(scene);
     }
+
+    public void beginChunkList(int id, int type) { scene.beginChunkList(id, type); }
+    public void releaseChunks() { scene.releaseChunks(); }
 
     public int staticUploads() { return scene.uploads; }
     private Thread owner;
@@ -70,6 +75,14 @@ public final class VulkanRenderer implements Renderer {
             if (scene.draws.isEmpty()) return true;
         }
         render(null);
+        if (FrameMetrics.ENABLED && FrameMetrics.frame % 30 == 0) {
+            try (var stack = MemoryStack.stackPush()) {
+                var stats = org.lwjgl.util.vma.VmaTotalStatistics.calloc(stack);
+                org.lwjgl.util.vma.Vma.vmaCalculateStatistics(vk.allocator, stats);
+                FrameMetrics.allocatedBytes = stats.total().statistics().allocationBytes();
+                FrameMetrics.allocations = stats.total().statistics().allocationCount();
+            }
+        }
         return true;
     }
 

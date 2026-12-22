@@ -2,6 +2,10 @@ package org.lwjglx.graphics;
 
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL33;
+import org.lwjgl.opengl.EXTTimerQuery;
+
+import static org.lwjgl.opengl.GL15.*;
 import org.lwjglx.LWJGLException;
 import org.lwjglx.opengl.PixelFormat;
 
@@ -11,6 +15,10 @@ import static org.lwjgl.sdl.SDLVideo.*;
 final class OpenGLRenderer implements Renderer {
     private long window;
     private long context;
+    private int[] queries;
+    private int current;
+    private long[] pending;
+    private boolean timing, arb;
 
     @Override
     public long prepareWindow(PixelFormat format) {
@@ -35,14 +43,38 @@ final class OpenGLRenderer implements Renderer {
         this.window = window;
         context = SDL_GL_CreateContext(window);
         if (context == 0) throw new LWJGLException("OpenGL context: " + SDL_GetError());
-        GL.createCapabilities();
+        var caps = GL.createCapabilities();
+        arb = caps.GL_ARB_timer_query || caps.OpenGL33;
+        if (FrameMetrics.ENABLED && (arb || caps.GL_EXT_timer_query)) {
+            queries = new int[8];
+            pending = new long[queries.length];
+            glGenQueries(queries);
+        }
         System.out.println("FishLoader SDL3 / OpenGL " + version() + " / " + adapter());
     }
 
     // The game updates its own GL viewport, including the fixed-size panorama.
     @Override public void resize(int pixelWidth, int pixelHeight) {}
     @Override public void setSwapInterval(int interval) { SDL_GL_SetSwapInterval(interval); }
-    @Override public boolean present() { return SDL_GL_SwapWindow(window); }
+    @Override public boolean present() {
+        if (queries == null) return SDL_GL_SwapWindow(window);
+        if (timing) {
+            glEndQuery(GL33.GL_TIME_ELAPSED);
+            pending[current] = FrameMetrics.frame;
+            current = (current + 1) % queries.length;
+        }
+        boolean result = SDL_GL_SwapWindow(window);
+        int query = queries[current];
+        if (pending[current] != 0 && glGetQueryObjecti(query, GL_QUERY_RESULT_AVAILABLE) != 0) {
+            long nanos = arb ? GL33.glGetQueryObjectui64(query, GL_QUERY_RESULT)
+                    : EXTTimerQuery.glGetQueryObjectui64EXT(query, GL_QUERY_RESULT);
+            FrameMetrics.gpuResult.accept(pending[current], nanos);
+            pending[current] = 0;
+        }
+        timing = pending[current] == 0;
+        if (timing) glBeginQuery(GL33.GL_TIME_ELAPSED, query);
+        return result;
+    }
     @Override public boolean isCurrent() { return context != 0 && SDL_GL_GetCurrentContext() == context; }
     @Override public String adapter() { return GL11.glGetString(GL11.GL_RENDERER); }
     @Override public String version() { return GL11.glGetString(GL11.GL_VERSION); }
@@ -50,6 +82,10 @@ final class OpenGLRenderer implements Renderer {
     @Override
     public void close() {
         if (context == 0) return;
+        if (queries != null) {
+            if (timing) glEndQuery(GL33.GL_TIME_ELAPSED);
+            glDeleteQueries(queries);
+        }
         GL.setCapabilities(null);
         SDL_GL_DestroyContext(context);
         context = 0;

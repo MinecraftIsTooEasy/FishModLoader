@@ -3,6 +3,7 @@ package org.lwjglx.vulkan;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.joml.Vector4f;
+import org.lwjglx.graphics.FrameMetrics;
 
 import java.util.*;
 
@@ -16,15 +17,18 @@ final class LegacyScene implements AutoCloseable {
                  int depth, boolean writeDepth, int cull, boolean bias) {}
     record Draw(Mesh mesh, Style style, View view, Matrix4f mvp, Vector4f color, float alpha, long descriptor,
                 long lightmap, int index, float factor, float units, float lineWidth) {}
-    private record DisplayList(List<Runnable> commands, List<Mesh> meshes) {
-        DisplayList() { this(new ArrayList<>(), new ArrayList<>()); }
+    private static final class DisplayList {
+        final List<Runnable> commands = new ArrayList<>();
+        final List<Mesh> meshes = new ArrayList<>();
+        boolean chunk;
     }
 
     static final class Mesh {
         final int mode, count;
         final boolean colored, normals, light;
-        final byte[] dynamic;
-        final UploadBuffer fixed;
+        final boolean compiled, chunk;
+        byte[] dynamic;
+        UploadBuffer fixed;
 
         Mesh(LegacyScene scene, int mode, byte[] vertices, boolean colored) {
             this.mode = mode;
@@ -32,17 +36,25 @@ final class LegacyScene implements AutoCloseable {
             normals = scene.arrays.normalEnabled;
             light = scene.arrays.lightEnabled;
             count = vertices.length / VertexArrays.STRIDE;
-            if (scene.recording == null) {
-                fixed = null;
-                dynamic = vertices;
-            } else {
-                dynamic = null;
-                fixed = new UploadBuffer(scene.vk, vertices.length, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
-                fixed.data.put(vertices);
-                fixed.flush(vertices.length);
-                scene.recording.meshes.add(this);
-                scene.uploads++;
+            dynamic = vertices;
+            compiled = scene.recording != null;
+            chunk = compiled && scene.recording.chunk;
+            if (compiled) scene.recording.meshes.add(this);
+        }
+
+        // WorldRenderer compiles invisible chunks and occlusion boxes. Allocate only on first replay.
+        void prepare(LegacyScene scene) {
+            if (!compiled || fixed != null) return;
+            fixed = new UploadBuffer(scene.vk, dynamic.length, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+            fixed.data.put(dynamic);
+            fixed.flush(dynamic.length);
+            scene.uploads++;
+            if (FrameMetrics.ENABLED && chunk) {
+                FrameMetrics.chunkUploads++;
+                FrameMetrics.liveChunks++;
+                FrameMetrics.chunkBytes += dynamic.length;
             }
+            dynamic = null;
         }
     }
 
@@ -131,6 +143,7 @@ final class LegacyScene implements AutoCloseable {
         var mesh = outline ? new Mesh(this, GL_QUADS, VertexArrays.outline(bytes, primitive), colored)
                 : new Mesh(this, primitive, bytes, colored);
         command(() -> {
+            mesh.prepare(this);
             int topology = switch (mesh.mode) {
                 case GL_QUADS, GL_TRIANGLES -> VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
                 case GL_TRIANGLE_STRIP -> VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
@@ -172,6 +185,11 @@ final class LegacyScene implements AutoCloseable {
         recording = new DisplayList();
     }
 
+    void beginChunkList(int id, int type) {
+        beginList(id, type);
+        recording.chunk = true;
+    }
+
     void endList() {
         if (recording == null) throw new IllegalStateException("No active display list");
         release(lists.put(recordingId, recording));
@@ -189,6 +207,14 @@ final class LegacyScene implements AutoCloseable {
         });
     }
 
+    void releaseChunks() {
+        lists.values().removeIf(list -> {
+            if (!list.chunk) return false;
+            release(list);
+            return true;
+        });
+    }
+
     void delete(int first, int count) {
         lists.entrySet().removeIf(entry -> {
             if (entry.getKey() < first || entry.getKey() >= (long) first + count) return false;
@@ -198,7 +224,14 @@ final class LegacyScene implements AutoCloseable {
     }
 
     private void release(DisplayList list) {
-        if (list != null) for (var mesh : list.meshes) retired.add(mesh.fixed::close);
+        if (list == null) return;
+        for (var mesh : list.meshes) {
+            if (mesh.fixed == null) continue;
+            retired.add(() -> {
+                mesh.fixed.close();
+                if (FrameMetrics.ENABLED && mesh.chunk) FrameMetrics.liveChunks--;
+            });
+        }
     }
 
     @Override public void close() {
