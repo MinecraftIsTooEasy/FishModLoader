@@ -111,6 +111,15 @@ and CPU time spent staging pixels. Add `-PprofileDedicatedStaging` to allocate
 a separate buffer for each write. See [P6.3 results](docs/vulkan-p63.md) for
 the upload measurements and pipeline reuse during swapchain recreation.
 
+For a paired R196 comparison, run
+`python3 tools/benchmark_renderers.py --save /path/to/save` with Python 3.9+
+and JDK 25. This runs three independent pairs of 3,000 travel frames, alternating
+which backend runs first. A screenshot comparison checks the initial terrain
+before accepting each pair. Each session keeps the captures, profiles and
+`summary.csv` under `build/reports/vulkan/terrain-*`. Recheck a session with
+`--summarize /path/to/session` in place of `--save`. See the
+[P6.4 comparison](docs/vulkan-p64.md) for matched camera intervals and limits.
+
 ## License
 
 FishLoader is licensed under the [GNU General Public License v3.0](LICENSE) (GPL-3.0-only). Third-party components retain their respective licenses.
