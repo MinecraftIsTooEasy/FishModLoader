@@ -149,12 +149,16 @@ tasks.register('copyLogConfig', Copy) {
 // Exercise the packaged loader in isolation without opening a window or starting a world.
 sourceSets {
     lwjgl3Test {
+        java.srcDirs = ['src/test/lwjgl3Test/java']
+        resources.srcDirs = ['src/test/lwjgl3Test/resources']
         compileClasspath += sourceSets.lwjgl3.runtimeClasspath + sourceSets.main.output + configurations.shaded
     }
     smokeTest {
+        java.srcDirs = ['src/test/smokeTest/java']
+        resources.srcDirs = ['src/test/smokeTest/resources']
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath + launchLibraries
         if (project.hasProperty('ricJar')) {
-            java.srcDir 'src/smokeTest/ric'
+            java.srcDir 'src/test/smokeTest/ric'
             compileClasspath += files(project.property('ricJar'))
         }
     }
@@ -204,13 +208,13 @@ tasks.register('testLwjgl3Window', JavaExec) {
         systemProperty 'minecraft.path', workingDir.toPath().relativize(runConfig.localJar.toPath()).toString()
         systemProperty 'fml.dli.main', 'smoke.LaunchProbe'
         systemProperty 'fml.dli.env', side
-        systemProperty 'fml.dli.config', file('src/smokeTest/launch.cfg').absolutePath
+        systemProperty 'fml.dli.config', file('src/test/smokeTest/launch.cfg').absolutePath
         systemProperty 'probe.classes', sourceSets.main.output.classesDirs.singleFile.absolutePath
         if (ric) {
             systemProperty 'fabric.addMods', file(project.property('ricJar')).absolutePath
             systemProperty 'probe.preload', preload
         } else {
-            systemProperty 'fabric.addMods', file('src/smokeTest/lifecycle').absolutePath
+            systemProperty 'fabric.addMods', file('src/test/smokeTest/lifecycle').absolutePath
         }
         args 'cli'
         doFirst {
@@ -234,7 +238,7 @@ tasks.register('smokeJarServer', JavaExec) {
     def marker = new File(workingDir, 'preLaunch.json')
     def gameJar = runConfig.localJar
     def probeClasses = sourceSets.smokeTest.output.classesDirs.singleFile
-    def metadata = file('src/smokeTest/server/fml.mod.json')
+    def metadata = file('src/test/smokeTest/server/fml.mod.json')
     systemProperty 'java.awt.headless', 'true'
     systemProperty 'probe.server.marker', marker.absolutePath
     systemProperty 'fabric.addMods', probe.absolutePath
@@ -284,13 +288,13 @@ tasks.register('smokeRegistration', JavaExec) {
     workingDir = layout.buildDirectory.dir('smoke/registration').get().asFile
     def probe = new File(workingDir, 'probe')
     def classes = sourceSets.smokeTest.output.classesDirs.singleFile
-    def metadata = file('src/smokeTest/registration')
+    def metadata = file('src/test/smokeTest/registration')
     classpath = files(shadowJar.archiveFile, probe, sourceSets.smokeTest.output, runConfig.localJar, launchLibraries)
     onlyIf { project.hasProperty('ricJar') }
     mainClass = 'smoke.RegistrationLauncher'
     systemProperty 'java.awt.headless', 'true'
     systemProperty 'minecraft.path', runConfig.localJar.absolutePath
-    systemProperty 'fabric.addMods', files(probe, 'src/smokeTest/lifecycle', project.findProperty('ricJar')).asPath
+    systemProperty 'fabric.addMods', files(probe, 'src/test/smokeTest/lifecycle', project.findProperty('ricJar')).asPath
     doFirst {
         copy {
             from(classes) { include 'smoke/RegistrationSmoke*.class' }
@@ -308,7 +312,7 @@ tasks.register('smokeResources', JavaExec) {
     mainClass = 'smoke.ResourceProbe'
     systemProperty 'java.awt.headless', 'true'
     systemProperty 'minecraft.path', runConfig.localJar.absolutePath
-    systemProperty 'fabric.addMods', files('src/smokeTest/resourcesMod', 'src/smokeTest/resourcesOverride').asPath
+    systemProperty 'fabric.addMods', files('src/test/smokeTest/resourcesMod', 'src/test/smokeTest/resourcesOverride').asPath
     doFirst { workingDir.mkdirs() }
 }
 
@@ -322,7 +326,7 @@ tasks.register('benchmarkStartup', JavaExec) {
     systemProperty 'probe.serverClasspath', files(sourceSets.smokeTest.output, serverFiles).asPath
     mainClass = 'smoke.StartupBenchmark'
     systemProperty 'fishloader.profileStartup', providers.gradleProperty('profileStartup').getOrElse('false')
-    args runConfig.localJar.absolutePath, file('src/smokeTest/lifecycle').absolutePath,
+    args runConfig.localJar.absolutePath, file('src/test/smokeTest/lifecycle').absolutePath,
             providers.gradleProperty('benchmarkRuns').getOrElse('3')
     doFirst { workingDir.mkdirs() }
 }

@@ -10,6 +10,8 @@ sourceSets {
     bootstrap
     lwjgl3
     lwjglCheck {
+        java.srcDirs = ['src/test/lwjglCheck/java']
+        resources.srcDirs = ['src/test/lwjglCheck/resources']
         compileClasspath += sourceSets.main.runtimeClasspath
         runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.lwjgl3.runtimeClasspath
     }
