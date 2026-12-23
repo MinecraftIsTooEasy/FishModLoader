@@ -52,6 +52,8 @@ public final class DistributionProbe {
                 if (!seen.add(name) || FORBIDDEN.matcher(path).find()
                         || path.startsWith("net/minecraft/") || path.startsWith("assets/minecraft/")
                         || path.startsWith("smoke/") || path.startsWith("org/moddedmite/fishloader/smoke/")
+                        || path.startsWith("org/moddedmite/fishloader/testing/") || path.startsWith("net/bytebuddy/")
+                        || path.startsWith("org/assertj/") || path.startsWith("org/junitpioneer/")
                         || path.startsWith("org/junit/") || path.startsWith("org/opentest4j/")
                         || path.startsWith("org/apiguardian/") || path.endsWith(".jar") || path.endsWith(".zip")
                         || (path.endsWith(".class") && !path.contains("/"))) {

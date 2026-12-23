@@ -12,7 +12,7 @@
 - [MappedGame.prepare](../src/mapping/java/org/moddedmite/fishloader/mapping/MappedGame.java) 校验 Loom named 游戏包，直接使用匹配版本的输入。生产路径读取已打包的 Tiny 映射，沿用游戏内容、映射和工具版本共同决定的缓存键。命中结果随路径返回，由启动器记录到启动报告。
 - 旧 `CachedMappedJar.ensureJarMapped()` 保持原签名。保留版本读取和旧 Mod 迁移命令的二进制名。Mixin 注解处理器依赖仓库内的 Sponge 工具实现，继续随核心编译。映射文件和工具版本清单仍由根工程生成。
 
-`bash gradlew :test --tests MappedGameTest smokeStorage` 检查 named 包、映射或源内容变化、损坏缓存恢复。`bash gradlew benchmarkStartup -PbenchmarkRuns=1 -PprofileStartup=true` 在独立目录分别启动两端，检查首次重映射和第二次命中缓存的报告。
+`bash gradlew :mapping:test --tests MappedGameTest smokeStorage` 检查 named 包、映射或源内容变化、损坏缓存恢复。`bash gradlew benchmarkStartup -PbenchmarkRuns=1 -PprofileStartup=true` 在独立目录分别启动两端，检查首次重映射和第二次命中缓存的报告。
 
 ## P9b LWJGL 转换
 

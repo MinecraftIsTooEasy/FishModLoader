@@ -32,23 +32,17 @@ config.dependencies.add('compileOnly', libs.jsr305) { transitive = false }
 config.dependencies.add('implementation', libs.log4jApi) { transitive = false }
 api.dependencies.add('api', config)
 
-[config, api].each { library ->
-    library.repositories.mavenCentral()
-    library.dependencyLocking { lockMode = LockMode.STRICT }
-    ['compileClasspath', 'runtimeClasspath', 'testCompileClasspath', 'testRuntimeClasspath'].each { name ->
-        def classpath = library.configurations.getByName(name)
+ext.lockModuleClasspaths = { Project module, String... names ->
+    if (module.repositories.empty) module.repositories.mavenCentral()
+    module.dependencyLocking { lockMode = LockMode.STRICT }
+    names.each { name ->
+        def classpath = module.configurations.getByName(name)
         classpath.resolutionStrategy.activateDependencyLocking()
         lockedConfigurations.add(classpath)
     }
-    library.testing.suites.named('test') { useJUnitJupiter(libs.versions.junit.get()) }
-    library.sourceSets.test.java.setSrcDirs([library.file('test/java')])
-    library.tasks.named('test', Test) {
-        // Gradle forwards unqualified 'test --tests ...' filters to every subproject.
-        if ('test' in gradle.startParameter.taskNames) filter.failOnNoMatchingTests = false
-        workingDir = library.layout.buildDirectory.dir('work').get().asFile
-        doFirst { workingDir.mkdirs() }
-    }
 }
+
+[config, api].each { lockModuleClasspaths(it, 'compileClasspath', 'runtimeClasspath') }
 
 // Select exact modules from the distribution lock without pulling the full shaded classpath into startup.
 def shadedModules = { String... modules ->
@@ -64,6 +58,8 @@ def startupLibraries = [
         (diagnostics): files(config.sourceSets.main.output.classesDirs, shadedModules('asm', 'asm-tree', 'log4j-api'))
 ]
 startupLibraries.each { component, classpath -> component.dependencies.add('compileOnly', classpath) }
+
+mapping.dependencies.add('testImplementation', shadedModules('asm'))
 
 def checkClasspaths = { allowed ->
     allowed.each { component, libraries ->
@@ -111,4 +107,4 @@ def checkLoaderCore = tasks.register('checkLoaderCore') {
         }
     }
 }
-tasks.named('check') { dependsOn checkLoaderCore, config.tasks.named('test'), api.tasks.named('test') }
+tasks.named('check') { dependsOn checkLoaderCore }

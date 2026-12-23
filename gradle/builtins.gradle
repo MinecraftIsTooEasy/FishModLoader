@@ -21,8 +21,10 @@ implementations.values().each { mod ->
 ext.builtinSources = runtimeProjects.collect { it.sourceSets.main.java }
 def builtinOutputs = files(runtimeProjects.collect { it.sourceSets.main.output })
 sourceSets.smokeTest.compileClasspath += builtinOutputs
-sourceSets.test.compileClasspath += builtinOutputs
-sourceSets.test.runtimeClasspath += builtinOutputs
+runtimeProjects.findAll { it.file('src/test/java').isDirectory() }.each { mod ->
+    configureModuleTests(mod)
+    mod.dependencies.add('testImplementation', loaderCoreClasses)
+}
 probeLoaderClasses.from(loaderClasses, runtimeProjects.collect { it.sourceSets.main.output.classesDirs })
 probeUnpackedLoader.from(sourceSets.main.output, sourceSets.bootstrap.output, builtinOutputs, configurations.shaded)
 ['jar', 'shadowJar'].each { name ->

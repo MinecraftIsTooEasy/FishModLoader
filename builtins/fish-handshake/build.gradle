@@ -1,0 +1,4 @@
+dependencies {
+    // RemoteModInfo links Gson even when only the version comparison is exercised.
+    testRuntimeOnly(libs.gson) { transitive = false }
+}

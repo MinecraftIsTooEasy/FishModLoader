@@ -25,8 +25,12 @@ public final class LaunchProbe {
             throw new AssertionError("Incorrect Loom configuration " + Arrays.toString(args));
         }
         ClassLoader libraries = LaunchProbe.class.getClassLoader();
-        if (libraries.getResource("org/junit/jupiter/api/Test.class") != null) {
-            throw new AssertionError("JUnit leaked into the game classpath");
+        for (String resource : List.of("org/junit/jupiter/api/Test.class", "org/assertj/core/api/Assertions.class",
+                "org/junitpioneer/jupiter/SetSystemProperty.class", "net/bytebuddy/ByteBuddy.class",
+                "org/moddedmite/fishloader/testing/JarBuilder.class")) {
+            if (libraries.getResource(resource) != null) {
+                throw new AssertionError("Test dependency on " + side + " classpath: " + resource);
+            }
         }
         boolean client = "client".equals(side);
         if (libraries.getResource("org/lwjgl/opengl/Display.class") != null

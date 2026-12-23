@@ -16,3 +16,18 @@
 
 在仓库根目录运行 `bash gradlew checkBuiltinBaseline`。桌面测试需要图形环境，性能基准单独运行。
 游戏探针使用独立类路径，保留原有入口包名。JUnit、AssertJ 和 Pioneer 仅用于测试进程。
+
+## 运行单个模块
+
+```sh
+bash gradlew :test --tests BuiltinPlanTest
+bash gradlew :config:test --tests ValueCodecTest
+bash gradlew :loader-api:test
+bash gradlew :mapping:test --tests MappedGameTest
+bash gradlew :lwjgl-transform:test --tests ClientLibrariesTest
+bash gradlew :builtins:fish-handshake:test --tests LoginModCheckTest
+```
+
+库的单元测试放在 `src/<模块>/test/java`。内置 Mod 在 `builtins/<模块>/src/test/java` 添加测试后自动接入 `checkBuiltinBaseline`，额外依赖写在该模块的 `build.gradle` 中。新增依赖后运行 `bash gradlew resolveLockedDependencies --write-locks --write-verification-metadata sha256`，审查并提交依赖锁和校验值。
+
+构造临时 Jar 使用 `JarBuilder`。集成测试的 `ModBuilder` 使用发行包中的 Gson 构造描述文件。启动用例通过 `GameFixture` 准备目录和文件，使用 `GameProcess` 启动 JVM，调用返回结果的 `expect` 校验日志。

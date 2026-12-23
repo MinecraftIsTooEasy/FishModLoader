@@ -261,12 +261,13 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 | [P7 配置](p7-builtin-config.md) | 声明模块设置、独立视频设置、保留旧字段 | 禁用后保留配置、重载同步、启动诊断独立、帧率迁移失败不丢旧值 |
 | [P8 公共库与兼容门面](p8-loader-api.md) | 独立编译配置库、公共 API 和旧版门面 | 新入口脱离核心编译，旧 Mod 无需重编译，关闭旧格式发现后兼容类仍可用 |
 | [P9 启动组件](p9-startup.md) | 映射与缓存、LWJGL 转换、启动诊断 | 三个组件脱离核心编译，冷启动与缓存命中报告、双端映射、渲染和类导出通过回归 |
+| [P10 测试基础设施](../tests/README.md) | 按职责组织测试与探针，共用 Jar 构造工具，单元测试跟随模块 | 回归基线包含各模块测试，双端游戏类路径和发行物均隔离测试依赖 |
 
 ### P0 回归基线
 
 用 JDK 25 运行 `bash gradlew checkBuiltinBaseline`，也可用 `check` 一并执行兼容性检查。三个 Gradle JVM 测试套件使用 JUnit Jupiter，配置见 [testing.gradle](../gradle/testing.gradle)。
 
-- `test` 在 `src/test/java` 中验证配置值和登录匹配规则。
+- `test` 运行根工程及各模块的单元测试。根工程 `src/test/java` 保留内置模块组装、元数据和类加载检查。配置值、映射、图形库检测和登录匹配分别由 `:config`、`:mapping`、`:lwjgl-transform`、`:builtins:fish-handshake` 验证。目录和任务见[测试说明](../tests/README.md)。
 - `integrationTest` 在 `tests/integration/java` 中直接使用打包后的 Loader，验证发现、存储和映射缓存。保留原包的 [DiscoveryProbe](../tests/integration/java/net/xiaoyu233/fml/DiscoveryProbe.java) 访问包内实现，避免为测试扩大公共 API。
 - `launchTest` 在 `tests/launch/java` 中为每个场景启动独立 JVM。子进程只加载游戏侧依赖与 `tests/probes` 中所需的探针。默认双端使用生命周期测试 Mod，注册测试跳过。另跑 `bash gradlew launchTest -PricJar=/path/to/ric.jar` 验证 RIC 双端启动与注册。
 
