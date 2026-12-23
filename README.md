@@ -8,11 +8,12 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 
 | Command | Purpose |
 | --- | --- |
+| `bash gradlew :config:test` | Test configuration storage and registration in isolation from the loader |
 | `bash gradlew checkLoaderCore` | Compile `:loader` independently and verify its classpath excludes game and graphics APIs |
 | `bash gradlew shadowJar lwjgl3Jar` | Build the loader and client bridge in `build/libs/` |
 | `bash gradlew runClient` | Launch the MITE client |
 | `bash gradlew runServer` | Launch a dedicated server |
-| `bash gradlew check` | Run the three JUnit suites and headless compatibility checks |
+| `bash gradlew check` | Run the JUnit suites and headless compatibility checks |
 | `bash gradlew test` | Run unit tests for builtin declarations, configuration and login rules |
 | `bash gradlew integrationTest` | Test discovery, storage and remapping with the packaged loader |
 | `bash gradlew launchTest` | Launch isolated client, server, resource and Mixin probes without a display |
@@ -34,7 +35,7 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 Use `bash gradlew integrationTest --tests DiscoveryTest.rejectsBrokenWinner` to run only the malformed metadata cases.
 Use `bash gradlew launchTest --tests BuiltinLaunchTest` to exercise the test-only builtin on both sides with and without its entrypoints and Mixin enabled.
 For RustedIronCore, run `bash gradlew launchTest -PricJar=/path/to/ric.jar` to switch the client and server probes to RIC and enable the registration test.
-Each suite writes HTML to `build/reports/tests/<task>/index.html` and JUnit XML to `build/test-results/<task>/`.
+Each root suite writes HTML to `build/reports/tests/<task>/index.html` and JUnit XML to `build/test-results/<task>/`.
 
 ## Mod discovery
 

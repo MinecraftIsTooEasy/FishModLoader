@@ -2,7 +2,7 @@ package net.xiaoyu233.fml.config;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.xiaoyu233.fml.FishLoader;
+import org.apache.logging.log4j.LogManager;
 
 import javax.annotation.Nonnull;
 import java.io.File;
@@ -53,7 +53,7 @@ public class ConfigRoot extends ConfigCategory{
     }
 
     public void readFromFile(File cfgFile) {
-        load(new File(FishLoader.CONFIG_DIR, cfgFile.toString()).toPath());
+        load(new File(ModConfig.DIRECTORY.toFile(), cfgFile.toString()).toPath());
     }
 
     synchronized ConfigLoadResult load(Path path) {
@@ -61,7 +61,7 @@ public class ConfigRoot extends ConfigCategory{
             return apply(path, Map.of(), false);
         } catch (IOException | RuntimeException e) {
             if (!attempted) useDefaults(this);
-            FishLoader.LOGGER.error("Cannot load config {}. Keeping previous values", path, e);
+            LogManager.getLogger("fishloader").error("Cannot load config {}. Keeping previous values", path, e);
             return new ConfigLoadResult(path, false, restartPending(this), e);
         } finally {
             attempted = true;

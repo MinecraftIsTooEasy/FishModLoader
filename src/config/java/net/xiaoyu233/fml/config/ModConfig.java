@@ -1,8 +1,8 @@
 package net.xiaoyu233.fml.config;
 
 import com.google.gson.JsonElement;
-import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.util.FieldReference;
+import org.moddedmite.fishloader.config.ConfigRegistries;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -79,7 +79,7 @@ public final class ModConfig {
 
     /** Register once for the editor and /configs reload, then load immediately. */
     public ConfigLoadResult register() {
-        FishLoader.addConfigRegistry(registry);
+        ConfigRegistries.add(registry);
         return reload();
     }
 

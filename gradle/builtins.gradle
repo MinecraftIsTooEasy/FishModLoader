@@ -57,9 +57,10 @@ def generateIndex = { String taskName, List ids, File root, inputsTree ->
         inputs.files(inputsTree).withPathSensitivity(PathSensitivity.RELATIVE)
         def output = layout.buildDirectory.file("generated/$taskName/$catalog/index.json")
         outputs.file(output)
-        def coreClasses = loaderClasses.singleFile
         inputs.files(loaderClasses).withPathSensitivity(PathSensitivity.RELATIVE)
-        args root, output.get().asFile, coreClasses, ids.size()
+        args root, output.get().asFile, loaderClasses.files.size()
+        args loaderClasses.files
+        args ids.size()
         args ids
         ids.each { id ->
             def mod = implementations[id]
@@ -85,20 +86,27 @@ tasks.named('processResources') {
 
 def checkIndex = tasks.register('checkBuiltinIndex') {
     group = 'verification'
-    description = 'Compare builtin resources in both loader archives with the validated inputs.'
+    description = 'Verify parent classes and builtin resources in both loader archives.'
     def archives = ['jar', 'shadowJar'].collect { tasks.named(it, Jar).flatMap { it.archiveFile } }
     inputs.files(archives, declarations, index, assets.values())
+    def parentClasses = loaderClasses.asFileTree.matching { include '**/*.class' }
+    inputs.files(parentClasses)
     def testOutput = fixtures.collect { it.sourceSets.main.output.asFileTree }
     inputs.files(testOutput)
     doLast {
-        def expected = ["index.json": index.get().outputs.files.singleFile]
+        def expected = [(catalog + '/index.json'): index.get().outputs.files.singleFile]
         declarations.visit { entry ->
-            if (!entry.directory) expected[entry.relativePath.pathString] = entry.file
+            if (!entry.directory) expected[catalog + '/' + entry.relativePath.pathString] = entry.file
         }
         assets.each { id, tree ->
             tree.visit { entry ->
-                if (!entry.directory) expected["$id/assets/${entry.relativePath.pathString}".toString()] = entry.file
+                if (!entry.directory) expected["$catalog/$id/assets/${entry.relativePath.pathString}".toString()] = entry.file
             }
+        }
+        parentClasses.visit { entry ->
+            if (entry.directory) return
+            def path = entry.relativePath.pathString
+            if (expected.putIfAbsent(path, entry.file)) throw new GradleException("Duplicate loader class: $path")
         }
         archives.each { archive ->
             new java.util.jar.JarFile(archive.get().asFile).withCloseable { jar ->
@@ -112,13 +120,15 @@ def checkIndex = tasks.register('checkBuiltinIndex') {
                 }
                 def remaining = new LinkedHashMap(expected)
                 jar.entries().each { entry ->
-                    if (entry.directory || !entry.name.startsWith(catalog + '/')) return
-                    def source = remaining.remove(entry.name.substring(catalog.length() + 1))
+                    if (entry.directory) return
+                    def path = entry.name
+                    if (!path.startsWith(catalog + '/') && !expected.containsKey(path)) return
+                    def source = remaining.remove(path)
                     if (!source || !Arrays.equals(source.bytes, jar.getInputStream(entry).bytes)) {
                         throw new GradleException("Unexpected or changed ${entry.name} in ${jar.name}")
                     }
                 }
-                if (remaining) throw new GradleException("Missing builtin files in ${jar.name}: ${remaining.keySet()}")
+                if (remaining) throw new GradleException("Missing loader files in ${jar.name}: ${remaining.keySet()}")
             }
         }
     }

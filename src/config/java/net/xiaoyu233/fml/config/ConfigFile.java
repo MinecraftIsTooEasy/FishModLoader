@@ -6,7 +6,7 @@ import com.google.gson.JsonParser;
 import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
-import net.xiaoyu233.fml.util.FileSystemUtil;
+import org.moddedmite.fishloader.config.FileReplacement;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -34,7 +34,7 @@ final class ConfigFile {
             try (var writer = Files.newBufferedWriter(temp)) {
                 Config.GSON.toJson(json, writer);
             }
-            FileSystemUtil.replaceFile(temp, file);
+            FileReplacement.replace(temp, file);
         } finally {
             Files.deleteIfExists(temp);
         }

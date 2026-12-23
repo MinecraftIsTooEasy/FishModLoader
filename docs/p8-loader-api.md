@@ -1,6 +1,6 @@
 # P8 公共库与兼容门面设计
 
-状态为提案。P6 让核心脱离游戏编译，P7 让模块声明自己的设置。P8 要让一个只用初始化、配置和 Mod 查询的入口，**在编译类路径上没有 Loader 实现、游戏和内置模块时也能通过编译**。同一份入口字节码随后在正式 Loader 上运行，已编译的旧 Mod 继续使用原有类和方法。
+P8a 已完成，P8b 和 P8c 待实施。P6 让核心脱离游戏编译，P7 让模块声明自己的设置。P8 要让一个只用初始化、配置和 Mod 查询的入口，**在编译类路径上没有 Loader 实现、游戏和内置模块时也能通过编译**。同一份入口字节码随后在正式 Loader 上运行，已编译的旧 Mod 继续使用原有类和方法。
 
 ## 边界
 
@@ -24,12 +24,12 @@
 
 三个新增工程均随 Loader 常驻父加载器，无 Mod ID、入口和开关。保留原有二进制类名和包内访问关系。新代码用 `org.moddedmite.fishloader`。仍发布同一坐标、主 Jar、源码和现有 LWJGL3 产物，不新增安装步骤或 Maven 依赖。先用工程隔离验证边界，独立发布留待有实际消费者需求时再决定。
 
-## P8a 配置库
+## P8a 配置库（已完成）
 
-[ModConfig.register()](../src/main/java/net/xiaoyu233/fml/config/ModConfig.java) 目前调用 [FishLoader.addConfigRegistry()](../src/main/java/net/xiaoyu233/fml/FishLoader.java)。将注册表及其去重、快照和批量重载逻辑一起移入 `:config`。新旧入口都委托给这一份注册表。相同注册重复调用时列表只出现一次，`register()` 仍立即加载。不同配置定义指向同一个规范化路径时保持报错。取得快照后再执行重载回调。
+[ModConfig.register()](../src/config/java/net/xiaoyu233/fml/config/ModConfig.java) 和 [FishLoader.addConfigRegistry()](../src/main/java/net/xiaoyu233/fml/FishLoader.java) 都使用 [ConfigRegistries](../src/config/java/org/moddedmite/fishloader/config/ConfigRegistries.java) 中的同一份注册表。相同注册重复调用时列表只出现一次，`register()` 仍立即加载。不同配置定义指向同一个规范化路径时保持报错。取得快照后再执行重载回调。
 
 - 连同 `ModConfig` 迁出 `ConfigValue`、`ValueCodec`、`ConfigLoadResult`、`ConfigFile`、`ConfigRegistry`、旧配置树、编解码器和 `FieldReference`。`ConfigRegistry` 同时出现在旧初始化方法和配置编辑器中，必须随配置库提供。
-- [ConfigRoot](../src/main/java/net/xiaoyu233/fml/config/ConfigRoot.java) 使用 `ModConfig.DIRECTORY` 和独立日志入口，移除对 `FishLoader.CONFIG_DIR` 与 `LOGGER` 的反向引用。把 `FileSystemUtil.replaceFile` 的原子替换逻辑下移，原方法委托调用，Jar 文件系统工具留在核心。
+- [ConfigRoot](../src/config/java/net/xiaoyu233/fml/config/ConfigRoot.java) 使用 `ModConfig.DIRECTORY` 和独立日志入口，移除对 `FishLoader.CONFIG_DIR` 与 `LOGGER` 的反向引用。把 `FileSystemUtil.replaceFile` 的原子替换逻辑下移，原方法委托调用，Jar 文件系统工具留在核心。
 - `LoaderConfig`、`BuiltinSettings`、`VideoSettings`、`VideoOption` 和 `DumpStage` 留在核心。沿用 [P7](p7-builtin-config.md) 的定义、加载顺序、文件名与迁移规则。配置库不负责识别任何 Fish 业务键。
 
 单独运行配置库测试时不提供 Loader 类和内置资源。覆盖先注册外部配置再访问 Loader、重复注册、路径冲突、重载回调、损坏文件和保存失败。组装后验证配置界面、旧字段和新接口观察到同一个值。
@@ -78,7 +78,7 @@ public final class Example implements ModInitializer {
 
 ## 构建与验收
 
-从 P8a 起区分单个核心输出与根工程装配集合。[builtins.gradle](../gradle/builtins.gradle) 里的 `loaderClasses.singleFile` 目前假设只有一个目录。改为明确传递每个工程的输出目录，逐个验证没有未声明的 Mixin，检测重复类。构建索引只带核心、API、配置和必要基础库，不能依赖兼容门面或启动游戏。内置模块的默认编译类路径排除兼容工程。
+[loader.gradle](../gradle/loader.gradle) 分别配置父加载器各工程的编译依赖和装配输出。[builtins.gradle](../gradle/builtins.gradle) 将多个输出目录交给索引生成器逐个校验 Mixin，并对照两个 Jar 检测重复、缺失或内容不一致的类。构建索引只带核心、API、配置和必要基础库，不能依赖兼容门面或启动游戏。内置模块的默认编译类路径排除兼容工程。
 
 同步更新目录模式的 `fabric.systemLibraries`、测试探针、Jar、shadowJar 和 [源码发布检查](../publishing.gradle)。每个类和源文件只装配一次。新目录在现有 `src/**` 可复现构建快照内。扩展 `checkLoaderCore` 逐项目校验实际编译类路径，不能通过根工程的总输出绕开依赖方向。
 

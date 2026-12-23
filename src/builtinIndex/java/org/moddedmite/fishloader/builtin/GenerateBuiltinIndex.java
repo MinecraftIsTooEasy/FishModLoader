@@ -17,9 +17,12 @@ public final class GenerateBuiltinIndex {
         Path index = Path.of(args[1]);
         var modules = new ArrayList<String>();
         var mixins = new MixinOwnership();
-        mixins.verify(Constants.MOD_ID, Path.of(args[2]), root, List.of());
-        int end = 4 + Integer.parseInt(args[3]);
-        for (int i = 4; i < end; i++) {
+        int moduleCountIndex = 3 + Integer.parseInt(args[2]);
+        for (int i = 3; i < moduleCountIndex; i++) {
+            mixins.verify(Constants.MOD_ID, Path.of(args[i]), root, List.of());
+        }
+        int end = moduleCountIndex + 1 + Integer.parseInt(args[moduleCountIndex]);
+        for (int i = moduleCountIndex + 1; i < end; i++) {
             Path dir = root.resolve(args[i]);
             try (var files = Files.list(dir)) {
                 var declarations = files.filter(path -> path.toString().endsWith(".json")).toList();

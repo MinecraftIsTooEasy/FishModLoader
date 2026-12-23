@@ -26,12 +26,12 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.moddedmite.fishloader.builtin.BuiltinPlan;
+import org.moddedmite.fishloader.config.ConfigRegistries;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -46,7 +46,6 @@ public final class FishLoader {
    private static volatile ModRegistry mods = new ModRegistry(List.of());
    private static final EntrypointManager entrypoints = new EntrypointManager();
    private static boolean isServer;
-   private static final List<ConfigRegistry> ALL_REGISTRIES = new ArrayList<>();
    @Deprecated(since = "4.0.0")
    public static final ConfigRegistry CONFIG_REGISTRY = LoaderConfig.legacyRegistry();
    private static final AccessWidener accessWidener = new AccessWidener();
@@ -70,25 +69,16 @@ public final class FishLoader {
    /** @deprecated Use ModConfig.register() or ModInitializer.createModConfig(). */
    @Deprecated(since = "4.0.0")
    public static synchronized void addConfigRegistry(ConfigRegistry configRegistry) {
-      Path path = configRegistry.getPathToConfigFile().toPath().toAbsolutePath().normalize();
-      for (ConfigRegistry existing : ALL_REGISTRIES) {
-         if (existing.equals(configRegistry)) return;
-         if (existing.getPathToConfigFile().toPath().toAbsolutePath().normalize().equals(path)) {
-            throw new IllegalArgumentException("Two configuration schemas target " + path);
-         }
-      }
-      ALL_REGISTRIES.add(configRegistry);
+      ConfigRegistries.add(configRegistry);
    }
 
    @Deprecated(since = "4.0.0")
    public static synchronized List<ConfigRegistry> getAllConfigRegistries() {
-      return List.copyOf(ALL_REGISTRIES);
+      return ConfigRegistries.snapshot();
    }
 
    public static void reloadAllConfigs() {
-      for (ConfigRegistry configRegistry : getAllConfigRegistries()) {
-         configRegistry.reloadConfig();
-      }
+      ConfigRegistries.reloadAll();
    }
 
    public static EnvType getEnvironmentType() {

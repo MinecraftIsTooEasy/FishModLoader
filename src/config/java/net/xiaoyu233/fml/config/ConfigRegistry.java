@@ -1,12 +1,12 @@
 package net.xiaoyu233.fml.config;
 
-import com.google.common.base.Objects;
 import com.google.gson.JsonElement;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 @Deprecated(since = "4.0.0")
 public class ConfigRegistry {
@@ -29,7 +29,7 @@ public class ConfigRegistry {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         ConfigRegistry that = (ConfigRegistry) o;
-        return Objects.equal(root, that.root);
+        return Objects.equals(root, that.root);
     }
 
     public File getPathToConfigFile() {
@@ -42,7 +42,7 @@ public class ConfigRegistry {
 
     @Override
     public int hashCode() {
-        return Objects.hashCode(root);
+        return Objects.hash(root);
     }
 
     public void saveConfig() throws IOException {

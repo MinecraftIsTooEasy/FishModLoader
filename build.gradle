@@ -127,7 +127,7 @@ testing {
 }
 
 // Keep both launch graphs independently locked, including optional development libraries.
-def lockedConfigurations = ['miteInstaller', 'miteMappings', 'miteTools', 'shaded', 'gameCompile', 'compileClasspath',
+ext.lockedConfigurations = ['miteInstaller', 'miteMappings', 'miteTools', 'shaded', 'gameCompile', 'compileClasspath',
                             'runtimeClasspath', 'launchLibs', 'legacyRuntime',
                             'testCompileClasspath', 'testRuntimeClasspath',
                             'integrationTestCompileClasspath', 'integrationTestRuntimeClasspath',
@@ -362,43 +362,7 @@ tasks.register('shadowJar', Jar) {
     }
 }
 
-def core = project(':loader')
-core.pluginManager.apply('java')
-core.layout.buildDirectory.set(layout.buildDirectory.dir('loader'))
-core.java.toolchain.languageVersion.set(JavaLanguageVersion.of(25))
-core.sourceSets.main.java.setSrcDirs([core.file('java'), generateLoaderVersion])
-def coreLibraries = files(sourceSets.bootstrap.output, configurations.shaded)
-core.dependencies.add('compileOnly', coreLibraries)
-def compileCore = core.tasks.named('compileJava', JavaCompile) {
-    options.release = 25
-    options.encoding = 'UTF-8'
-}
-ext.loaderJavaSources = core.sourceSets.main.java
-ext.loaderClasses = core.sourceSets.main.output.classesDirs
-sourceSets.main.output.dir(compileCore.flatMap { it.destinationDirectory })
-tasks.named('compileJava') { dependsOn compileCore }
-
-def checkLoaderCore = tasks.register('checkLoaderCore') {
-    group = 'verification'
-    description = 'Compile the loader with only bootstrap and the locked shaded libraries.'
-    dependsOn compileCore
-    doLast {
-        def extras = compileCore.get().classpath.files - coreLibraries.files
-        if (extras) throw new GradleException("Unexpected loader compile dependencies: $extras")
-        // Also catch game APIs introduced transitively through a shaded dependency.
-        def forbidden = ['net/minecraft/', 'org/lwjgl/', 'org/lwjglx/', 'net/java/games/input/']
-        coreLibraries.files.findAll { it.isFile() }.each { library ->
-            new java.util.jar.JarFile(library).withCloseable { jar ->
-                def gameClass = jar.entries().find { entry ->
-                    entry.name.endsWith('.class') && forbidden.any { entry.name.startsWith(it) }
-                }
-                if (gameClass) throw new GradleException("Game class on loader classpath: $library!/$gameClass")
-            }
-        }
-    }
-}
-tasks.named('check') { dependsOn checkLoaderCore }
-
+apply from: 'gradle/loader.gradle'
 apply from: 'tasks.gradle'
 apply from: 'gradle/builtins.gradle'
 apply from: 'gradle/runtime-metadata.gradle'
