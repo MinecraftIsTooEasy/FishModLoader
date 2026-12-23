@@ -1,9 +1,12 @@
 package smoke;
 
 import net.xiaoyu233.fml.FishLoader;
+import net.xiaoyu233.fml.ModResourceManager;
+import net.xiaoyu233.fml.config.LoaderConfig;
 import net.xiaoyu233.fml.relaunch.Bootstrap;
 import net.xiaoyu233.fml.relaunch.Launch;
 import net.xiaoyu233.fml.util.PackageLoader;
+import org.moddedmite.fishloader.smoke.MixinBaseline;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -22,14 +25,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
 /** Compare declared targets with Mixin's applied set in a fresh Knot JVM for each side. */
 public final class MixinProbe {
-    private static final String PACKAGE = "net.xiaoyu233.fml.reload.transform";
-
     public static void main(String[] args) throws Exception {
         Path report = Path.of(System.getProperty("probe.report"));
         if (Boolean.getBoolean("probe.expectTerrain")) TerrainBudgetProbe.verify();
@@ -65,9 +65,14 @@ public final class MixinProbe {
         }
     }
 
-    private static Map<String, List<Declaration>> discover(ClassLoader loader) throws IOException {
-        var targets = new TreeMap<String, List<Declaration>>();
-        for (String name : PackageLoader.getClasses(PACKAGE, loader, Mixin.class)) {
+    private static List<String> discover(ClassLoader loader) throws IOException {
+        var declarations = new ArrayList<String>();
+        var source = FishLoader.class.getProtectionDomain().getCodeSource().getLocation();
+        var classes = new ArrayList<String>();
+        for (String root : MixinBaseline.ROOTS) {
+            classes.addAll(PackageLoader.findClassInJar(root, source, Mixin.class));
+        }
+        for (String name : classes) {
             var node = new ClassNode();
             try (var in = loader.getResourceAsStream(name.replace('.', '/') + ".class")) {
                 new ClassReader(in).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
@@ -82,11 +87,20 @@ public final class MixinProbe {
             boolean accessor = (node.access & Opcodes.ACC_INTERFACE) != 0 && node.methods.stream().anyMatch(method ->
                     Annotations.getVisible(method, Accessor.class) != null || Annotations.getVisible(method, Invoker.class) != null);
             for (String target : declared) {
-                targets.computeIfAbsent(target, key -> new ArrayList<>()).add(new Declaration(name, accessor));
+                declarations.add(name + " -> " + target + (accessor ? " (accessor)" : ""));
             }
         }
-        if (targets.isEmpty()) throw new AssertionError("No built-in mixins discovered");
-        return targets;
+        return declarations;
+    }
+
+    private static void verifyModule(String id, boolean active) {
+        if (FishLoader.hasMod(id) != active || FishLoader.getModContainer(id).isPresent() != active
+                || FishLoader.getModsMap().containsKey(id) != active
+                || FishLoader.getModsMapForLoginCheck().containsKey(id) || FishLoader.getModsJson().toString().contains(id)
+                || ModResourceManager.getNamespaces().contains(id)
+                || ModResourceManager.resourceSources().stream().anyMatch(mod -> id.equals(mod.getMetadata().getId()))) {
+            throw new AssertionError("Unexpected registry, login or resource visibility for " + id);
+        }
     }
 
     public static final class Target {
@@ -99,16 +113,24 @@ public final class MixinProbe {
             }
             Mixins.registerErrorHandlerClass(LoaderProbe.StrictMixins.class.getName());
             var loader = Launch.knotLoader.getClassLoader();
-            var targets = discover(loader);
-            String terrain = "net.xiaoyu233.fml.terrain.mixin.TerrainLoopMixin";
-            String camera = "net.minecraft.EntityRenderer";
-            boolean enabled = Boolean.getBoolean("probe.expectTerrain");
-            var cameras = targets.computeIfAbsent(camera, key -> new ArrayList<>());
-            if (enabled) cameras.add(new Declaration(terrain, false));
-            String video = "net.xiaoyu233.fml.video.mixin.VideoSettingsMixin";
-            String options = "net.minecraft.GuiOptions";
-            var menus = targets.computeIfAbsent(options, key -> new ArrayList<>());
-            if (side.equals("client")) menus.add(new Declaration(video, false));
+            var baseline = MixinBaseline.read();
+            MixinBaseline.check("Packaged declarations", baseline.stream()
+                    .map(row -> row.mixin() + " -> " + row.target() + (row.accessor() ? " (accessor)" : ""))
+                    .toList(), discover(loader));
+            boolean video = Boolean.getBoolean("probe.expectVideo");
+            boolean terrain = Boolean.getBoolean("probe.expectTerrain");
+            verifyModule("fish-video", video);
+            verifyModule("fish-terrain", terrain);
+            Integer cap = Integer.getInteger("probe.expectCap");
+            if (cap != null && !cap.equals(LoaderConfig.FPS_LIMIT.get())) {
+                throw new AssertionError("Closing video settings disabled the saved frame cap");
+            }
+            var targets = new TreeMap<String, List<Declaration>>();
+            for (var row : baseline) {
+                // Load even targets with no active entry to catch unwanted client injections.
+                var expected = targets.computeIfAbsent(row.target(), key -> new ArrayList<>());
+                if (row.active(side, video, terrain)) expected.add(new Declaration(row.mixin(), row.accessor()));
+            }
             var rows = new ArrayList<String>();
             int passed = 0, failed = 0, uncovered = 0;
             for (var entry : targets.entrySet()) {
@@ -122,6 +144,7 @@ public final class MixinProbe {
                     type.getDeclaredConstructors();
                 } catch (ReflectiveOperationException | LinkageError | RuntimeException | AssertionError ex) {
                     ex.printStackTrace();
+                    if (entry.getValue().isEmpty()) throw new AssertionError("Cannot verify " + target, ex);
                     for (var mixin : entry.getValue()) {
                         rows.add("FAIL\t" + mixin.name() + "\t" + target + "\t" + detail(ex));
                         failed++;
@@ -129,10 +152,12 @@ public final class MixinProbe {
                     continue;
                 }
                 var applied = Mixins.getMixinsForClass(target);
-                if (options.equals(target) && applied.stream().anyMatch(info -> video.equals(info.getClassName())) != side.equals("client"))
-                    throw new AssertionError("Unexpected video settings configuration on " + side);
-                if (camera.equals(target) && applied.stream().anyMatch(info -> terrain.equals(info.getClassName())) != enabled)
-                    throw new AssertionError("Unexpected terrain configuration on " + side);
+                for (var info : applied) {
+                    if (entry.getValue().stream().noneMatch(mixin -> mixin.name().equals(info.getClassName()))) {
+                        rows.add("FAIL\t" + info.getClassName() + "\t" + target + "\tUnexpected applied mixin");
+                        failed++;
+                    }
+                }
                 for (var mixin : entry.getValue()) {
                     String pair = mixin.name() + "\t" + target;
                     if (applied.stream().noneMatch(info -> mixin.name().equals(info.getClassName()))) {

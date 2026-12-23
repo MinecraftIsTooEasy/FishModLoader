@@ -25,6 +25,7 @@ import net.fabricmc.loader.impl.util.log.LogCategory;
 import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.classloading.KnotClassLoaderInterface;
 import net.xiaoyu233.fml.relaunch.Launch;
+import org.moddedmite.fishloader.builtin.DiscoveryPolicy;
 
 import java.io.File;
 import java.io.IOException;
@@ -96,6 +97,11 @@ public class ClasspathModCandidateFinder implements ModCandidateFinder {
 
 	@Override
 	public void findCandidates(ModCandidateConsumer out) {
+		findCandidates(out, DiscoveryPolicy.load());
+	}
+
+	@Override
+	public void findCandidates(ModCandidateConsumer out, DiscoveryPolicy policy) {
 		if (development) {
 			Map<Path, List<Path>> pathGroups = getPathGroups();
 
@@ -103,7 +109,7 @@ public class ClasspathModCandidateFinder implements ModCandidateFinder {
 			try {
 				Set<Path> processedPaths = new HashSet<>();
 
-				for (String dataFile : ModMetadataFiles.NAMES) {
+				for (String dataFile : policy.names()) {
 					Enumeration<URL> mods = loader.getClassLoader().getResources(dataFile);
 
 					while (mods.hasMoreElements()) {
@@ -122,6 +128,7 @@ public class ClasspathModCandidateFinder implements ModCandidateFinder {
 							if (paths == null) {
 								out.accept(path, false);
 							} else {
+								processedPaths.addAll(paths);
 								out.accept(paths, false);
 							}
 						} catch (UrlConversionException e) {

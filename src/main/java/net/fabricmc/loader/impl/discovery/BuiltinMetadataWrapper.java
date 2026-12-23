@@ -144,7 +144,7 @@ class BuiltinMetadataWrapper extends AbstractModMetadata implements LoaderModMet
 
 	@Override
 	public Collection<String> getMixinConfigs(EnvType type) {
-		return Collections.emptyList();
+		return loadsInEnvironment(type) ? parent.getMixinConfigs() : List.of();
 	}
 
 	@Override
@@ -154,7 +154,7 @@ class BuiltinMetadataWrapper extends AbstractModMetadata implements LoaderModMet
 
 	@Override
 	public boolean loadsInEnvironment(EnvType type) {
-		return true;
+		return parent.getEnvironment().matches(type);
 	}
 
 	@Override
@@ -164,12 +164,12 @@ class BuiltinMetadataWrapper extends AbstractModMetadata implements LoaderModMet
 
 	@Override
 	public List<EntrypointMetadata> getEntrypoints(String type) {
-		return Collections.emptyList();
+		return parent.getEntrypoints().getOrDefault(type, List.of());
 	}
 
 	@Override
 	public Collection<String> getEntrypointKeys() {
-		return Collections.emptyList();
+		return parent.getEntrypoints().keySet();
 	}
 
 	@Override

@@ -16,6 +16,8 @@
 
 package net.fabricmc.loader.impl.discovery;
 
+import org.moddedmite.fishloader.builtin.DiscoveryPolicy;
+
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
@@ -23,6 +25,10 @@ import java.util.List;
 @FunctionalInterface
 interface ModCandidateFinder {
 	void findCandidates(ModCandidateConsumer out);
+
+	default void findCandidates(ModCandidateConsumer out, DiscoveryPolicy policy) {
+		findCandidates(out);
+	}
 
 	interface ModCandidateConsumer {
 		default void accept(Path path, boolean requiresRemap) {

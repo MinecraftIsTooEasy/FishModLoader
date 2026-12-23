@@ -7,20 +7,30 @@ import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.impl.ModContainerImpl;
 import net.fabricmc.loader.impl.discovery.ModCandidate;
 import net.xiaoyu233.fml.util.RemoteModInfo;
+import org.moddedmite.fishloader.builtin.BuiltinPlan;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** Aliases participate in lookups only. Registry and login lists contain each mod once. */
 final class ModRegistry {
    private final List<ModContainerImpl> mods;
    private final ImmutableMap<String, ModContainerImpl> byId;
+   private final List<ModContainerImpl> registrationOrder;
+   private final Set<ModContainerImpl> bundled;
+   private final BuiltinPlan plan;
    private final Map<String, ModContainerImpl> loginMods = new HashMap<>();
 
    ModRegistry(List<ModCandidate> candidates) {
+      this(candidates, null);
+   }
+
+   ModRegistry(List<ModCandidate> candidates, BuiltinPlan plan) {
+      this.plan = plan;
       List<ModContainerImpl> ordered = new ArrayList<>(candidates.size());
       Map<String, ModContainerImpl> index = HashMap.newHashMap(candidates.size());
       for (ModCandidate candidate : candidates) {
@@ -31,6 +41,25 @@ final class ModRegistry {
       }
       mods = List.copyOf(ordered);
       byId = ImmutableMap.copyOf(index);
+
+      // Keep the resolver order for public enumeration and login. Only callbacks use plan order.
+      var callbacks = new ArrayList<ModContainerImpl>();
+      if (plan != null) plan.activeIds().forEach(id -> callbacks.add(byId.get(id)));
+      bundled = Set.copyOf(callbacks);
+      for (var mod : mods) if (!bundled.contains(mod)) callbacks.add(mod);
+      registrationOrder = List.copyOf(callbacks);
+   }
+
+   List<ModCandidate.BuiltinMod> builtins(List<ModCandidate.BuiltinMod> platform) {
+      return plan == null ? platform : new ArrayList<>(plan.candidates(platform));
+   }
+
+   List<ModContainerImpl> registrationOrder() {
+      return registrationOrder;
+   }
+
+   private boolean visibleToPeers(ModContainerImpl mod) {
+      return !bundled.contains(mod);
    }
 
    private static void addId(Map<String, ModContainerImpl> byId, String id, ModContainerImpl container) {
@@ -58,13 +87,14 @@ final class ModRegistry {
 
    JsonElement toJson() {
       return RemoteModInfo.writeToJson(mods.stream()
+              .filter(this::visibleToPeers)
               .map(ModContainerImpl::getMetadata)
               .map(RemoteModInfo::new)
               .toList());
    }
 
    void registerForLogin(ModContainerImpl mod) {
-      if (mod.getMetadata().getEnvironment().matches(EnvType.CLIENT)) {
+      if (visibleToPeers(mod) && mod.getMetadata().getEnvironment().matches(EnvType.CLIENT)) {
          loginMods.put(mod.getMetadata().getId(), mod);
       }
    }

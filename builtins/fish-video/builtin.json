@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "fish-video",
+  "kind": "mod",
+  "required": false,
+  "environment": "client",
+  "depends": {"fishloader": "*"},
+  "mixins": ["fish.video.mixins.json"],
+  "entrypoints": {}
+}

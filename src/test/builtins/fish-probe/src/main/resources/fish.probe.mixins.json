@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "org.moddedmite.fishloader.builtin.probe.game.mixin",
+  "mixins": ["TargetMixin"],
+  "injectors": {"defaultRequire": 1}
+}

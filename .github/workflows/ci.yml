@@ -77,9 +77,8 @@ jobs:
           if [[ "$RUNNER_OS" == Windows ]]; then workspace=$(pwd -W); fi
           bash gradlew --no-daemon --stacktrace --continue \
             -Dmaven.repo.local="$workspace/build/test-maven-lowercase" publishToMavenLocal \
-            verifyMite build shadowJar checkPublication checkLaunchClasspath checkMixins \
-            smokeClient smokeLwjgl3 smokeVulkanMenu smokeAutoRenderer smokeServer smokeJarServer smokeDiscovery \
-            smokeRegistration smokeResources smokeStorage smokeJavaCompatibility
+            verifyMite build shadowJar checkPublication checkLaunchClasspath \
+            smokeLwjgl3 smokeVulkanMenu smokeAutoRenderer smokeJavaCompatibility
           jars=(build/libs/fishloader-*-all.jar)
           if [[ ${#jars[@]} != 1 || ! -f ${jars[0]} || -L ${jars[0]} ]]; then
             echo "::error::Expected exactly one bundled FishLoader JAR"
@@ -122,9 +121,9 @@ jobs:
         run: |
           {
             echo "### Built-in Mixin checks ($RUNNER_OS / $RUNNER_ARCH)"
-            echo '| Side | Targets | Passed | Failed | Uncovered |'
+            echo '| Scenario | Targets | Passed | Failed | Uncovered |'
             echo '| --- | ---: | ---: | ---: | ---: |'
-            for side in client server; do
+            for side in client server terrain opengl vulkan noVideo noTerrain classic; do
               report="build/reports/mixins/$side.tsv"
               if [[ -s "$report" ]]; then
                 awk -F '\t' -v side="$side" '{ sub(/\r$/, "") } NR > 1 { if (!seen[$3]++) total++; counts[$1]++ }

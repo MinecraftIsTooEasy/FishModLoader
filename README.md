@@ -11,6 +11,10 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 | `bash gradlew shadowJar lwjgl3Jar` | Build the loader and client bridge in `build/libs/` |
 | `bash gradlew runClient` | Launch the MITE client |
 | `bash gradlew runServer` | Launch a dedicated server |
+| `bash gradlew check` | Run the three JUnit suites and headless compatibility checks |
+| `bash gradlew test` | Run unit tests for builtin declarations, configuration and login rules |
+| `bash gradlew integrationTest` | Test discovery, storage and remapping with the packaged loader |
+| `bash gradlew launchTest` | Launch isolated client, server, resource and Mixin probes without a display |
 | `bash gradlew checkFishLoaderRuntimeMetadata` | Verify the runtime descriptor and 32 native binaries for x64 and ARM64 on Windows, Linux and macOS |
 | `bash gradlew checkRendererModes smokeLwjgl3 smokeAutoRenderer` | Check renderer selection, legacy GL calls and LWJGL linkage without a window |
 | `bash gradlew testLwjgl3Window` | Exercise window creation, fullscreen, framebuffer, input, audio and recreation on a desktop |
@@ -25,7 +29,30 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 | `bash gradlew compareWorldFrames -PworldFixture=/path/to/save -PautoWorld` | Exercise both paths of automatic selection with and without the Vulkan libraries |
 | `bash gradlew testVulkanFallback testVulkanPartialFallback` | Check OpenGL fallback with missing Vulkan bindings and missing VMA on a Vulkan-capable desktop |
 
+Use `bash gradlew integrationTest --tests DiscoveryTest.rejectsBrokenWinner` to run only the malformed metadata cases.
+Use `bash gradlew launchTest --tests BuiltinLaunchTest` to exercise the test-only builtin on both sides with and without its entrypoints and Mixin enabled.
+For RustedIronCore, run `bash gradlew launchTest -PricJar=/path/to/ric.jar` to switch the client and server probes to RIC and enable the registration test.
+Each suite writes HTML to `build/reports/tests/<task>/index.html` and JUnit XML to `build/test-results/<task>/`.
+
+## Mod discovery
+
+FishLoader reads `fish.mod.json` first. The bundled [fish-legacy](builtins/fish-legacy/discovery.json)
+rules then allow `fml.mod.json` and `fabric.mod.json`, in that order. A malformed higher-priority file
+stops discovery. Only a successfully selected legacy file produces a migration warning.
+
+Pass `-Dfabric.debug.disableModIds=fish-legacy` to the game JVM to accept only `fish.mod.json`.
+For Gradle launches, use `bash gradlew runServer -Dfabric.debug.disableModIds=fish-legacy` or the
+same option with `runClient`. The `fishmodloader` dependency alias and login protocol remain available.
+See [builtin modules](docs/builtin-modules.md) for packaging and tests.
+
 ## Client renderer
+
+Two built-in client mods can be disabled independently with the game JVM option
+`-Dfabric.debug.disableModIds=fish-video,fish-terrain`. List only the IDs you want to disable.
+`fish-video` replaces the video settings screen. Saved renderer preferences and the FPS cap
+still apply when it is disabled. `fish-terrain` applies the terrain budget only when requested
+with `auto` or `vulkan` and Vulkan is actually running. Neither mod loads on a dedicated server.
+Named development requires a Fish Loom version that remaps `org/moddedmite/fishloader/`.
 
 The standalone `testVulkanWindow` test requires Vulkan 1.4 and uses SDL3, dynamic rendering and
 two frames in flight. The build compiles GLSL to SPIR-V with shaderc. The test

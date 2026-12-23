@@ -1,0 +1,76 @@
+// Integration tests consume the actual distribution, without a second copy of main classes.
+def loaderJar = tasks.named('shadowJar', Jar).flatMap { it.archiveFile }
+def gameJar = tasks.named('prepareMite').flatMap { it.outputJar }
+dependencies {
+    integrationTestImplementation files(loaderJar, gameJar)
+}
+
+def fixtures = file('src/test/smokeTest')
+def ric = providers.gradleProperty('ricJar').map { file(it) }
+def configureIntegration = { Test task ->
+    task.workingDir = layout.buildDirectory.dir("smoke/${task.name}").get().asFile
+    task.systemProperty 'minecraft.path', gameJar.get().asFile.absolutePath
+    task.systemProperty 'java.awt.headless', 'true'
+    // Storage and discovery exercise process-wide loader state.
+    task.forkEvery = 1
+    task.doFirst { task.workingDir.mkdirs() }
+}
+
+def configureLaunch = { Test task ->
+    task.inputs.files(probeClasspaths.values()).withPropertyName('gameClasspaths')
+    task.inputs.dir(fixtures).withPropertyName('fixtures')
+    task.systemProperty 'probe.fixtures', fixtures.absolutePath
+    task.systemProperty 'probe.game', gameJar.get().asFile.absolutePath
+    task.systemProperty 'probe.loader', loaderJar.get().asFile.absolutePath
+    task.systemProperty 'probe.smokeClasses', sourceSets.smokeTest.output.classesDirs.singleFile.absolutePath
+    task.systemProperty 'probe.build', layout.buildDirectory.get().asFile.absolutePath
+    if (ric.present) {
+        task.inputs.file(ric).withPropertyName('ricJar')
+        task.systemProperty 'probe.ricJar', ric.get().absolutePath
+        task.systemProperty 'probe.preload', providers.gradleProperty('ricPreload').getOrElse('true')
+    }
+    // Each run must observe the current machine and recreate the per-side Mixin reports.
+    task.doNotTrackState('Launch probes use isolated JVMs and game caches')
+    task.doFirst {
+        probeClasspaths.each { side, paths -> task.systemProperty "probe.${side}Classpath", paths.asPath }
+    }
+}
+
+tasks.named('test', Test) {
+    workingDir = layout.buildDirectory.dir('smoke/test').get().asFile
+    doFirst { workingDir.mkdirs() }
+}
+tasks.named('integrationTest', Test) { configureIntegration(it) }
+tasks.named('launchTest', Test) { configureLaunch(it) }
+
+// Preserve targeted commands without maintaining a second set of launch arguments.
+def filteredTest = { String name, String suite, String pattern ->
+    tasks.register(name, Test) { task ->
+        group = 'verification'
+        description = "Run ${pattern} from ${suite}."
+        testClassesDirs = sourceSets[suite].output.classesDirs
+        classpath = sourceSets[suite].runtimeClasspath
+        useJUnitPlatform()
+        filter.includeTestsMatching(pattern)
+        if (suite == 'integrationTest') configureIntegration(task)
+        else configureLaunch(task)
+    }
+}
+
+filteredTest('smokeDiscovery', 'integrationTest', 'DiscoveryTest')
+filteredTest('smokeStorage', 'integrationTest', 'StorageTest')
+['client', 'server', 'jarServer', 'resources', 'registration'].each { scenario ->
+    def probe = filteredTest("smoke${scenario.capitalize()}", 'launchTest', "LaunchTest.${scenario}")
+    if (scenario == 'registration') probe.configure { onlyIf { ric.present } }
+}
+['client', 'server', 'terrain'].each { scenario ->
+    filteredTest("smokeMixin${scenario.capitalize()}", 'launchTest', "MixinTest.${scenario}")
+}
+filteredTest('checkMixins', 'launchTest', 'MixinTest')
+
+tasks.register('checkBuiltinBaseline') {
+    group = 'verification'
+    description = 'Run all unit, packaged integration and isolated game launch tests.'
+    dependsOn 'test', 'integrationTest', 'launchTest'
+}
+tasks.named('check') { dependsOn 'checkBuiltinBaseline' }

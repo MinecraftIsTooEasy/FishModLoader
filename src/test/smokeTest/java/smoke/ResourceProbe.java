@@ -152,11 +152,13 @@ public final class ResourceProbe implements ModInitializer {
             var texture = new ResourceLocation("test_assets", "textures/example.txt", false);
             if (!texture.exists()) throw new AssertionError("MITE cannot verify the mod asset");
             var packs = ((LanguageLoader.PackSource) manager).fishloader$getPacks();
-            var names = packs.stream().map(net.minecraft.ResourcePack::getPackName)
-                    .filter(name -> name.startsWith("test_")).toList();
-            var expected = ModResourceManager.resourceSources().stream().map(mod -> mod.getMetadata().getId())
-                    .filter(name -> name.startsWith("test_")).toList();
-            if (!names.equals(expected) || names.size() != 2) throw new AssertionError(names);
+            var expected = List.of("fishloader", "test_assets", "test_override");
+            var sources = ModResourceManager.resourceSources().stream().map(mod -> mod.getMetadata().getId()).toList();
+            var loaded = packs.stream().skip(1).map(net.minecraft.ResourcePack::getPackName).toList();
+            if (!(packs.getFirst() instanceof DefaultResourcePack) || !sources.equals(expected) || !loaded.equals(expected)) {
+                throw new AssertionError("Unexpected resource order, sources=" + sources + ", packs=" + loaded);
+            }
+            var names = expected.subList(1, expected.size());
             var resources = manager.getAllResources(texture);
             if (resources.size() != 2) throw new AssertionError("Expected two mod resources");
             for (int index = 0; index < resources.size(); index++) {

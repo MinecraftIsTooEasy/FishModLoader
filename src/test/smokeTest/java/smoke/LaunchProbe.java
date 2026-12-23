@@ -2,13 +2,19 @@ package smoke;
 
 import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.ModResourceManager;
 import net.xiaoyu233.fml.relaunch.Bootstrap;
 import net.xiaoyu233.fml.relaunch.Launch;
 import net.xiaoyu233.fml.util.PackageLoader;
+import org.moddedmite.fishloader.smoke.MixinBaseline;
+import org.moddedmite.fishloader.smoke.SaveBaseline;
 import org.spongepowered.asm.mixin.Mixin;
 
+import java.io.File;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 /** Runs in a fresh process for each side. Only the target runs inside Knot. */
 public final class LaunchProbe {
@@ -18,6 +24,9 @@ public final class LaunchProbe {
             throw new AssertionError("Incorrect Loom configuration " + Arrays.toString(args));
         }
         ClassLoader libraries = LaunchProbe.class.getClassLoader();
+        if (libraries.getResource("org/junit/jupiter/api/Test.class") != null) {
+            throw new AssertionError("JUnit leaked into the game classpath");
+        }
         boolean client = "client".equals(side);
         if (libraries.getResource("org/lwjgl/opengl/Display.class") != null
                 || libraries.getResource("net/java/games/input/Controller.class") != null
@@ -34,13 +43,22 @@ public final class LaunchProbe {
     }
 
     private static void checkMixinDiscovery() {
-        String pkg = "net.xiaoyu233.fml.reload.transform";
-        Path dir = Path.of(System.getProperty("probe.classes")).resolve(pkg.replace('.', '/'));
         ClassLoader loader = LaunchProbe.class.getClassLoader();
-        var unpacked = PackageLoader.findClassByDirectory(pkg, dir.toString(), loader, Mixin.class);
-        var packaged = PackageLoader.getClasses(pkg, loader, Mixin.class);
-        if (packaged.isEmpty() || !packaged.stream().sorted().toList().equals(unpacked.stream().sorted().toList())) {
-            throw new AssertionError("Mixin discovery differs between classes and JAR");
+        var baseline = MixinBaseline.read();
+        for (String pkg : MixinBaseline.ROOTS) {
+            var expected = baseline.stream().map(MixinBaseline::mixin)
+                    .filter(name -> name.startsWith(pkg + ".")).distinct().toList();
+            var compiled = new ArrayList<String>();
+            for (String root : System.getProperty("probe.classes").split(File.pathSeparator)) {
+                Path dir = Path.of(root).resolve(pkg.replace('.', '/'));
+                compiled.addAll(PackageLoader.findClassByDirectory(pkg, dir.toString(), loader, Mixin.class));
+            }
+            MixinBaseline.check("Classes " + pkg, expected, compiled);
+            if (System.getProperty("probe.builtin") != null && pkg.equals("org.moddedmite.fishloader")) {
+                expected = new ArrayList<>(expected);
+                expected.add("org.moddedmite.fishloader.builtin.probe.game.mixin.TargetMixin");
+            }
+            MixinBaseline.check("JAR " + pkg, expected, PackageLoader.getClasses(pkg, loader, Mixin.class));
         }
     }
 
@@ -48,6 +66,7 @@ public final class LaunchProbe {
         @SuppressWarnings("deprecation")
         public static void main(String[] args) throws Exception {
             String side = args[1];
+            checkClassIdentity();
             if (!FishLoader.getEnvironmentType().name().equalsIgnoreCase(side)
                     || FishModLoader.getEnvironmentType() != FishLoader.getEnvironmentType()
                     || FishModLoader.CONFIG_REGISTRY != FishLoader.CONFIG_REGISTRY
@@ -79,6 +98,7 @@ public final class LaunchProbe {
                 throw new AssertionError("Unmapped game JAR leaked onto Knot's classpath");
             }
             if (FishLoader.hasMod("rusted_iron_core")) {
+                checkGameClass("net.xiaoyu233.fml.util.IdUtil");
                 checkMixin("net.minecraft.CraftingManager", "net.xiaoyu233.fml.reload.transform.util.CraftingManagerInvoker");
                 checkMixin("net.minecraft.Block", "net.xiaoyu233.fml.api.block.IBlock");
                 checkMixin("net.minecraft.Item", "net.xiaoyu233.fml.api.item.IItem");
@@ -94,7 +114,9 @@ public final class LaunchProbe {
             if (FishLoader.hasMod("fishloader_lifecycle_probe")) {
                 LoaderProbe.verify();
                 LifecycleProbe.verify(side);
+                if (System.getProperty("probe.builtin") != null) checkBuiltin(side);
                 MultiBlockProbe.verify();
+                SaveBaseline.verify();
             } else {
                 if (!FishLoader.hasMod("rusted_iron_core") || !FishLoader.hasEntrypoints("registry")) {
                     throw new AssertionError("RIC discovery failed");
@@ -111,6 +133,64 @@ public final class LaunchProbe {
             LoginProbe.verify();
             System.out.println("Launch probe passed on " + side + " " + FishLoader.getModsJson());
             Launch.blackboard.put("probe.completed", side);
+        }
+
+        private static void checkBuiltin(String side) throws Exception {
+            boolean enabled = Boolean.getBoolean("probe.builtin");
+            var calls = Launch.blackboard.get("builtin.calls");
+            String target = "org.moddedmite.fishloader.builtin.probe.game.Target";
+            checkGameClass(target);
+            if (!java.util.Objects.equals(calls, enabled ? "preLaunch,main," + side : null)
+                    || !load(target).getMethod("active").invoke(null).equals(enabled)) {
+                throw new AssertionError("Incorrect builtin entrypoints or Mixin: " + calls);
+            }
+            String id = "fish-probe";
+            var mods = FishLoader.getModsMap();
+            if (FishLoader.hasMod(id) != enabled || mods.containsKey(id) != enabled
+                    || FishLoader.getModContainer(id).isPresent() != enabled
+                    || FishLoader.getBuiltinMods().stream().filter(m -> m.metadata.getId().equals(id)).count() != (enabled ? 1 : 0)) {
+                throw new AssertionError("Unexpected builtin registration " + mods.keySet());
+            }
+            if (enabled && (!mods.get(id).getCodeSourcePaths().equals(mods.get("fishloader").getCodeSourcePaths())
+                    || !mods.get(id).getMetadata().getVersion().getFriendlyString().equals(FishLoader.VERSION))) {
+                throw new AssertionError("Builtin did not share loader origin and version");
+            }
+            var sources = ModResourceManager.resourceSources().stream().map(m -> m.getMetadata().getId()).toList();
+            if (ModResourceManager.getNamespaces().contains(id)
+                    || !sources.equals(FishLoader.isServer() ? List.of() : List.of("fishloader", "fishloader_lifecycle_probe"))) {
+                throw new AssertionError("Unexpected builtin resource source " + sources);
+            }
+        }
+
+        private static void checkClassIdentity() throws ClassNotFoundException {
+            var parent = Launch.class.getClassLoader();
+            var game = Launch.knotLoader.getClassLoader();
+            if (game == parent || Target.class.getClassLoader() != game
+                    || Thread.currentThread().getContextClassLoader() != game) {
+                throw new AssertionError("Launch target must run in Knot");
+            }
+            for (String name : List.of("net.xiaoyu233.fml.FishLoader", "net.xiaoyu233.fml.FishModLoader",
+                    "net.xiaoyu233.fml.ModResourceManager", "net.xiaoyu233.fml.config.LoaderConfig",
+                    "net.xiaoyu233.fml.config.VideoOption", "net.xiaoyu233.fml.network.FMLClientProtocol",
+                    "org.moddedmite.fishloader.builtin.DiscoveryPolicy", "net.fabricmc.loader.api.ModContainer")) {
+                if (load(name) != Class.forName(name, false, parent)) {
+                    throw new AssertionError("Duplicated parent class " + name);
+                }
+            }
+            for (String name : List.of("net.minecraft.Packet2ClientProtocol", "net.xiaoyu233.fml.reload.utils.LoginPayload",
+                    "net.xiaoyu233.fml.reload.utils.IdUtil", "net.xiaoyu233.fml.reload.transform.util.EntityLivestockAccessor")) {
+                checkGameClass(name);
+            }
+            if (!FishLoader.isServer()) {
+                checkGameClass("net.xiaoyu233.fml.video.VideoScreen");
+                checkGameClass("net.xiaoyu233.fml.reload.utils.ModResourcePack");
+            }
+        }
+
+        private static void checkGameClass(String name) throws ClassNotFoundException {
+            if (load(name).getClassLoader() != Launch.knotLoader.getClassLoader()) {
+                throw new AssertionError("Game class bypassed Knot " + name);
+            }
         }
 
         private static void checkAccessor(String target, String name) throws ReflectiveOperationException {

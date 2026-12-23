@@ -26,6 +26,8 @@ import net.fabricmc.loader.impl.util.SystemProperties;
 import net.fabricmc.loader.impl.util.log.Log;
 import net.fabricmc.loader.impl.util.log.LogCategory;
 import net.xiaoyu233.fml.FishLoader;
+import org.moddedmite.fishloader.builtin.BuiltinPlan;
+import org.moddedmite.fishloader.builtin.DiscoveryPolicy;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -36,12 +38,13 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
 
 public final class ModDiscoverer {
+	private final BuiltinPlan plan;
+	private final DiscoveryPolicy policy;
 	private final VersionOverrides versionOverrides;
 	private final DependencyOverrides depOverrides;
 	private final List<ModCandidateFinder> candidateFinders = new ArrayList<>();
@@ -57,27 +60,18 @@ public final class ModDiscoverer {
 
 	public ModDiscoverer(VersionOverrides versionOverrides, DependencyOverrides depOverrides, EnvType envType,
 			boolean development, List<ModCandidate.BuiltinMod> builtins) {
-		this.envType = envType;
-		this.development = development;
-		this.builtins = List.copyOf(builtins);
-		this.versionOverrides = versionOverrides;
-		this.depOverrides = depOverrides;
+		this(versionOverrides, depOverrides, envType, development, builtins, BuiltinPlan.load(envType, builtins));
 	}
 
-	// retrieve set of disabled mod ids from system property
-	private static Set<String> findDisabledModIds() {
-		String modIdList = System.getProperty(SystemProperties.DISABLE_MOD_IDS);
-
-		if (modIdList == null) {
-			return Collections.emptySet();
-		}
-
-		Set<String> disabledModIds = Arrays.stream(modIdList.split(","))
-				.map(String::trim)
-				.filter(s -> !s.isEmpty())
-				.collect(Collectors.toSet());
-		Log.debug(LogCategory.DISCOVERY, "Disabled mod ids: %s", disabledModIds);
-		return disabledModIds;
+	public ModDiscoverer(VersionOverrides versionOverrides, DependencyOverrides depOverrides, EnvType envType,
+			boolean development, List<ModCandidate.BuiltinMod> builtins, BuiltinPlan plan) {
+		this.plan = plan;
+		this.policy = plan.discovery();
+		this.envType = envType;
+		this.development = development;
+		this.builtins = plan.candidates(builtins);
+		this.versionOverrides = versionOverrides;
+		this.depOverrides = depOverrides;
 	}
 
 	private static boolean isValidNestedJarEntry(ZipEntry entry) {
@@ -117,6 +111,21 @@ public final class ModDiscoverer {
 
 	public List<ModCandidate> discoverMods(Map<String, Set<ModCandidate>> envDisabledModsOut) throws ModResolutionException {
 		long startTime = System.nanoTime();
+		for (String id : policy.modules()) {
+			FishLoader.LOGGER.info("Builtin discovery {}: {}", id, policy.disabled(id) ? "disabled" : "active");
+		}
+		plan.decisions().forEach((id, state) -> FishLoader.LOGGER.info("Builtin mod {}: {}", id, state));
+		List<ModCandidate> candidates = new ArrayList<>();
+
+		// add builtin mods
+		for (ModCandidate.BuiltinMod mod : builtins) {
+			ModCandidate candidate = ModCandidate.createBuiltin(mod, versionOverrides, depOverrides);
+			candidates.add(MetadataVerifier.verifyIndev(candidate, development));
+		}
+
+		// Add the current Java version
+		candidates.add(MetadataVerifier.verifyIndev(createJavaMod(), development));
+
 		ForkJoinPool pool = new ForkJoinPool();
 		Set<Path> processedPaths = new HashSet<>(); // suppresses duplicate paths
 		List<Future<ModCandidate>> futures = new ArrayList<>();
@@ -143,19 +152,8 @@ public final class ModDiscoverer {
 		};
 
 		for (ModCandidateFinder finder : candidateFinders) {
-			finder.findCandidates(taskSubmitter);
+			finder.findCandidates(taskSubmitter, policy);
 		}
-
-		List<ModCandidate> candidates = new ArrayList<>();
-
-		// add builtin mods
-		for (ModCandidate.BuiltinMod mod : builtins) {
-			ModCandidate candidate = ModCandidate.createBuiltin(mod, versionOverrides, depOverrides);
-			candidates.add(MetadataVerifier.verifyIndev(candidate, development));
-		}
-
-		// Add the current Java version
-		candidates.add(MetadataVerifier.verifyIndev(createJavaMod(), development));
 
 		ModResolutionException exception = null;
 
@@ -206,9 +204,6 @@ public final class ModDiscoverer {
 			throw exception;
 		}
 
-		// get optional set of disabled mod ids
-		Set<String> disabledModIds = findDisabledModIds();
-
 		// gather all mods (root+nested), initialize parent data
 
 		Set<ModCandidate> ret = Collections.newSetFromMap(new IdentityHashMap<>(candidates.size() * 2));
@@ -217,7 +212,7 @@ public final class ModDiscoverer {
 
 		while ((mod = queue.poll()) != null) {
 			if (mod.getMetadata().loadsInEnvironment(envType)) {
-				if (disabledModIds.contains(mod.getId())) {
+				if (!mod.isBuiltin() && policy.disabled(mod.getId())) {
 					Log.info(LogCategory.DISCOVERY, "Skipping disabled mod %s", mod.getId());
 					continue;
 				}
@@ -344,8 +339,8 @@ public final class ModDiscoverer {
 			} else { // regular classes-dir or jar
 				try {
 					// A development classpath group can split metadata across several roots.
-					if (paths.size() == 1) return scan(paths.getFirst(), ModMetadataFiles.NAMES);
-					for (String name : ModMetadataFiles.NAMES) {
+					if (paths.size() == 1) return scan(paths.getFirst(), policy.names());
+					for (String name : policy.names()) {
 						for (Path path : paths) {
 							ModCandidate candidate = scan(path, List.of(name));
 							if (candidate != null) return candidate;
@@ -454,7 +449,7 @@ public final class ModDiscoverer {
 		private ModCandidate computeJarStream() throws IOException, ParseMetadataException {
 			ModMetadataFiles.Nested selected;
 			try (ZipInputStream zis = new ZipInputStream(is)) {
-				selected = ModMetadataFiles.findNested(zis);
+				selected = ModMetadataFiles.findNested(zis, policy.names());
 			}
 			if (selected == null) return null;
 			LoaderModMetadata metadata = parseMetadata(new ByteArrayInputStream(selected.bytes()), localPath, selected.name());
@@ -563,11 +558,19 @@ public final class ModDiscoverer {
 		private LoaderModMetadata parseMetadata(InputStream input, String source, String name) throws ParseMetadataException {
 			LoaderModMetadata metadata = ModMetadataParser.parseMetadata(input, source + "!/" + name, parentPaths,
 					versionOverrides, depOverrides, development);
-			if (!ModMetadataFiles.PRIMARY.equals(name)) {
+			// Check aliases and nested origins before side and debug filtering can hide a collision.
+			for (String id : plan.reservedIds()) {
+				if (id.equals(metadata.getId()) || metadata.getProvides().contains(id)) {
+					var error = new ParseMetadataException("ID '" + id + "' is reserved by the loader, claimed by " + metadata.getId());
+					error.setModPaths(source + "!/" + name, parentPaths);
+					throw error;
+				}
+			}
+			String status = policy.warning(name);
+			if (status != null) {
 				String origin = parentPaths.isEmpty() ? source : String.join(" -> ", parentPaths) + " -> " + source;
-				String status = ModMetadataFiles.LEGACY.equals(name) ? "deprecated" : "compatibility";
 				FishLoader.LOGGER.warn("Mod {} at {} uses {} metadata {}. Please migrate to {}.",
-						metadata.getId(), origin, status, name, ModMetadataFiles.PRIMARY);
+						metadata.getId(), origin, status, name, DiscoveryPolicy.PRIMARY);
 			}
 			return metadata;
 		}

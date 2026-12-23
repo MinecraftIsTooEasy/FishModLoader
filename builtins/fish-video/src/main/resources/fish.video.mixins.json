@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "org.moddedmite.fishloader.builtin.video.game.mixin",
+  "client": ["VideoSettingsMixin"],
+  "injectors": { "defaultRequire": 0 }
+}

@@ -120,9 +120,20 @@ configurations {
     legacyUtilitySources { transitive = false; canBeConsumed = false }
 }
 
+testing {
+    suites {
+        withType(JvmTestSuite).configureEach { useJUnitJupiter(libs.versions.junit.get()) }
+        integrationTest(JvmTestSuite)
+        launchTest(JvmTestSuite)
+    }
+}
+
 // Keep both launch graphs independently locked, including optional development libraries.
 def lockedConfigurations = ['miteInstaller', 'miteMappings', 'miteTools', 'shaded', 'compileClasspath',
                             'runtimeClasspath', 'launchLibs', 'legacyRuntime',
+                            'testCompileClasspath', 'testRuntimeClasspath',
+                            'integrationTestCompileClasspath', 'integrationTestRuntimeClasspath',
+                            'launchTestCompileClasspath', 'launchTestRuntimeClasspath',
                             'lwjgl3CompileClasspath', 'lwjgl3RuntimeClasspath', 'lwjgl3Natives',
                             'vulkanLibraries', 'vulkanNatives', 'shaderCompilerCompileClasspath',
                             'shaderCompilerRuntimeClasspath', 'shaderNatives'].collect {
@@ -356,6 +367,7 @@ tasks.register('shadowJar', Jar) {
 }
 
 apply from: 'tasks.gradle'
+apply from: 'gradle/builtins.gradle'
 apply from: 'gradle/runtime-metadata.gradle'
 apply from: 'publishing.gradle'
 apply from: 'reproducibility.gradle'

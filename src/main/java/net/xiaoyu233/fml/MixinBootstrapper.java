@@ -13,7 +13,7 @@ import org.spongepowered.asm.service.MixinService;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -29,32 +29,31 @@ final class MixinBootstrapper {
    }
 
    static void initialize(List<ModContainerImpl> mods, EnvType environment) {
-      registerModloaderMixin(Launch.knotLoader.getClassLoader());
-      if (environment == EnvType.CLIENT) {
-         Mixins.addConfiguration("fish.video.mixins.json");
-         String renderer = System.getProperty("fish.renderer", "opengl").strip();
-         if (Boolean.getBoolean("fish.vulkan.terrainBudget")
-                 && ("auto".equalsIgnoreCase(renderer) || "vulkan".equalsIgnoreCase(renderer))) {
-            Mixins.addConfiguration("fish.terrain.mixins.json");
-            FishLoader.LOGGER.info("Terrain budget requested for {} (Vulkan only)", renderer);
-         }
-      }
-      Map<String, ModContainerImpl> configToModMap = new HashMap<>();
-
+      var configs = new LinkedHashMap<String, String>();
+      claim(configs, Constants.MOD_ID, Constants.MOD_ID);
       for (ModContainerImpl mod : mods) {
          for (String config : mod.getMetadata().getMixinConfigs(environment)) {
-            ModContainerImpl prev = configToModMap.putIfAbsent(config, mod);
-            if (prev != null) throw new RuntimeException(String.format("Non-unique Mixin config name %s used by the mods %s and %s", config, prev.getMetadata().getId(), mod.getMetadata().getId()));
-
-            try {
-               Mixins.addConfiguration(config);
-            } catch (Throwable t) {
-               throw new RuntimeException(String.format("Error creating Mixin config %s for mod %s", config, mod.getMetadata().getId()), t);
-            }
+            claim(configs, config, mod.getMetadata().getId());
          }
       }
 
+      // Validate every owner before registering even the legacy programmatic configuration.
+      registerModloaderMixin(Launch.knotLoader.getClassLoader());
+      configs.remove(Constants.MOD_ID);
+      configs.forEach((config, owner) -> {
+         try {
+            Mixins.addConfiguration(config);
+         } catch (Throwable t) {
+            throw new RuntimeException("Error creating Mixin config " + config + " for mod " + owner, t);
+         }
+      });
       finishMixinBootstrapping();
+   }
+
+   private static void claim(Map<String, String> owners, String config, String id) {
+      String previous = owners.putIfAbsent(config, id);
+      if (previous != null) throw new IllegalArgumentException("Non-unique Mixin config " + config
+              + " used by " + previous + " and " + id);
    }
 
    static void registerModloaderMixin(ClassLoader classLoader) {

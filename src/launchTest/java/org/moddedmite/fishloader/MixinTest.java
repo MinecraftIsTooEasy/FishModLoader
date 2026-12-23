@@ -1,0 +1,64 @@
+package org.moddedmite.fishloader;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.nio.file.Files;
+import java.util.HashMap;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.moddedmite.fishloader.GameProcess.*;
+
+class MixinTest {
+    @Test
+    void client() throws Exception {
+        verify("client", "client", "auto", false, "", true, false);
+    }
+
+    @Test
+    void server() throws Exception {
+        // Request both features to prove they cannot activate on a server.
+        verify("server", "server", "auto", true, "", false, false);
+    }
+
+    @Test
+    void terrain() throws Exception {
+        verify("terrain", "client", "auto", true, "", true, true);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "opengl, opengl, '', true, false",
+            "vulkan, vulkan, '', true, true",
+            "noVideo, auto, fish-video, false, true",
+            "noTerrain, vulkan, fish-terrain, true, false",
+            "classic, auto, 'fish-video,fish-terrain', false, false"
+    })
+    void clientModules(String variant, String renderer, String disabled, boolean video, boolean terrain) throws Exception {
+        verify(variant, "client", renderer, true, disabled, video, terrain);
+    }
+
+    private void verify(String variant, String side, String renderer, boolean budget, String disabled,
+                        boolean video, boolean terrain) throws Exception {
+        var report = BUILD.resolve("reports/mixins/" + variant + ".tsv");
+        Files.deleteIfExists(report);
+        var properties = new HashMap<String, Object>();
+        properties.put("minecraft.path", GAME);
+        properties.put("mixin.debug.countInjections", true);
+        properties.put("probe.expectVideo", video);
+        properties.put("probe.expectTerrain", terrain);
+        properties.put("probe.report", report);
+        properties.put("fish.vulkan.terrainBudget", budget);
+        properties.put("fish.renderer", renderer);
+        properties.put("fabric.debug.disableModIds", disabled);
+        var dir = BUILD.resolve("smoke/mixins").resolve(variant);
+        if (side.equals("client") && !video) {
+            Files.createDirectories(dir.resolve("config"));
+            Files.writeString(dir.resolve("config/fish-video.json"), "{\"fpsLimit\":144}");
+            properties.put("probe.expectCap", 144);
+        }
+        run(dir, classpath(side), properties, "smoke.MixinProbe", side);
+        assertTrue(Files.isRegularFile(report), "Missing Mixin report " + report);
+    }
+}

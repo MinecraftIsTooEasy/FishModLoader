@@ -25,6 +25,7 @@ import net.xiaoyu233.fml.util.Constants;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.spongepowered.asm.mixin.MixinEnvironment;
+import org.moddedmite.fishloader.builtin.BuiltinPlan;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -119,14 +120,14 @@ public final class FishLoader {
       }
 
       entrypoints.setupLanguageAdapters(mods.all(), Launch.knotLoader.getClassLoader());
-      for (ModContainerImpl mod : mods.all()) {
+      for (ModContainerImpl mod : mods.registrationOrder()) {
          entrypoints.register(mod);
          mods.registerForLogin(mod);
       }
    }
 
    public static void initModMixin() {
-      MixinBootstrapper.initialize(mods.all(), getEnvironmentType());
+      MixinBootstrapper.initialize(mods.registrationOrder(), getEnvironmentType());
    }
 
    public static boolean hasEntrypoints(String key) {
@@ -214,7 +215,9 @@ public final class FishLoader {
 
       var discovery = new ModDiscovery(CONFIG_DIR.toPath(), MOD_DIR.toPath(),
               Path.of(Launch.minecraftHome, Constants.CACHE_DIR, "nestedMods"), IS_DEVELOPMENT, getEnvironmentType());
-      mods = new ModRegistry(discovery.resolve(Launch.knotLoader, Launch.arguments, getBuiltinMods()));
+      var platform = BuiltinMods.create(gameJarPath);
+      var plan = BuiltinPlan.load(getEnvironmentType(), platform);
+      mods = new ModRegistry(discovery.resolve(Launch.knotLoader, Launch.arguments, platform, plan), plan);
       if (!isServer) ModResourceManager.initialize(mods.all());
       MixinBootstrapper.prepare();
       StartupProfiler.mark("registryAndMixinBootstrap");
@@ -229,6 +232,6 @@ public final class FishLoader {
    }
 
    public static List<ModCandidate.BuiltinMod> getBuiltinMods() {
-      return BuiltinMods.create(gameJarPath);
+      return mods.builtins(BuiltinMods.create(gameJarPath));
    }
 }

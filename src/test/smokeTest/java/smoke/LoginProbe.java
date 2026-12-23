@@ -1,8 +1,5 @@
 package smoke;
 
-import net.fabricmc.loader.api.Version;
-import net.fabricmc.loader.api.VersionParsingException;
-import net.fabricmc.loader.api.metadata.ModEnvironment;
 import net.minecraft.CryptManager;
 import net.minecraft.Packet2ClientProtocol;
 import net.xiaoyu233.fml.FishLoader;
@@ -19,11 +16,11 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 final class LoginProbe {
     static void verify() throws Exception {
         checkRoundTrip();
-        checkMatching();
         checkInvalidPackets();
     }
 
@@ -45,6 +42,30 @@ final class LoginProbe {
         }
     }
 
+    // Keep the old peer's order, spelling and fields independent of both registry views.
+    private static String expectedWireMods() {
+        boolean ric = Boolean.getBoolean("probe.ric");
+        String external = ric ? "rusted_iron_core" : "fishloader_lifecycle_probe";
+        var expectedIds = Set.of("fishloader", external, "java", "minecraft", "mite");
+        var actualIds = FishLoader.getModsMapForLoginCheck().keySet();
+        if (!actualIds.equals(expectedIds)) throw new AssertionError("Unexpected login check IDs " + actualIds);
+
+        var loader = entry("fishmodloader", FishLoader.VERSION);
+        var java = entry("java", Integer.toString(Runtime.version().feature()));
+        var minecraft = entry("minecraft", "1.6.4-mite");
+        var mite = entry("mite", "196");
+        var mods = ric
+                ? List.of(loader, java, minecraft, mite, entry(external, FishLoader.getModContainer(external)
+                        .orElseThrow().getMetadata().getVersion().getFriendlyString()))
+                : List.of(loader, entry(external, "1.0.0"), java, minecraft, mite);
+        return "[" + String.join(",", mods) + "]";
+    }
+
+    private static String entry(String id, String version) {
+        return """
+                {"modId":"%s","version":"%s","env":"UNIVERSAL"}""".formatted(id, version);
+    }
+
     private static void checkRoundTrip() throws Exception {
         var outbound = new Packet2ClientProtocol(78, "Player", "localhost", 25565);
         var protocol = (FMLClientProtocol) outbound;
@@ -54,10 +75,10 @@ final class LoginProbe {
         protocol.getSignatures().add("附加标记");
         var bytes = new ByteArrayOutputStream();
         outbound.writePacketData(new DataOutputStream(bytes));
-        String local = FishLoader.getModsJson().toString();
-        String wire = local.replace("\"modId\":\"fishloader\"", "\"modId\":\"fishmodloader\"");
-        if (wire.equals(local) || local.contains("\"modId\":\"fishmodloader\"")) {
-            throw new AssertionError("Expected only the canonical loader ID in the registry");
+        String wire = expectedWireMods();
+        String local = wire.replace("\"fishmodloader\"", "\"fishloader\"");
+        if (!FishLoader.getModsJson().toString().equals(local)) {
+            throw new AssertionError("Unexpected local login list " + FishLoader.getModsJson());
         }
         var expected = legacyPacket(wire, "FishModLoader", "附加标记");
         if (!Arrays.equals(bytes.toByteArray(), expected)) {
@@ -73,10 +94,18 @@ final class LoginProbe {
                 || !RemoteModInfo.writeToJson(decoded.getModInfos()).toString().equals(wire)) {
             throw new AssertionError("Incorrect login round trip");
         }
-        for (int attempt = 0; attempt < 2; attempt++) {
-            if (LoginModCheck.check(decoded, true).isPresent()) {
+        for (boolean allowClientMods : List.of(true, false)) {
+            if (LoginModCheck.check(decoded, allowClientMods).isPresent()) {
                 throw new AssertionError("Matching clients must pass independent login checks");
             }
+        }
+
+        String withClient = wire.substring(0, wire.length() - 1) + """
+                ,{"modId":"client_only","version":"1.0.0","env":"CLIENT"}]""";
+        read(inbound, legacyPacket(withClient, "FishModLoader"));
+        if (LoginModCheck.check(decoded, true).isPresent()
+                || !LoginModCheck.check(decoded, false).orElseThrow().equals("服务端不允许添加客户端模组 client_only")) {
+            throw new AssertionError("Incorrect client-only login policy");
         }
 
         read(inbound, legacyPacket(local, "FishModLoader"));
@@ -94,38 +123,6 @@ final class LoginProbe {
         read(inbound, legacyPacket(legacy, "other"));
         if (LoginModCheck.check(decoded, false).isPresent()) {
             throw new AssertionError("Other protocols must retain their original handling");
-        }
-    }
-
-    private static void checkMatching() throws VersionParsingException {
-        var version = Version.parse("2.0.0");
-        var common = new RemoteModInfo(ModEnvironment.UNIVERSAL, version, "common");
-        var serverOnly = new RemoteModInfo(ModEnvironment.SERVER, version, "server");
-        var clientOnly = new RemoteModInfo(ModEnvironment.CLIENT, version, "client");
-        var extra = new RemoteModInfo(ModEnvironment.UNIVERSAL, version, "extra");
-        var server = List.of(common, serverOnly);
-        var client = List.of(common, clientOnly);
-        if (!LoginModCheck.compare(server, client, true).isEmpty()
-                || !LoginModCheck.compare(List.of(common, clientOnly), List.of(common), false).isEmpty()) {
-            throw new AssertionError("Side-specific mods must not be required on the other side");
-        }
-        var denied = LoginModCheck.compare(server, client, false);
-        if (denied.size() != 1 || !denied.getFirst().contains("客户端模组 client")) {
-            throw new AssertionError("Incorrect client-only policy " + denied);
-        }
-        var differences = LoginModCheck.compare(server, List.of(extra), true);
-        if (differences.size() != 2 || !differences.getFirst().contains("额外安装了模组 extra")
-                || !differences.getLast().contains("缺少模组 common 2.0.0")) {
-            throw new AssertionError("Incorrect extra/missing mods " + differences);
-        }
-        var missing = LoginModCheck.compare(List.of(extra, common), List.of(), false);
-        if (!missing.equals(List.of("客户端缺少模组 common 2.0.0", "客户端缺少模组 extra 2.0.0"))) {
-            throw new AssertionError("Missing mods should be sorted by ID " + missing);
-        }
-        var newer = new RemoteModInfo(ModEnvironment.UNIVERSAL, Version.parse("2.1.0"), "common");
-        var mismatch = LoginModCheck.compare(server, List.of(newer), false);
-        if (!mismatch.equals(List.of("客户端模组 common 版本过高，需要 2.0.0，当前为 2.1.0"))) {
-            throw new AssertionError("Incorrect version diagnostic " + mismatch);
         }
     }
 

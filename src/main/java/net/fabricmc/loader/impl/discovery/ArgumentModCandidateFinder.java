@@ -22,6 +22,7 @@ import net.fabricmc.loader.impl.util.SystemProperties;
 import net.fabricmc.loader.impl.util.log.Log;
 import net.fabricmc.loader.impl.util.log.LogCategory;
 import net.xiaoyu233.fml.relaunch.Launch;
+import org.moddedmite.fishloader.builtin.DiscoveryPolicy;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -55,14 +56,19 @@ public class ArgumentModCandidateFinder implements ModCandidateFinder {
 
 	@Override
 	public void findCandidates(ModCandidateConsumer out) {
-		String list = System.getProperty(SystemProperties.ADD_MODS);
-		if (list != null) addMods(list, "system property", out);
-
-		list = arguments.remove(Arguments.ADD_MODS);
-		if (list != null) addMods(list, "argument", out);
+		findCandidates(out, DiscoveryPolicy.load());
 	}
 
-	private void addMods(String list, String source, ModCandidateConsumer out) {
+	@Override
+	public void findCandidates(ModCandidateConsumer out, DiscoveryPolicy policy) {
+		String list = System.getProperty(SystemProperties.ADD_MODS);
+		if (list != null) addMods(list, "system property", out, policy);
+
+		list = arguments.remove(Arguments.ADD_MODS);
+		if (list != null) addMods(list, "argument", out, policy);
+	}
+
+	private void addMods(String list, String source, ModCandidateConsumer out, DiscoveryPolicy policy) {
 		for (String pathStr : list.split(File.pathSeparator)) {
 			if (pathStr.isEmpty()) continue;
 
@@ -82,18 +88,18 @@ public class ArgumentModCandidateFinder implements ModCandidateFinder {
 						line = line.trim();
 						if (line.isEmpty()) continue;
 
-						addMod(line, fileSource, out);
+						addMod(line, fileSource, out, policy);
 					}
 				} catch (IOException e) {
 					throw new RuntimeException(String.format("Error reading %s provided mod list file %s", source, path), e);
 				}
 			} else {
-				addMod(pathStr, source, out);
+				addMod(pathStr, source, out, policy);
 			}
 		}
 	}
 
-	private void addMod(String pathStr, String source, ModCandidateConsumer out) {
+	private void addMod(String pathStr, String source, ModCandidateConsumer out, DiscoveryPolicy policy) {
 		Path path = LoaderUtil.normalizePath(Paths.get(pathStr));
 
 		if (!Files.exists(path)) { // missing
@@ -104,8 +110,11 @@ public class ArgumentModCandidateFinder implements ModCandidateFinder {
 				return;
 			}
 
-			if (ModMetadataFiles.NAMES.stream().anyMatch(name -> Files.exists(path.resolve(name)))) { // extracted mod
+			if (policy.names().stream().anyMatch(name -> Files.exists(path.resolve(name)))) { // extracted mod
 				out.accept(path, requiresRemap);
+			} else if (policy.knownNames().stream().anyMatch(name -> Files.exists(path.resolve(name)))) {
+				// A disabled extracted mod still owns its private jars.
+				return;
 			} else { // dir containing jars
 				try {
 					List<String> skipped = new ArrayList<>();

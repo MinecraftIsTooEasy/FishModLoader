@@ -272,128 +272,10 @@ tasks.register('testLwjgl3Window', JavaExec) {
     if (platform == 'macos') jvmArgs '-XstartOnFirstThread'
 }
 
-['client', 'server'].each { side ->
-    tasks.register("smoke${side.capitalize()}", JavaExec) {
-        group = 'verification'
-        dependsOn shadowJar, smokeTestClasses
-        def ric = project.hasProperty('ricJar')
-        def preload = providers.gradleProperty('ricPreload').getOrElse('true').toBoolean()
-        def scenario = ric ? (preload ? 'ric' : 'ric-lazy') : 'loader'
-        workingDir = layout.buildDirectory.dir("smoke/${scenario}/${side}").get().asFile
-        classpath = files(sourceSets.smokeTest.output, side == 'client' ? clientFiles : serverFiles)
-        mainClass = 'net.xiaoyu233.fml.relaunch.DevLaunchInjector'
-        systemProperty 'java.awt.headless', 'true'
-        // Deliberately mix a relative property with the absolute classpath entry.
-        systemProperty 'minecraft.path', workingDir.toPath().relativize(runConfig.localJar.toPath()).toString()
-        systemProperty 'fml.dli.main', 'smoke.LaunchProbe'
-        systemProperty 'fml.dli.env', side
-        systemProperty 'fml.dli.config', file('src/test/smokeTest/launch.cfg').absolutePath
-        systemProperty 'probe.classes', sourceSets.main.output.classesDirs.singleFile.absolutePath
-        if (ric) {
-            systemProperty 'fabric.addMods', file(project.property('ricJar')).absolutePath
-            systemProperty 'probe.preload', preload
-        } else {
-            systemProperty 'fabric.addMods', file('src/test/smokeTest/lifecycle').absolutePath
-        }
-        args 'cli'
-        doFirst {
-            workingDir.mkdirs()
-            if (ric) {
-                def config = new File(workingDir, 'config/RustedIronCore.json')
-                config.parentFile.mkdirs()
-                config.text = groovy.json.JsonOutput.toJson([config_version: 1, PreLoadGameObjects: [value: preload]])
-            }
-        }
-    }
-}
-
-tasks.register('smokeJarServer', JavaExec) {
-    group = 'verification'
-    dependsOn shadowJar, smokeTestClasses
-    workingDir = layout.buildDirectory.dir('smoke/standalone').get().asFile
-    classpath = files(shadowJar.archiveFile)
-    mainClass = 'net.xiaoyu233.fml.relaunch.server.JarMain'
-    def probe = new File(workingDir, 'mods/probe')
-    def marker = new File(workingDir, 'preLaunch.json')
-    def gameJar = runConfig.localJar
-    def probeClasses = sourceSets.smokeTest.output.classesDirs.singleFile
-    def metadata = file('src/test/smokeTest/server/fml.mod.json')
-    systemProperty 'java.awt.headless', 'true'
-    systemProperty 'probe.server.marker', marker.absolutePath
-    systemProperty 'fabric.addMods', probe.absolutePath
-    doFirst {
-        marker.delete()
-        copy {
-            from gameJar
-            into workingDir
-        }
-        copy {
-            from probeClasses
-            from metadata
-            into probe
-        }
-    }
-    doLast {
-        if (!marker.isFile()) throw new GradleException('Standalone server did not run the preLaunch probe')
-        logger.lifecycle("Standalone server probe passed ${marker.text}")
-    }
-}
-
-tasks.register('smokeStorage', JavaExec) {
-    group = 'verification'
-    dependsOn shadowJar, smokeTestClasses
-    workingDir = layout.buildDirectory.dir('smoke/storage').get().asFile
-    classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output)
-    mainClass = 'smoke.StorageProbe'
-    systemProperty 'java.awt.headless', 'true'
-    doFirst { workingDir.mkdirs() }
-}
-
-tasks.register('smokeDiscovery', JavaExec) {
-    group = 'verification'
-    dependsOn shadowJar, smokeTestClasses
-    workingDir = layout.buildDirectory.dir('smoke/discovery').get().asFile
-    classpath = files(shadowJar.archiveFile, sourceSets.smokeTest.output, runConfig.localJar)
-    mainClass = 'net.xiaoyu233.fml.DiscoveryProbe'
-    systemProperty 'java.awt.headless', 'true'
-    systemProperty 'minecraft.path', runConfig.localJar.absolutePath
-    doFirst { workingDir.mkdirs() }
-}
-
-// Keep the deliberately failed startup and early game initialization in their own JVM.
-tasks.register('smokeRegistration', JavaExec) {
-    group = 'verification'
-    dependsOn shadowJar, smokeTestClasses
-    workingDir = layout.buildDirectory.dir('smoke/registration').get().asFile
-    def probe = new File(workingDir, 'probe')
-    def classes = sourceSets.smokeTest.output.classesDirs.singleFile
-    def metadata = file('src/test/smokeTest/registration')
-    classpath = files(shadowJar.archiveFile, probe, sourceSets.smokeTest.output, runConfig.localJar, launchLibraries)
-    onlyIf { project.hasProperty('ricJar') }
-    mainClass = 'smoke.RegistrationLauncher'
-    systemProperty 'java.awt.headless', 'true'
-    systemProperty 'minecraft.path', runConfig.localJar.absolutePath
-    systemProperty 'fabric.addMods', files(probe, 'src/test/smokeTest/lifecycle', project.findProperty('ricJar')).asPath
-    doFirst {
-        copy {
-            from(classes) { include 'smoke/RegistrationSmoke*.class' }
-            from metadata
-            into probe
-        }
-    }
-}
-
-tasks.register('smokeResources', JavaExec) {
-    group = 'verification'
-    dependsOn shadowJar, smokeTestClasses
-    workingDir = layout.buildDirectory.dir('smoke/resources').get().asFile
-    classpath = files(sourceSets.smokeTest.output, clientFiles)
-    mainClass = 'smoke.ResourceProbe'
-    systemProperty 'java.awt.headless', 'true'
-    systemProperty 'minecraft.path', runConfig.localJar.absolutePath
-    systemProperty 'fabric.addMods', files('src/test/smokeTest/resourcesMod', 'src/test/smokeTest/resourcesOverride').asPath
-    doFirst { workingDir.mkdirs() }
-}
+// The test worker must never be on the game's classpath.
+ext.probeClasspaths = [client: files(sourceSets.smokeTest.output, clientFiles),
+                       server: files(sourceSets.smokeTest.output, serverFiles)]
+apply from: 'gradle/testing.gradle'
 
 // Time the packaged loader in fresh JVMs, keeping game data and caches out of run/.
 tasks.register('benchmarkStartup', JavaExec) {
@@ -463,34 +345,6 @@ tasks.register('smokeJavaCompatibility', JavaExec) {
         def home = providers.gradleProperty("java${version}Home").orElse(providers.environmentVariable("JAVA${version}_HOME"))
         if (home.present) args version.toString(), file(home.get()).absolutePath
     }
-}
-
-def mixinChecks = ['client', 'server', 'terrain'].collect { variant ->
-    def side = variant == 'terrain' ? 'client' : variant
-    tasks.register("smokeMixin${variant.capitalize()}", JavaExec) {
-        group = 'verification'
-        dependsOn shadowJar, smokeTestClasses
-        workingDir = layout.buildDirectory.dir("smoke/mixins/${variant}").get().asFile
-        classpath = files(sourceSets.smokeTest.output, side == 'client' ? clientFiles : serverFiles)
-        mainClass = 'smoke.MixinProbe'
-        if (variant == 'terrain' || side == 'server') {
-            systemProperty 'fish.vulkan.terrainBudget', 'true'
-            systemProperty 'fish.renderer', 'auto'
-        }
-        systemProperty 'probe.expectTerrain', variant == 'terrain'
-        systemProperty 'java.awt.headless', 'true'
-        systemProperty 'minecraft.path', runConfig.localJar.absolutePath
-        systemProperty 'mixin.debug.countInjections', 'true'
-        systemProperty 'probe.report', layout.buildDirectory.file("reports/mixins/${variant}.tsv").get().asFile.absolutePath
-        args side
-        doFirst { workingDir.mkdirs() }
-    }
-}
-
-tasks.register('checkMixins') {
-    group = 'verification'
-    description = 'Verify every declared built-in Mixin target on client and server.'
-    dependsOn mixinChecks
 }
 
 // Validation requires a Vulkan loader with the Khronos layer installed. Never enable it in benchmarks.

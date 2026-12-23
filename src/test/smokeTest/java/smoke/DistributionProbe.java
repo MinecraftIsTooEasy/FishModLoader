@@ -51,7 +51,9 @@ public final class DistributionProbe {
                         .replaceFirst("^meta-inf/versions/[0-9]+/", "");
                 if (!seen.add(name) || FORBIDDEN.matcher(path).find()
                         || path.startsWith("net/minecraft/") || path.startsWith("assets/minecraft/")
-                        || path.startsWith("smoke/") || path.endsWith(".jar") || path.endsWith(".zip")
+                        || path.startsWith("smoke/") || path.startsWith("org/moddedmite/fishloader/smoke/")
+                        || path.startsWith("org/junit/") || path.startsWith("org/opentest4j/")
+                        || path.startsWith("org/apiguardian/") || path.endsWith(".jar") || path.endsWith(".zip")
                         || (path.endsWith(".class") && !path.contains("/"))) {
                     throw new IOException("Unexpected distribution entry: " + name);
                 }

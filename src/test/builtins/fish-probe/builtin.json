@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "fish-probe",
+  "kind": "mod",
+  "required": false,
+  "environment": "*",
+  "depends": {"fishloader": ">=4", "java": ">=25"},
+  "mixins": ["fish.probe.mixins.json"],
+  "entrypoints": {
+    "preLaunch": ["org.moddedmite.fishloader.builtin.probe.game.Probe"],
+    "main": ["org.moddedmite.fishloader.builtin.probe.game.Probe"],
+    "client": ["org.moddedmite.fishloader.builtin.probe.game.Probe"],
+    "server": ["org.moddedmite.fishloader.builtin.probe.game.Probe"]
+  }
+}

@@ -13,6 +13,7 @@ import net.fabricmc.loader.impl.metadata.VersionOverrides;
 import net.fabricmc.loader.impl.util.Arguments;
 import net.xiaoyu233.fml.classloading.KnotClassLoaderInterface;
 import net.xiaoyu233.fml.relaunch.StartupProfiler;
+import org.moddedmite.fishloader.builtin.BuiltinPlan;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -24,8 +25,14 @@ import java.util.Set;
 record ModDiscovery(Path configDir, Path modDir, Path nestedDir, boolean development, EnvType environment) {
    List<ModCandidate> resolve(KnotClassLoaderInterface loader, Arguments arguments, List<ModCandidate.BuiltinMod> builtins)
            throws ModResolutionException {
+      return resolve(loader, arguments, builtins, BuiltinPlan.load(environment, builtins));
+   }
+
+   List<ModCandidate> resolve(KnotClassLoaderInterface loader, Arguments arguments, List<ModCandidate.BuiltinMod> builtins,
+                              BuiltinPlan plan) throws ModResolutionException {
+      plan.gamePackages().forEach(loader::whitelistClassPrefix);
       ModDiscoverer discoverer = new ModDiscoverer(new VersionOverrides(), new DependencyOverrides(configDir),
-              environment, development, builtins);
+              environment, development, builtins, plan);
       discoverer.addCandidateFinder(new ClasspathModCandidateFinder(development, loader));
       discoverer.addCandidateFinder(new DirectoryModCandidateFinder(modDir, development));
       discoverer.addCandidateFinder(new ArgumentModCandidateFinder(development, arguments));
@@ -34,6 +41,11 @@ record ModDiscovery(Path configDir, Path modDir, Path nestedDir, boolean develop
       List<ModCandidate> candidates = discoverer.discoverMods(disabled);
       StartupProfiler.mark("modDiscovery");
       List<ModCandidate> resolved = ModResolver.resolve(candidates, environment, disabled);
+      for (String id : plan.activeIds()) {
+         if (resolved.stream().noneMatch(mod -> mod.isBuiltin() && mod.getId().equals(id))) {
+            throw new ModResolutionException("Missing active builtin " + id + "/builtin.json after dependency resolution");
+         }
+      }
       StartupProfiler.mark("dependencyResolution");
       for (ModCandidate candidate : resolved) {
          if (candidate.hasPath() || candidate.isBuiltin()) continue;

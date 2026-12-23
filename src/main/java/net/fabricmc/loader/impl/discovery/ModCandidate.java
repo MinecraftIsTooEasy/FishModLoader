@@ -72,8 +72,16 @@ public class ModCandidate implements DomainObject.Mod {
 		LoaderModMetadata metadata = new BuiltinMetadataWrapper(mod.metadata);
 		versionOverrides.apply(metadata);
 		depOverrides.apply(metadata);
+		if (!metadata.getVersion().getFriendlyString().equals(mod.metadata.getVersion().getFriendlyString())
+				|| !hardDependencies(metadata.getDependencies()).equals(hardDependencies(mod.metadata.getDependencies()))) {
+			throw new IllegalArgumentException("Cannot override locked version or hard dependencies of builtin " + metadata.getId());
+		}
 
 		return new ModCandidate(mod.paths, null, -1, metadata, false, Collections.emptyList());
+	}
+
+	private static List<ModDependency> hardDependencies(Collection<ModDependency> dependencies) {
+		return dependencies.stream().filter(dep -> !dep.getKind().isSoft()).toList();
 	}
 
 	static ModCandidate createPlain(List<Path> paths, LoaderModMetadata metadata, boolean requiresRemap, Collection<ModCandidate> nestedMods) {

@@ -38,6 +38,13 @@ public final class BuiltinModMetadata extends AbstractModMetadata {
 	private final NavigableMap<Integer, String> icons;
 	private final Collection<ModDependency> dependencies;
 	private final String accesswidener;
+	private final List<String> mixins;
+	private final Map<String, List<EntrypointMetadata>> entrypoints;
+
+	private record Entrypoint(String value) implements EntrypointMetadata {
+		@Override public String getValue() { return value; }
+		@Override public String getAdapter() { return "default"; }
+	}
 
 	private BuiltinModMetadata(String id, Collection<String> provides, Version version,
                                ModEnvironment environment,
@@ -46,7 +53,8 @@ public final class BuiltinModMetadata extends AbstractModMetadata {
                                ContactInformation contact,
                                Collection<String> license,
                                NavigableMap<Integer, String> icons,
-                               Collection<ModDependency> dependencies, String accesswidener) {
+                               Collection<ModDependency> dependencies, String accesswidener,
+                               List<String> mixins, Map<String, List<EntrypointMetadata>> entrypoints) {
 		this.id = id;
 		this.provides = List.copyOf(provides);
 		this.version = version;
@@ -58,9 +66,16 @@ public final class BuiltinModMetadata extends AbstractModMetadata {
 		this.contact = contact;
 		this.license = Collections.unmodifiableCollection(license);
 		this.icons = icons;
-		this.dependencies = Collections.unmodifiableCollection(dependencies);
-        this.accesswidener = accesswidener;
-    }
+		this.dependencies = List.copyOf(dependencies);
+		this.accesswidener = accesswidener;
+		this.mixins = List.copyOf(mixins);
+		var entries = new LinkedHashMap<String, List<EntrypointMetadata>>();
+		entrypoints.forEach((key, values) -> entries.put(key, List.copyOf(values)));
+		this.entrypoints = Collections.unmodifiableMap(entries);
+	}
+
+	public List<String> getMixinConfigs() { return mixins; }
+	public Map<String, List<EntrypointMetadata>> getEntrypoints() { return entrypoints; }
 
 	@Override
 	public String getType() {
@@ -166,6 +181,8 @@ public final class BuiltinModMetadata extends AbstractModMetadata {
 		private String description = "";
 		private ContactInformation contact = ContactInformation.EMPTY;
 		private String accesswidener;
+		private final List<String> mixins = new ArrayList<>();
+		private final Map<String, List<EntrypointMetadata>> entrypoints = new LinkedHashMap<>();
 
 		public Builder(String id, String version) {
 			this.name = this.id = id;
@@ -248,8 +265,18 @@ public final class BuiltinModMetadata extends AbstractModMetadata {
 			return this;
 		}
 
+		public Builder addMixinConfig(String config) {
+			mixins.add(config);
+			return this;
+		}
+
+		public Builder addEntrypoint(String key, String className) {
+			entrypoints.computeIfAbsent(key, ignored -> new ArrayList<>()).add(new Entrypoint(className));
+			return this;
+		}
+
 		public BuiltinModMetadata build() {
-			return new BuiltinModMetadata(id, provides, version, environment, name, description, authors, contributors, contact, license, icons, dependencies, accesswidener);
+			return new BuiltinModMetadata(id, provides, version, environment, name, description, authors, contributors, contact, license, icons, dependencies, accesswidener, mixins, entrypoints);
 		}
 	}
 }

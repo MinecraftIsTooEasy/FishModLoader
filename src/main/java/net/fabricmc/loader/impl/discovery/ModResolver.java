@@ -105,6 +105,16 @@ public class ModResolver {
 			preselectMod(mod, allModsSorted, modsById, selectedMods, uniqueSelectedMods);
 		}
 
+		// The SAT solver skips dependencies between two already selected candidates.
+		for (ModCandidate mod : preselectedMods) {
+			for (ModDependency dep : mod.getDependencies()) {
+				ModCandidate target = selectedMods.get(dep.getModId());
+				if (target != null && !dep.getKind().isSoft() && dep.matches(target.getVersion()) != dep.getKind().isPositive()) {
+					throw new ModResolutionException("Builtin %s requires %s, incompatible with %s", mod, dep, target);
+				}
+			}
+		}
+
 		// solve
 
 		ModSolver.Result result;

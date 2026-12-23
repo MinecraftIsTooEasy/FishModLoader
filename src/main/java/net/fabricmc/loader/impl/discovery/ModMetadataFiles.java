@@ -7,21 +7,17 @@ import java.util.zip.ZipInputStream;
 
 /** One priority order for classpath entries, directories, root JARs and nested JARs. */
 final class ModMetadataFiles {
-	static final String PRIMARY = "fish.mod.json";
-	static final String LEGACY = "fml.mod.json";
-	static final List<String> NAMES = List.of(PRIMARY, LEGACY, "fabric.mod.json");
-
 	private ModMetadataFiles() {}
 
 	record Nested(String name, byte[] bytes) {}
 
 	// ZIP entry order is arbitrary. Defer parsing (and warning) until the winner is known.
-	static Nested findNested(ZipInputStream zip) throws IOException {
+	static Nested findNested(ZipInputStream zip, List<String> names) throws IOException {
 		Nested best = null;
-		int priority = NAMES.size();
+		int priority = names.size();
 		ZipEntry entry;
 		while ((entry = zip.getNextEntry()) != null) {
-			int index = NAMES.indexOf(entry.getName());
+			int index = names.indexOf(entry.getName());
 			if (index < 0 || index >= priority) continue;
 			best = new Nested(entry.getName(), zip.readAllBytes());
 			if (index == 0) break;

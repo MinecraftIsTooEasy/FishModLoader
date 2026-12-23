@@ -1,6 +1,7 @@
 package videoprobe;
 
 import net.minecraft.*;
+import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.config.LoaderConfig;
 import net.xiaoyu233.fml.config.VideoOption;
 import net.xiaoyu233.fml.video.VideoScreen;
@@ -99,6 +100,9 @@ public final class VideoProbe {
         if (++frames % 6 != 0) return;
         boolean vulkan = Boolean.getBoolean("probe.expectVulkan");
         boolean fallback = Boolean.getBoolean("probe.expectFallback");
+        if (!FishLoader.hasMod("fish-video") || FishLoader.hasMod("fish-terrain") != (vulkan || fallback)) {
+            throw new AssertionError("Unexpected client modules for saved renderer and terrain budget");
+        }
         int initialCap = vulkan || fallback ? 144 : 120;
         switch (frames / 6) {
             case 1 -> {

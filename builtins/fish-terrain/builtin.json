@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "fish-terrain",
+  "kind": "mod",
+  "required": false,
+  "environment": "client",
+  "condition": "terrainBudgetRequested",
+  "depends": {"fishloader": "*"},
+  "mixins": ["fish.terrain.mixins.json"],
+  "entrypoints": {}
+}
