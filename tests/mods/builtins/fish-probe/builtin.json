@@ -4,7 +4,7 @@
   "kind": "mod",
   "required": false,
   "environment": "*",
-  "depends": {"fishloader": ">=4", "java": ">=25"},
+  "depends": {"fishloader": ">=4", "java": ">=25", "fish-probe-support": "*"},
   "settings": [
     {"key": "Probe.enabled", "default": true, "comment": "Fixture setting"}
   ],

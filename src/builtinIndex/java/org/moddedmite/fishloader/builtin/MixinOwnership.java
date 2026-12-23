@@ -16,6 +16,10 @@ import java.util.TreeSet;
 final class MixinOwnership {
     private final Map<String, String> owners = new HashMap<>();
 
+    boolean isMixin(String name) {
+        return owners.containsKey(name);
+    }
+
     void verify(String id, Path classes, Path resources, List<String> configs) throws IOException {
         var unclaimed = new TreeSet<String>();
         if (Files.isDirectory(classes)) {

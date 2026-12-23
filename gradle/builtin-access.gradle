@@ -13,6 +13,9 @@ def shared = tasks.register('prepareBuiltinApi', Sync) {
             include "net/xiaoyu233/fml/config/${it}.class"
         }
     }
+}
+def mixinApi = tasks.register('prepareBuiltinMixinApi', Sync) {
+    into layout.buildDirectory.dir('builtin-mixin-api')
     from(project(':loader').sourceSets.main.output.classesDirs) {
         def mixin = 'org/spongepowered/asm/mixin/'
         ['Final', 'Intrinsic', 'Mixin', 'Overwrite', 'Shadow', 'Unique', 'Mutable', 'Pseudo',
@@ -87,7 +90,8 @@ allow 'fish-handshake', 'net.fabricmc.loader.metadata.LoaderModMetadata', '-'
 
 ext.configureBuiltinAccess = { Project mod, boolean fixture ->
     def inputs = mod.fishBuiltin
-    inputs.compileLibraries.from(shared, configurations.shaded, configurations.gameCompile, sourceSets.lwjgl3.output.classesDirs)
+    inputs.sharedApi.from(shared)
+    inputs.compileLibraries.from(mixinApi, configurations.shaded, configurations.gameCompile, sourceSets.lwjgl3.output.classesDirs)
     inputs.internalClasses.from(loaderCoreClasses)
     inputs.checker.from(checker)
     if (fixture && mod.name == 'fish-probe') {
@@ -98,6 +102,7 @@ ext.configureBuiltinAccess = { Project mod, boolean fixture ->
     inputs.grants.set(grants[mod.name] + ['net.fabricmc.loader.util.version.VersionParsingException#-'])
     // Module build scripts may add test dependencies, but cannot expand the production policy.
     inputs.grants.disallowChanges()
+    inputs.sharedApi.disallowChanges()
     inputs.compileLibraries.disallowChanges()
     inputs.internalClasses.disallowChanges()
     inputs.checker.disallowChanges()

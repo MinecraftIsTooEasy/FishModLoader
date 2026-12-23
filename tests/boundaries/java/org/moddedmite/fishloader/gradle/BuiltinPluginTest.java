@@ -23,7 +23,7 @@ class BuiltinPluginTest {
                 plugins { id 'org.moddedmite.fishloader.builtin' }
                 fishBuiltin {
                     modulesDirectory.set(layout.projectDirectory.dir('out'))
-                    compileLibraries.from(files(project.property('shared')))
+                    sharedApi.from(files(project.property('shared')))
                     internalClasses.from(files(project.property('parents').split(File.pathSeparator)))
                     checker.from(files(project.property('checkerJar')))
                     grants.set(project.property('policy').tokenize())
@@ -32,7 +32,7 @@ class BuiltinPluginTest {
         var dir = Files.createDirectories(root.resolve("src/main/java"));
         Files.writeString(dir.resolve("Consumer.java"), source);
         return GradleRunner.create().withProjectDir(root.toFile()).withPluginClasspath()
-                .withArguments("compileJava", "--offline", "--no-build-cache",
+                .withArguments(":compileJava", "--offline", "--no-build-cache",
                         "-Pshared=" + System.getProperty("builtin.shared"),
                         "-Pparents=" + System.getProperty("builtin.internal"),
                         "-PcheckerJar=" + System.getProperty("builtin.checker"),
@@ -40,9 +40,99 @@ class BuiltinPluginTest {
     }
 
     private void rejected(GradleRunner runner, String reason) {
+        rejected(runner, ":compileJava", reason);
+    }
+
+    private void rejected(GradleRunner runner, String task, String reason) {
         var result = runner.buildAndFail();
-        assertEquals(TaskOutcome.FAILED, result.task(":compileJava").getOutcome(), result.getOutput());
+        assertNotNull(result.task(task), result.getOutput());
+        assertEquals(TaskOutcome.FAILED, result.task(task).getOutcome(), result.getOutput());
         assertTrue(result.getOutput().contains(reason), result.getOutput());
+    }
+
+    private Path write(String path, String content) throws IOException {
+        Path file = root.resolve(path);
+        Files.createDirectories(file.getParent());
+        return Files.writeString(file, content);
+    }
+
+    private GradleRunner graph(String type) throws IOException {
+        var runner = project("fish-menu", "class Consumer { " + type + " value; }", """
+                subprojects {
+                    apply plugin: 'org.moddedmite.fishloader.builtin'
+                    fishBuiltin.modulesDirectory.set(rootProject.layout.projectDirectory.dir('out'))
+                    fishBuiltin.sharedApi.from(files(project.property('shared')))
+                }
+                allprojects { mod -> mod.fishBuiltin.connectApis(mod.file('builtin.json'), rootProject.childProjects) }
+                """);
+        write("settings.gradle", "rootProject.name = 'fish-menu'\ninclude 'fish-middle', 'fish-leaf'");
+        write("builtin.json", """
+                {"depends":{"fish-middle":"*", "java":">=25"}}
+                """);
+        write("fish-middle/builtin.json", """
+                {"depends":{"fish-leaf":"*"}}
+                """);
+        write("fish-leaf/builtin.json", "{}");
+        write("fish-middle/src/api/java/Export.java", """
+                package org.moddedmite.fishloader.builtin.middle.api;
+                public record Export(net.fabricmc.api.EnvType side) {}
+                """);
+        write("fish-middle/src/main/java/Hidden.java", """
+                package org.moddedmite.fishloader.builtin.middle.game;
+                public class Hidden {}
+                """);
+        write("fish-leaf/src/api/java/Leaf.java", """
+                package org.moddedmite.fishloader.builtin.leaf.api;
+                public interface Leaf {}
+                """);
+        return runner;
+    }
+
+    private static final String EXPORT = "org.moddedmite.fishloader.builtin.middle.api.Export";
+
+    @Test
+    void directApiOnlyAndRevokedEdge() throws IOException {
+        var runner = graph(EXPORT);
+        var result = runner.build();
+        assertEquals(TaskOutcome.SUCCESS, result.task(":fish-middle:compileApiJava").getOutcome());
+        assertNull(result.task(":fish-middle:compileJava"));
+        assertNull(result.task(":fish-leaf:compileApiJava"));
+        write("builtin.json", "{\"depends\":{}}");
+        rejected(runner, EXPORT);
+    }
+
+    @Test
+    void removingLastExportInvalidatesConsumer() throws IOException {
+        var runner = graph(EXPORT);
+        runner.build();
+        Files.delete(root.resolve("fish-middle/src/api/java/Export.java"));
+        rejected(runner, EXPORT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"org.moddedmite.fishloader.builtin.middle.game.Hidden",
+            "org.moddedmite.fishloader.builtin.leaf.api.Leaf"})
+    void implementationsAndTransitiveExportsAreInvisible(String type) throws IOException {
+        rejected(graph(type), type);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"org.moddedmite.fishloader.builtin.middle.game.Hidden",
+            "org.moddedmite.fishloader.builtin.leaf.api.Leaf", "org.spongepowered.asm.mixin.Mixin",
+            "net.xiaoyu233.fml.util.Constants", "net.minecraft.Block"})
+    void apiCannotExposeImplementationLibrariesOrOtherExports(String type) throws IOException {
+        var runner = graph(EXPORT);
+        write("fish-middle/src/api/java/Leak.java", "public interface Leak { java.util.List<" + type + "> values(); }");
+        rejected(runner, ":fish-middle:compileApiJava", type);
+    }
+
+    @Test
+    void apiClasspathCannotBeExpanded() throws IOException {
+        var runner = project("fish-menu", "class Consumer {}", """
+                dependencies { apiImplementation files(project.property('parents').split(File.pathSeparator)) }
+                """);
+        write("src/api/java/Export.java", "public interface Export {}");
+        rejected(runner, ":compileApiJava", "fish-menu cannot add compile dependencies");
     }
 
     @Test

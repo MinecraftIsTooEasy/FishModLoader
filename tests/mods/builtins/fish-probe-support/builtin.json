@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "fish-probe-support",
+  "kind": "mod",
+  "required": false,
+  "environment": "*",
+  "depends": {"fishloader": "*"},
+  "mixins": [],
+  "entrypoints": {}
+}

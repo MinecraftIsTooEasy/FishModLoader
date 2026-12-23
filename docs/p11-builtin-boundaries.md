@@ -1,6 +1,6 @@
 # P11 内置模块编译边界
 
-P11a 已抽出编译和测试约定。P11b 已限制正式模块与测试模块的生产源码对 Loader 的静态访问。P11c、P11d 的跨模块 API 导出、装配期字节码检查和握手清理仍在规划中。玩家安装方式、发布坐标、旧 Mod 二进制接口和启停规则保持原样。
+P11a 已抽出编译和测试约定。P11b 已限制正式模块与测试模块的生产源码对 Loader 的静态访问。P11c 已接入跨模块 API 导出和装配期字节码检查。下一步 P11d 清理握手模块对 Fabric 实现类型的依赖。玩家安装方式、发布坐标、旧 Mod 二进制接口和启停规则保持原样。
 
 ## P11a 使用方式
 
@@ -20,7 +20,7 @@ bash gradlew build checkLaunchClasspath checkReproducibility
 
 修改内置模块时可直接运行 `bash gradlew :builtins:fish-menu:compileJava`。运行 `bash gradlew checkBuiltinBoundaries` 可编译两套索引并执行 [TestKit 回归](../tests/boundaries/java/org/moddedmite/fishloader/gradle/BuiltinPluginTest.java)。根工程 `check` 已包含该任务。
 
-- [共享接口与授权清单](../gradle/builtin-access.gradle) 从各自的生产工程筛选 API、配置类型和 Mixin 注解及回调，放入 `build/builtin-api`。游戏、LWJGL3 桥和第三方编译库单独提供。模块的单元测试继续使用 P10 的独立测试类路径。
+- [共享接口与授权清单](../gradle/builtin-access.gradle) 从各自的生产工程筛选 Loader API 和配置类型，放入 `build/builtin-api`。Mixin 注解及回调单独放在 `build/builtin-mixin-api`，只给实现使用。游戏、LWJGL3 桥和第三方编译库单独提供。模块的单元测试继续使用 P10 的独立测试类路径。
 - `prepareBuiltinInternals` 将清单中该模块需要的类同步到 `build/modules/<id>/internal-api`。删掉授权后重新编译会移除旧文件。未提供的类型由 javac 报错。插件还会拒绝额外的生产编译依赖。
 - [FishAccess](../src/builtinChecker/java/org/moddedmite/fishloader/checker/BuiltinAccess.java) 在 javac 类型分析后按声明类、成员名和擦除后的参数类型检查引用。例如 `fish-menu` 可读取 `Constants.VERSION`，读取 `Constants.LOGIN_SIGNATURE` 会报出模块、字段和源码位置。检查器只放在编译器的插件搜索路径。
 - `#-` 标记仅用于解析类型签名的类。例如公开的 `net.fabricmc.loader.api.VersionParsingException` 继承了旧异常类。编译器可解析该父类，模块源码不能直接使用它。测试探针的黑板访问只在测试项目登记。
@@ -52,7 +52,7 @@ bash gradlew build checkLaunchClasspath checkReproducibility
 2. **模块内部**。main 可以使用自身实现、自己的旧类、游戏、编译用第三方库和所需的渲染桥。Loader 仓库内提供的 Mixin 注解、注入器、回调和 Accessor 类型按用途开放。`com.chocohead.mm.api.ClassTinkerers` 和 `EnumAdder` 限于 `fish-mite` 的枚举扩展路径。一个模块声明的 `legacyClasses` 只决定其旧类归属和加载器，不会自动导出给其他模块。
 3. **模块间接口**。`builtin.json` 的 `depends` 是唯一依赖声明。只有直接依赖的可执行模块允许提供接口，且仅提供显式导出的类型。平台 ID 不产生项目依赖。正式模块不能引用测试模块。禁止通过手写 `project(...)`、目录或聚合 Jar 扩大生产编译类路径。
 
-### 跨模块确有需要时
+## P11c 跨模块接口
 
 提供方可在 `src/api/java/org/moddedmite/fishloader/builtin/<name>/api/` 放置父加载器可用的接口与数据类型。包名沿用 [BuiltinModule](../src/main/java/org/moddedmite/fishloader/builtin/BuiltinModule.java) 的模块名转换，例如 `fish-config-ui` 对应 `config_ui`。没有该目录的模块没有导出。P11 只用测试样例验证这条路径，现有正式模块保持零导出。
 
@@ -64,14 +64,22 @@ bash gradlew build checkLaunchClasspath checkReproducibility
 
 API 单独编译，禁止引用游戏、Mixin、任何模块实现或另一个模块的 API。这样 A → B → C 不会将 C 暴露给 A，也不会因元数据循环先触发 Gradle 任务环。B 的 API 不能借返回值、泛型或继承泄漏实现。游戏侧实现留在 `.game`，按现有入口机制提供实例，暂不增加服务注册框架。
 
-Gradle 仅提取直接依赖 ID 用于接线。版本、未知依赖、环和禁用链沿用现有解析与排序诊断。API 与 main 的类目录分开传给归属检查，按同一模块合并核对。主 Jar、源码 Jar、解包启动和测试装配都应各包含一份对应输出。测试输出不得进入正式产物。
+Gradle 仅提取直接依赖 ID 用于接线。版本、未知依赖、环和禁用链沿用现有解析与排序诊断。API 与 main 的类目录分开传给归属检查，按同一模块合并核对。插件把 API 编译目录登记为 main 的附加输出，主 Jar 和解包启动沿用同一份文件，源码 Jar 收集两套源码。测试模块只能进入测试装配。
+
+示例中，[fish-probe-support](../tests/mods/builtins/fish-probe-support/builtin.json) 只导出一个 `Phase` 枚举。[fish-probe](../tests/mods/builtins/fish-probe/builtin.json) 声明直接依赖，在 Knot 入口中读取该枚举并验证其加载器与 `ModInitializer` 一致。下面三条命令分别验证编译和索引、手工构造的越界字节码、两端启停。
+
+```sh
+bash gradlew checkBuiltinBoundaries
+bash gradlew :test --tests BuiltinBoundariesTest
+bash gradlew launchTest --tests BuiltinLaunchTest.lifecycle
+```
 
 ## 如何执行检查
 
 - **编译前**，生成共享接口和按消费模块筛选的内部类目录，使用独立的同步输出，删除过期文件。生成输入来自父工程的编译输出，避免把包含 bootstrap 的根工程完整编译类路径再次加回去。核对实际 `JavaCompile.classpath` 与约定输入，防止后来追加实现目录。编译器直接拦住未声明访问、静态导入和可被内联的常量。
 - **编译中**，对必须保留的内部类，使用 JDK 编译器的 `Trees` 和 `TaskListener` 在类型分析完成后解析符号，按声明类型、成员名和签名核对权限。覆盖字段内联、静态导入、重载和方法引用。检查器放在独立的编译器插件路径，避免污染游戏类路径。用 `fish-menu` 验证读取 `Constants.VERSION` 成功、读取同类的 `LOGIN_SIGNATURE` 失败。
-- **编译后**，在构建工具中按实际 class 文件建立所有者表。检查类、字段和方法签名、注解、泛型、数组、方法句柄及 lambda 引用，复用 [MixinOwnership](../src/builtinIndex/java/org/moddedmite/fishloader/builtin/MixinOwnership.java) 的注解判定。即使类在允许的包内，也不得跨模块使用 Mixin 或 Accessor。扫描只读字节码，不初始化游戏类，不把普通字符串算作引用。
-- **装配时**，正式索引和测试索引分别校验。拒绝重复类、伪造包名、实现混入 API、未登记的内部访问和失效例外。按模块、调用类、目标类排序输出诊断，写明违反的规则及对应声明文件。提供 `checkBuiltinBoundaries`，接到 `check`，并让直接构建发布 Jar 时也执行生产检查。
+- **编译后**，[BuiltinBoundaries](../src/builtinIndex/java/org/moddedmite/fishloader/builtin/BuiltinBoundaries.java) 按实际 class 文件建立所有者表。复用项目锁定的 ASM 检查类、字段和方法签名、注解、泛型、数组、方法句柄及 lambda 引用，复用 [MixinOwnership](../src/builtinIndex/java/org/moddedmite/fishloader/builtin/MixinOwnership.java) 的注解判定。即使类在允许的包内，也不得跨模块使用 Mixin 或 Accessor。扫描只读字节码，不初始化游戏类，不把普通字符串算作引用。
+- **装配时**，正式索引和测试索引分别校验。拒绝重复类、伪造包名、实现混入 API 和未登记的内部访问。授权指向的类或成员已不存在时构建失败。是否仍有调用需结合源码判断，因为 javac 会内联常量。按模块、调用类、目标类排序输出诊断。`checkBuiltinBoundaries` 已接到 `check`，直接构建发布 Jar 时也执行正式索引检查。
 
 构建期限制覆盖静态依赖。反射、字符串拼接和运行时插桩仍遵循现有类加载规则。P11 不改 Knot 路由，不把编译限制当成运行时安全隔离。
 

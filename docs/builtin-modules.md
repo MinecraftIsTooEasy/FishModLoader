@@ -294,7 +294,7 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 
 ### P2 可执行内置 Mod
 
-[fish-probe](../tests/mods/builtins/fish-probe/builtin.json) 是可运行的最小示例。它在 `:builtinTests` 下单独编译，只有 `builtinTestJar` 将它与发布 Jar 合并到 `build/builtinTests/loader-with-builtins.jar`。普通 Jar 和发布 Jar 都检查测试文件泄漏。测试模块启停不需要安装 RIC。
+[fish-probe](../tests/mods/builtins/fish-probe/builtin.json) 通过 `depends` 直接引用 [fish-probe-support](../tests/mods/builtins/fish-probe-support/builtin.json) 的 `src/api/java` 导出。两个示例在 `:builtinTests` 下分别编译，只有 `builtinTestJar` 将它们与发布 Jar 合并到 `build/builtinTests/loader-with-builtins.jar`。普通 Jar 和发布 Jar 都检查测试文件泄漏。测试模块启停不需要安装 RIC。接口包名、可见范围和验证命令见 [P11 编译边界](p11-builtin-boundaries.md)。
 
 接入正式模块时，在 `settings.gradle` 登记 `:builtins:<id>`，在 `builtins/<id>/` 放置 `builtin.json`、Java 源码和声明列出的 Mixin 配置。声明按第 5 节填写。包名以 `org.moddedmite.fishloader.builtin.<name>` 开头，`<name>` 取 ID 去掉开头的 `fish-` 后将连字符替换成下划线。入口类位于该包的 `game.` 子包，随同其他游戏侧实现交给 Knot。构建检查类归属、入口类文件、Mixin 配置和依赖图。Mixin 配置放在 `src/main/resources/`，私有资源按 P4 约定单独存放。
 
