@@ -27,8 +27,17 @@ final class VulkanContext implements AutoCloseable {
     private long messenger;
     private volatile boolean validationError;
     private boolean loaded;
-    boolean metalObjects, supportsMetal, supportsBatch;
+    boolean nativeRays;
+    boolean metalObjects, supportsMetal, supportsBatch, supportsGrid, supportsCompute;
     int maxBatch, vertexAlignment;
+    private static final String MODE = System.getProperty("fish.rt.mode", "").strip();
+    static final boolean NATIVE_WATER = "native-water".equalsIgnoreCase(MODE) || "native-gi".equalsIgnoreCase(MODE);
+    private static final boolean NATIVE = ("native".equalsIgnoreCase(MODE) || NATIVE_WATER)
+            && Boolean.getBoolean("fish.rt.nativeActive");
+    private static final List<String> RAY_EXTENSIONS = List.of("VK_KHR_acceleration_structure",
+            "VK_KHR_deferred_host_operations", "VK_KHR_ray_query");
+    static final boolean QUALITY = "quality".equalsIgnoreCase(MODE);
+    static final boolean GI = QUALITY || "gi".equalsIgnoreCase(MODE) || "native-gi".equalsIgnoreCase(MODE);
     static final boolean BATCH = Boolean.getBoolean("fish.vulkan.terrainBatch");
     static final boolean MAC = org.lwjgl.system.Platform.get() == org.lwjgl.system.Platform.MACOSX;
     static final boolean LAYER = MAC && Boolean.getBoolean("fish.vulkan.macPresenter");
@@ -42,7 +51,12 @@ final class VulkanContext implements AutoCloseable {
     int graphicsFamily, presentFamily, maxTextureSize;
     String adapter, version;
 
+    static final class DeviceLost extends IllegalStateException {
+        DeviceLost(String operation) { super(operation + " failed (VK_ERROR_DEVICE_LOST)"); }
+    }
+
     static void check(int result, String operation) {
+        if (result == VK_ERROR_DEVICE_LOST) throw new DeviceLost(operation);
         if (result != VK_SUCCESS) throw new IllegalStateException(operation + " failed (VkResult " + result + ")");
     }
 
@@ -94,6 +108,8 @@ final class VulkanContext implements AutoCloseable {
                         .pfnUserCallback(callback);
                 info.pNext(debug);
             }
+            if (MAC && NATIVE) info.pNext(VkExportMetalObjectCreateInfoEXT.calloc(stack).sType$Default()
+                    .exportObjectType(EXTMetalObjects.VK_EXPORT_METAL_OBJECT_TYPE_METAL_DEVICE_BIT_EXT));
             info.ppEnabledExtensionNames(extensions.flip());
             var pointer = stack.mallocPointer(1);
             check(vkCreateInstance(info, null, pointer), "Create Vulkan 1.4 instance");
@@ -121,7 +137,7 @@ final class VulkanContext implements AutoCloseable {
 
     private boolean select(VkPhysicalDevice gpu, List<String> rejected) {
         // An earlier physical device may have advertised optional features and failed creation.
-        supportsMetal = metalObjects = false;
+        nativeRays = supportsMetal = metalObjects = false;
         maxBatch = 0;
         try (var stack = MemoryStack.stackPush()) {
             var properties = VkPhysicalDeviceProperties.malloc(stack);
@@ -157,11 +173,13 @@ final class VulkanContext implements AutoCloseable {
 
             check(vkEnumerateDeviceExtensionProperties(gpu, (ByteBuffer) null, count, null), "Count device extensions");
             // Extension lists on desktop drivers can exceed the thread-local stack.
-            var extensions = stack.mallocPointer(3);
+            var extensions = stack.mallocPointer(6);
+            var missing = new ArrayList<>(RAY_EXTENSIONS);
             try (var available = VkExtensionProperties.malloc(count.get(0))) {
                 check(vkEnumerateDeviceExtensionProperties(gpu, (ByteBuffer) null, count, available), "List device extensions");
                 for (var ext : available) {
                     String id = ext.extensionNameString();
+                    if (NATIVE) missing.remove(id);
                     if (id.equals("VK_EXT_metal_objects")) {
                         supportsMetal = true;
                         if (!LAYER) continue;
@@ -180,21 +198,66 @@ final class VulkanContext implements AutoCloseable {
             var enabled = VkPhysicalDeviceVulkan13Features.calloc(stack).sType$Default()
                     .dynamicRendering(true).synchronization2(true).shaderDemoteToHelperInvocation(true);
             var info = VkDeviceCreateInfo.calloc(stack).sType$Default().pNext(enabled)
-                    .pQueueCreateInfos(queues).ppEnabledExtensionNames(extensions.flip());
+                    .pQueueCreateInfos(queues);
             var core = availableFeatures.features();
+            var limits = properties.limits();
+            supportsGrid = limits.maxBoundDescriptorSets() >= 4 && limits.maxPerStageDescriptorStorageBuffers() >= 2
+                    && limits.maxDescriptorSetStorageBuffers() >= 2
+                    && Integer.toUnsignedLong(limits.maxStorageBufferRange()) >= TerrainLightingData.BYTES;
             supportsBatch = core.multiDrawIndirect() && core.drawIndirectFirstInstance()
                     && properties.limits().nonCoherentAtomSize() <= (8 << 20)
                     && Integer.toUnsignedLong(properties.limits().maxDrawIndirectCount()) > 1;
+            supportsCompute = (NATIVE || GI || "compute".equalsIgnoreCase(MODE) || "water".equalsIgnoreCase(MODE))
+                    && supportsGrid && core.independentBlend() && limits.maxColorAttachments() >= 4
+                    && limits.maxPerStageDescriptorStorageImages() >= 2 && limits.maxDescriptorSetStorageImages() >= 2
+                    && (families.get(draw).queueFlags() & VK_QUEUE_COMPUTE_BIT) != 0;
+            var requested = VkPhysicalDeviceFeatures.calloc(stack).independentBlend(supportsCompute);
+            if (supportsCompute) info.pEnabledFeatures(requested);
             if (BATCH && supportsBatch) {
                 maxBatch = (int)Math.min(1024, Integer.toUnsignedLong(properties.limits().maxDrawIndirectCount()));
                 vertexAlignment = (int)Math.max(VertexArrays.STRIDE, properties.limits().nonCoherentAtomSize());
-                info.pEnabledFeatures(VkPhysicalDeviceFeatures.calloc(stack).multiDrawIndirect(true).drawIndirectFirstInstance(true));
+                info.pEnabledFeatures(requested.multiDrawIndirect(true).drawIndirectFirstInstance(true));
             }
+            int baseExtensions = extensions.position();
+            if (NATIVE && supportsCompute && (!NATIVE_WATER || limits.maxBoundDescriptorSets() >= 5)) {
+                var optional = VkPhysicalDeviceFeatures2.calloc(stack).sType$Default();
+                if (MAC && supportsMetal && System.getProperty("fish.rt.metalLibrary") != null) {
+                    var timeline = VkPhysicalDeviceTimelineSemaphoreFeatures.calloc(stack).sType$Default();
+                    vkGetPhysicalDeviceFeatures2(gpu, optional.pNext(timeline));
+                    if (timeline.timelineSemaphore()) {
+                        if (!metalObjects) extensions.put(stack.UTF8("VK_EXT_metal_objects"));
+                        info.pNext(timeline);
+                        nativeRays = metalObjects = true;
+                    }
+                } else if (!MAC && missing.isEmpty()) {
+                    var address = VkPhysicalDeviceBufferDeviceAddressFeatures.calloc(stack).sType$Default();
+                    var acceleration = VkPhysicalDeviceAccelerationStructureFeaturesKHR.calloc(stack).sType$Default();
+                    var query = VkPhysicalDeviceRayQueryFeaturesKHR.calloc(stack).sType$Default();
+                    vkGetPhysicalDeviceFeatures2(gpu, optional.pNext(address).pNext(acceleration).pNext(query));
+                    if (address.bufferDeviceAddress() && acceleration.accelerationStructure() && query.rayQuery()) {
+                        for (String id : RAY_EXTENSIONS) extensions.put(stack.UTF8(id));
+                        info.pNext(VkPhysicalDeviceBufferDeviceAddressFeatures.calloc(stack).sType$Default().bufferDeviceAddress(true))
+                                .pNext(VkPhysicalDeviceAccelerationStructureFeaturesKHR.calloc(stack).sType$Default().accelerationStructure(true))
+                                .pNext(VkPhysicalDeviceRayQueryFeaturesKHR.calloc(stack).sType$Default().rayQuery(true));
+                        nativeRays = true;
+                    }
+                }
+            }
+            info.ppEnabledExtensionNames(extensions.flip());
             var pointer = stack.mallocPointer(1);
             int result = vkCreateDevice(gpu, info, null, pointer);
-            if (result == VK_ERROR_FEATURE_NOT_PRESENT && maxBatch > 0) {
+            if (nativeRays && result != VK_SUCCESS && result != VK_ERROR_DEVICE_LOST) {
+                System.err.println("FishLoader native ray device creation failed (" + result + "), retrying without it");
+                nativeRays = false;
+                metalObjects = LAYER && supportsMetal;
+                info.pNext(enabled.address()).ppEnabledExtensionNames(extensions.limit(baseExtensions));
+                result = vkCreateDevice(gpu, info, null, pointer);
+            }
+            if (NATIVE && !nativeRays) System.err.println("FishLoader native rays unavailable on " + name
+                    + ", using voxels. " + (NATIVE_WATER && limits.maxBoundDescriptorSets() < 5 ? "Need five descriptor sets" : MAC ? "Metal objects, timeline or bridge unavailable" : "Missing KHR features or " + missing));
+            if (result == VK_ERROR_FEATURE_NOT_PRESENT && (maxBatch > 0 || supportsCompute)) {
                 maxBatch = 0;
-                supportsBatch = false;
+                supportsBatch = supportsCompute = false;
                 info.pEnabledFeatures(null);
                 result = vkCreateDevice(gpu, info, null, pointer);
             }
@@ -215,6 +278,7 @@ final class VulkanContext implements AutoCloseable {
             presentation = new VkQueue(pointer.get(0), device);
             var allocatorInfo = VmaAllocatorCreateInfo.calloc(stack).instance(instance).physicalDevice(gpu)
                     .device(device).vulkanApiVersion(VK_API_VERSION_1_4)
+                    .flags(nativeRays && !MAC ? VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT : 0)
                     .pVulkanFunctions(VmaVulkanFunctions.calloc(stack).set(instance, device));
             check(vmaCreateAllocator(allocatorInfo, pointer), "Create VMA allocator");
             allocator = pointer.get(0);

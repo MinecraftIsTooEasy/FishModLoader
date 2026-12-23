@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "fish-raytracing",
+  "kind": "mod",
+  "required": false,
+  "environment": "client",
+  "condition": "rayTracingRequested",
+  "depends": {"fishloader": "*"},
+  "mixins": ["fish.raytracing.mixins.json"],
+  "entrypoints": {}
+}

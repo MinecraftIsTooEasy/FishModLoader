@@ -4,6 +4,7 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.joml.Vector4f;
 import org.lwjglx.graphics.FrameMetrics;
+import org.lwjglx.graphics.TerrainLightingScope;
 
 import java.util.*;
 
@@ -26,11 +27,12 @@ final class LegacyScene implements AutoCloseable {
     }
     record Blend(int source, int destination, int sourceAlpha, int destinationAlpha) {
         static final Blend REPLACE = new Blend(GL_ONE, GL_ZERO, GL_ONE, GL_ZERO);
+        static final Blend ALPHA = new Blend(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     }
     record Style(int topology, Blend blend, int colorMask, boolean selection,
                  int depth, boolean writeDepth, int cull, boolean bias) {}
     record Draw(Mesh mesh, Style style, View view, View clip, Matrix4f mvp, Vector4f color, float alpha, long descriptor,
-                long lightmap, int index, float factor, float units, float lineWidth) {}
+                long lightmap, int index, float factor, float units, float lineWidth, int terrainPass) {}
     private static final class DisplayList {
         final List<Runnable> commands = new ArrayList<>();
         final List<Mesh> meshes = new ArrayList<>();
@@ -152,7 +154,111 @@ final class LegacyScene implements AutoCloseable {
         transfers.computeIfAbsent(draws.size(), key -> new ArrayList<>()).add(transfer);
     }
 
+    private int nextTerrainPass;
+    private TerrainScope terrain;
+    TerrainLightingData grid;
+    static final int WATER_PASS = -1;
+    int gridPass;
+    private boolean gridDisabled;
+
+    void disableGrid(String reason) {
+        if (!gridDisabled) System.err.println("FishLoader voxel grid disabled: " + reason);
+        gridDisabled = true;
+        gridPass = 0;
+    }
+
+    private final class TerrainScope implements TerrainLightingScope, TerrainLightingScope.Voxels {
+        final TerrainScope previous = terrain;
+        int pass = previous == null ? ++nextTerrainPass : 0;
+
+        @Override public Voxels voxels(double x, double y, double z, boolean detailed) {
+            if (terrain != this || pass != 1 || gridPass != 0) {
+                pass = 0;
+                return null;
+            }
+            if (!vk.supportsGrid) disableGrid("insufficient storage buffer limits");
+            if (!gridDisabled) {
+                if (grid == null || grid.detailed != detailed) grid = new TerrainLightingData(detailed);
+                if (grid.begin(model, x, y, z)) {
+                    gridPass = pass;
+                    return this;
+                }
+            }
+            pass = 0;
+            return null;
+        }
+
+        @Override public void reflections(float[] palette) {
+            requireActive();
+            grid.reflections(palette);
+        }
+
+        @Override public void water() {
+            boolean sameView = terrain == this && previous == null && pass > gridPass && gridPass != 0 && grid.reflections
+                    && projection.mul(model, new Matrix4f()).equals(grid.clip, 1e-5f);
+            pass = sameView ? WATER_PASS : 0;
+        }
+
+        @Override public long sessionId() { return grid.sessionId; }
+
+        private void requireActive() {
+            if (terrain != this || pass == 0 || pass != gridPass || !renderer.isCurrent())
+                throw new IllegalStateException("Voxel update outside active terrain scope");
+        }
+
+        @Override public void sun(float x, float y, float z, float strength) {
+            requireActive();
+            if (!(y > 0) || !Float.isFinite(x + y + z) || !(strength >= 0 && strength <= 1))
+                throw new IllegalArgumentException("Invalid directional light");
+            grid.sun.set(x, y, z, 0).normalize().w = strength;
+        }
+
+        @Override public boolean wantsGeometry() {
+            requireActive();
+            return vk.nativeRays && grid.detailed;
+        }
+
+        @Override public void geometry(float[][] positions, int[] translations, int solidInstances) {
+            requireActive();
+            if (!grid.compute || solidInstances < 0 || solidInstances > positions.length
+                    || positions.length > 512 || translations.length != positions.length * 3)
+                throw new IllegalArgumentException("Invalid terrain geometry");
+            grid.geometry(positions, translations, solidInstances);
+        }
+
+        @Override public void compute(boolean reset) {
+            requireActive();
+            if (!grid.detailed) throw new IllegalStateException("Compute requires shape data");
+            grid.compute = true;
+            grid.reset = reset;
+            projection.mul(model, grid.clip);
+        }
+
+        @Override public void details(float[] leafUV, float[] lights) {
+            requireActive();
+            grid.details(leafUV, lights);
+        }
+
+        @Override public void put(int sx, int sy, int sz, int[] words) {
+            requireActive();
+            grid.put(sx, sy, sz, words);
+        }
+
+        @Override public void close() {
+            if (terrain == this) terrain = previous;
+        }
+    }
+
+    TerrainLightingScope beginTerrainLighting() {
+        terrain = new TerrainScope();
+        return terrain;
+    }
+
     void finishFrame() {
+        terrain = null;
+        nextTerrainPass = 0;
+        if (gridPass == 0 && grid != null) grid.clearGeometry();
+        gridPass = 0;
         draws.clear();
         depthClears.clear();
         uniforms.clear();
@@ -194,6 +300,16 @@ final class LegacyScene implements AutoCloseable {
         draw(mesh, outline);
     }
 
+    private int terrainPass(Mesh mesh, Style style) {
+        // R196 can leave standard alpha blending enabled even on terrain pass zero.
+        if (terrain == null || terrain.pass == 0 || !mesh.chunk || !mesh.light || !mesh.colored
+                || style.topology() != VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST || !style.writeDepth()
+                || style.colorMask() != 15 || style.selection() || style.bias()
+                || !(style.blend().equals(Blend.REPLACE) || style.blend().equals(Blend.ALPHA))
+                || !textures.hasLightmap(terrain.pass == WATER_PASS || (terrain.pass == gridPass && grid.sun.w >= 0))) return 0;
+        return terrain.pass;
+    }
+
     void draw(Mesh mesh, boolean outline) {
         command(() -> {
             mesh.prepare(this);
@@ -223,10 +339,14 @@ final class LegacyScene implements AutoCloseable {
                 uniforms.position(uniforms.position() + 64);
             }
             var clip = scissor != null && enabled.contains(GL_SCISSOR_TEST) ? scissor.clip() : null;
+            // Tag on replay: the same compiled mesh can also run in an unlit pass.
+            int pass = terrainPass(mesh, style);
+            var modulation = mesh.colored || selection ? new Vector4f(1) : new Vector4f(color);
+            if (pass > 0 && pass != gridPass) modulation.set(0.2f, 1, 1, 1);
             draws.add(new Draw(mesh, style, view, clip, mvp,
-                    mesh.colored || selection ? new Vector4f(1) : new Vector4f(color), enabled.contains(GL_ALPHA_TEST) ? alpha : -1,
+                    modulation, enabled.contains(GL_ALPHA_TEST) ? alpha : -1,
                     textures.descriptor(0), textures.descriptor(1), draws.size(), world.factor, world.units,
-                    outline ? world.lineWidth : 0));
+                    outline ? world.lineWidth : 0, pass));
         });
     }
 
@@ -279,6 +399,8 @@ final class LegacyScene implements AutoCloseable {
     }
 
     void releaseChunks() {
+        terrain = null;
+        if (grid != null) grid.reload();
         lists.values().removeIf(list -> {
             if (!list.chunk) return false;
             release(list);

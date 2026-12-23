@@ -44,6 +44,7 @@ def pluginTests = tasks.named('builtinPluginTest', Test) {
 
 def builtinOutputs = files(runtimeProjects.collect { it.sourceSets.main.output })
 sourceSets.smokeTest.compileClasspath += builtinOutputs
+sourceSets.lwjgl3Test.compileClasspath += implementations['fish-raytracing'].sourceSets.main.output
 def exportedClasses = files(runtimeProjects.collect { it.sourceSets.api.output.classesDirs })
 ['jar', 'shadowJar'].each { name ->
     tasks.named(name, Jar) {

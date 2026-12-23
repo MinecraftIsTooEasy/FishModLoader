@@ -8,6 +8,7 @@ import org.lwjglx.LWJGLException;
 import org.lwjglx.graphics.FrameMetrics;
 import org.lwjglx.graphics.Renderer;
 import org.lwjglx.graphics.RendererMode;
+import org.lwjglx.graphics.TerrainLightingScope;
 import org.lwjglx.input.Keyboard;
 import org.lwjglx.input.Mouse;
 
@@ -229,6 +230,11 @@ public final class Display {
 
     public static boolean isVulkan() {
         return renderer instanceof org.lwjglx.vulkan.VulkanRenderer;
+    }
+
+    /** May return null when auto selection fell back to OpenGL. Use with try-with-resources. */
+    public static TerrainLightingScope beginTerrainLighting() {
+        return renderer instanceof org.lwjglx.vulkan.VulkanRenderer vk ? vk.beginTerrainLighting() : null;
     }
 
     public static void beginChunkList(int id, int type) {

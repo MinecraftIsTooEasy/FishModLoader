@@ -123,6 +123,10 @@ public final class WorldProfile {
         if (startTick < 0) startTick = view.ticksExisted;
         routeTick = view.ticksExisted - startTick + partial;
         if (ChunkBudget.ENABLED) routeTick = ChunkBudget.cameraTick(routeTick, samples.size() == FRAMES);
+        if (ShadowScene.ENABLED) {
+            ShadowScene.render(view, renderer);
+            return;
+        }
         if (ROUTE.equals("player")) Scenario.movePlayer = true;
         if (ROUTE.equals("static") || ROUTE.equals("player")) {
             renderer.updateCameraAndRender(partial);
@@ -307,6 +311,10 @@ public final class WorldProfile {
             }
         }
         if (MeshTrial.ENABLED) line("%s", MeshTrial.finish());
+        if (FrameMetrics.shadowDispatches > 0)
+            line("Shadow dispatches %d, history eligible %d, native sun %d, native water %d, native GI %d", FrameMetrics.shadowDispatches,
+                    FrameMetrics.shadowHistoryFrames, FrameMetrics.nativeSunDispatches,
+                    FrameMetrics.nativeWaterFrames, FrameMetrics.nativeBounceFrames);
         line("Production terrain calls %d, yields %d", FrameMetrics.terrainCalls, FrameMetrics.terrainYields);
         if (Display.isVulkan() && Boolean.getBoolean("fish.vulkan.terrainBudget")
                 && FrameMetrics.terrainCalls == 0) throw new AssertionError("Terrain budget did not run");

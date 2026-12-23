@@ -130,13 +130,15 @@ final class LegacyTextures implements AutoCloseable {
         }
 
         void transfer(VkCommandBuffer cmd, Runnable copy) {
+            long readers = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT
+                    | (vk.supportsCompute ? VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT : 0);
             Frame.transition(cmd, handle, initialized ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED,
-                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, readers,
                     VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
             copy.run();
             Frame.transition(cmd, handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                     VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
-                    VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+                    readers, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
             initialized = true;
         }
 
@@ -151,14 +153,15 @@ final class LegacyTextures implements AutoCloseable {
         this.scene = scene;
         this.vk = scene.vk;
         try (var stack = MemoryStack.stackPush()) {
+            int compute = vk.supportsCompute ? VK_SHADER_STAGE_COMPUTE_BIT : 0;
             var binding = VkDescriptorSetLayoutBinding.calloc(1, stack);
             binding.get(0).descriptorCount(1).descriptorType(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER)
-                    .stageFlags(VK_SHADER_STAGE_FRAGMENT_BIT);
+                    .stageFlags(VK_SHADER_STAGE_FRAGMENT_BIT | compute);
             var info = VkDescriptorSetLayoutCreateInfo.calloc(stack).sType$Default().pBindings(binding);
             var out = stack.mallocLong(1);
             check(vkCreateDescriptorSetLayout(vk.device, info, null, out), "Create texture layout");
             layout = out.get(0);
-            binding.get(0).descriptorType(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER).stageFlags(VK_SHADER_STAGE_VERTEX_BIT);
+            binding.get(0).descriptorType(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER).stageFlags(GraphicsPipeline.STAGES | compute);
             check(vkCreateDescriptorSetLayout(vk.device, info, null, out), "Create draw state layout");
             stateLayout = out.get(0);
             var sizes = VkDescriptorPoolSize.calloc(2, stack);
@@ -223,9 +226,18 @@ final class LegacyTextures implements AutoCloseable {
 
     void freeState(long set) { vkFreeDescriptorSets(vk.device, pool, set); }
 
-    long descriptor(int unit) {
+    private Texture sampled(int unit) {
         Texture texture = enabled[unit] ? textures.get(bound[unit]) : null;
-        if (texture == null || texture.image == null || texture.image.mips.lastUploaded() < 0) texture = white;
+        return texture == null || texture.image == null || texture.image.mips.lastUploaded() < 0 ? white : texture;
+    }
+
+    boolean hasLightmap(boolean requireVanillaSize) {
+        var map = sampled(1);
+        return map != white && (!requireVanillaSize || map.image.mips.width == 16 && map.image.mips.height == 16);
+    }
+
+    long descriptor(int unit) {
+        Texture texture = sampled(unit);
         return texture.image.descriptor(texture.samplerKey());
     }
 

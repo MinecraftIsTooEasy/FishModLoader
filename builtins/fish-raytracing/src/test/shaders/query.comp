@@ -1,0 +1,24 @@
+#version 460
+#extension GL_EXT_ray_query : require
+layout(local_size_x=8, local_size_y=8) in;
+layout(binding=0, rgba32f) uniform readonly image2D origins;
+layout(binding=3) uniform accelerationStructureEXT scene;
+layout(binding=4, r32f) uniform writeonly image2D distances;
+
+layout(push_constant) uniform Params { int frame; int collect; int terrain; int solidInstances; int originX; };
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(p, imageSize(origins)))) return;
+    vec4 ray = imageLoad(origins, p);
+    vec3 direction = terrain == 2 ? vec3(ray.w, 1, 0) : vec3(ray.w, 0, -1);
+    rayQueryEXT query;
+    rayQueryInitializeEXT(query, scene, gl_RayFlagsOpaqueEXT, 255, ray.xyz,
+                          0.001, normalize(direction), 24.0);
+    while (rayQueryProceedEXT(query)) {}
+    float t = terrain == 0 ? -1.0 : 24.0;
+    if (rayQueryGetIntersectionTypeEXT(query, true) == gl_RayQueryCommittedIntersectionTriangleEXT)
+        t = rayQueryGetIntersectionInstanceIdEXT(query, true) < solidInstances ?
+                rayQueryGetIntersectionTEXT(query, true) : -1.0;
+    imageStore(distances, p, vec4(t));
+}

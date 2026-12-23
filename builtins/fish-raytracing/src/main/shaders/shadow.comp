@@ -1,0 +1,157 @@
+#version 460
+#define TRACE_COMPUTE
+#define VOXEL_FRAGMENT
+layout(local_size_x=8, local_size_y=8) in;
+layout(set=0, binding=0) uniform sampler2D baseTexture;
+layout(push_constant) uniform Camera {
+    mat4 previousClip;
+    vec4 sectionDelta;
+    ivec4 frame; // sequence, valid history
+} camera;
+// VOXEL_SOURCE
+// SHADOW_SOURCE
+// HISTORY_SOURCE
+// NATIVE_SOURCE
+// GI_SOURCE
+
+#ifdef QUALITY
+// Two opposing samples on a sun disk with angular radius ~1.55 degrees.
+// The two rays straddle a straight shadow edge, limiting frame-to-frame noise.
+float diskShadow(vec3 origin, vec3 axis, uint seed) {
+    vec3 sun = grid.sun.xyz;
+    vec3 u = normalize(cross(abs(sun.y) > .95 ? vec3(1,0,0) : vec3(0,1,0), sun));
+    vec3 v = cross(sun, u);
+    // Break up the linear high bits of adjacent tile hashes before sampling radius.
+    seed = (seed ^ (seed >> 16)) * 0x7feb352du;
+    seed = (seed ^ (seed >> 15)) * 0x846ca68bu;
+    vec2 shift = vec2(seed & 65535u, seed >> 16) / 65536.0;
+    vec2 sampleUV = fract(shift + float(camera.frame.x) * vec2(.618034, .414214));
+    float angle = 3.14159265 * sampleUV.x;
+    vec3 spread = .027 * sqrt(sampleUV.y) * (u * cos(angle) + v * sin(angle));
+    float blocked = 0.0, visibleDisk = 0.0;
+    for (int side = -1; side <= 1; side += 2) {
+        vec3 ray = normalize(sun + float(side) * spread);
+        if (ray.y <= 0.0 || dot(ray, axis) <= 0.0) continue;
+        visibleDisk += 1.0;
+        float t = traceVoxel(origin, ray, shadowRange);
+        if (t >= 0.0 && t < shadowRange) blocked += rangeWeight(t);
+    }
+    // Sunlight.at already fades the sun near the horizon. Normalize over the
+    // remaining visible samples so a fully covered disk stays fully shadowed.
+    return min(grid.sun.w, .6) * blocked / max(visibleDisk, 1.0);
+}
+
+// Pick the closest matching world point around the reprojected pixel. A coplanar
+// sample on the other side of a thin occluder can otherwise trail the camera.
+uvec4 nearestHistory(vec2 pixel, vec3 position, vec3 axis, uint tag) {
+    // On a stationary camera the four subpixel samples should accumulate in
+    // their own tile. Following a neighboring tile every frame diffuses edges.
+    uvec4 center = imageLoad(previous, ivec2(pixel * .5));
+    if ((center.w & 4095u) == tag) {
+        vec3 delta = historyPoint(center, tag) - position;
+        if (abs(dot(delta, axis)) < .003 && dot(delta, delta) < .04 * .04) return center;
+    }
+    ivec2 base = ivec2(floor(pixel * .5 - .5));
+    uvec4 best = uvec4(0);
+    float limit = .12 * .12;
+    for (int i = 0; i < 4; i++) {
+        ivec2 p = base + ivec2(i & 1, i >> 1);
+        if (any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, imageSize(previous)))) continue;
+        uvec4 data = imageLoad(previous, p);
+        if ((data.w & 4095u) != tag) continue;
+        vec3 delta = historyPoint(data, tag) - position;
+        float d2 = dot(delta, delta);
+        if (abs(dot(delta, axis)) < .003 && d2 < limit) {
+            limit = d2;
+            best = data;
+        }
+    }
+    return best;
+}
+#endif
+
+void main() {
+    ivec2 tile = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(tile, imageSize(result)))) return;
+    ivec2 size = textureSize(surfaces, 0);
+    // Scramble a four-frame stratified cycle. Never read past an odd viewport edge.
+    uint seed = uint(tile.x) * 73856093u ^ uint(tile.y) * 19349663u;
+    seed ^= seed >> 13;
+    vec4 s = vec4(0);
+    ivec2 selected = ivec2(0);
+    for (int i = 0; i < 4; i++) {
+        int index = (int(seed) + camera.frame.x + i) & 3;
+        ivec2 p = tile * 2 + ivec2(index & 1, index >> 1);
+        if (any(greaterThanEqual(p, size))) continue;
+        s = texelFetch(surfaces, p, 0);
+        if (s.w != 0.0) {
+            selected = p;
+            break;
+        }
+    }
+    if (s.w == 0.0) {
+        imageStore(result, tile, uvec4(0));
+        return;
+    }
+    uint tag = uint(s.w);
+    vec3 axis = surfaceAxis(tag);
+    vec2 value = vec2(0);
+#ifdef QUALITY
+    if ((tag & 512u) != 0u && grid.section.w != 0) value.x = diskShadow(s.xyz, axis, seed);
+    else
+#endif
+    if ((tag & 512u) != 0u) {
+        ivec4 material;
+        float candidate = 0.0;
+#ifdef NATIVE_METAL
+        candidate = texelFetch(nativeDistances, tile, 0).r;
+#endif
+        float hit = surfaceHit(tile, s.xyz, grid.sun.xyz, shadowRange, candidate, material);
+        if (hit >= 0.0 && hit < shadowRange) value.x = min(grid.sun.w, .6) * rangeWeight(hit);
+    }
+    if ((tag & 1024u) != 0u) value.y = torchShadow(s.xyz, axis);
+    value *= rangeWeight(length(s.xyz - grid.offset.xyz));
+#ifdef GI
+    bool indirect = (tag & bounceBit) != 0u;
+    vec3 incoming = indirect ? diffuseBounce(tile, selected, s.xyz, axis, seed, camera.frame.x) : vec3(0);
+#endif
+    uint count = 1u;
+    if (camera.frame.y != 0) {
+        vec3 oldPosition = s.xyz + camera.sectionDelta.xyz;
+        vec4 clip = camera.previousClip * vec4(oldPosition - bias * axis, 1);
+        if (clip.w > 0.0 && all(lessThanEqual(abs(clip.xyz), vec3(clip.w)))) {
+            vec2 uv = vec2(.5, -.5) * (clip.xy / clip.w) + .5;
+            ivec2 q = ivec2(uv * vec2(size)) / 2;
+            if (all(lessThan(q, imageSize(previous)))) {
+#ifdef QUALITY
+                uvec4 old = nearestHistory(uv * vec2(size), oldPosition, axis, tag);
+#else
+                uvec4 old = imageLoad(previous, q);
+#endif
+                if (matches(old, oldPosition, axis, tag)) {
+                    count = min(15u, (old.w >> 28) + 1u);
+#ifdef QUALITY
+                    vec2 prior = weights(old.w);
+                    float samples = grid.section.w != 0 ? 12.0 : 4.0;
+                    value = mix(prior, value, 1.0 / min(vec2(samples, 4.0), vec2(count)));
+#else
+                    value = mix(weights(old.w), value, 1.0 / float(min(4u, count)));
+#endif
+#ifdef GI
+                    if (indirect) incoming = mix(radiance(old), incoming, 1.0 / float(count));
+#endif
+                }
+            }
+        }
+    }
+    uvec2 packedWeights = uvec2(round(value * 255.0));
+    uint data = tag | (packedWeights.x << 12) | (packedWeights.y << 20) | (count << 28);
+    uvec3 point = floatBitsToUint(s.xyz);
+#ifdef GI
+    if (indirect) {
+        point = uvec3(round((s.xyz + 64.0) * 8192.0));
+        point |= uvec3(round(clamp(incoming, 0.0, 1.0) * 4095.0)) << 20;
+    }
+#endif
+    imageStore(result, tile, uvec4(point, data));
+}

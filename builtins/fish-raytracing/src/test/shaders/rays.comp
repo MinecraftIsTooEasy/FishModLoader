@@ -1,0 +1,29 @@
+#version 460
+#define VOXEL_FRAGMENT
+// REFERENCE_DDA
+
+layout(local_size_x=8, local_size_y=8) in;
+layout(binding=0, rgba32f) uniform writeonly image2D origins;
+layout(binding=1) uniform sampler2D distances;
+layout(binding=2, std430) writeonly buffer Readback { vec2 result[]; };
+layout(push_constant) uniform Params { int frame; int collect; int terrain; int solidInstances; int originX; };
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(origins);
+    if (any(greaterThanEqual(p, size))) return;
+    int sampleFrame = terrain == 1 ? frame / 4 : frame;
+    vec2 xy = vec2((p + ivec2(sampleFrame, 0)) & 31) - 8.0;
+    float slope = (sampleFrame & 3) == 1 ? 0.25 : (sampleFrame & 3) == 2 ? -0.25 : 0.0;
+    vec4 ray = terrain == 0 ? vec4(xy + 0.25, 2.0 + float(frame), 0.0)
+                            : vec4(xy + vec2(0.3125, 0.5625), 18.5, slope);
+    if (terrain == 2) ray = vec4(ray.x - float(originX), -ray.z, ray.y, ray.w);
+    vec3 direction = terrain == 2 ? vec3(ray.w, 1, 0) : vec3(ray.w, 0, -1);
+    if (collect == 0) {
+        imageStore(origins, p, ray);
+    } else {
+        float t = solidInstances < 0 ? 24.0 : texelFetch(distances, p, 0).r;
+        float reference = terrain == 0 ? t : traceVoxel(ray.xyz, normalize(direction), 24.0);
+        result[(frame * size.y + p.y) * size.x + p.x] = vec2(t, reference);
+    }
+}

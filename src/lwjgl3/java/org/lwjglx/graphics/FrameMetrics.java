@@ -15,6 +15,7 @@ public final class FrameMetrics {
     // GPU timestamps are keyed by submission, including submissions made for readback.
     public static long drawCommands, batchedDraws;
     public static long terrainCalls, terrainYields;
+    public static long shadowDispatches, shadowHistoryFrames, nativeSunDispatches, nativeWaterFrames, nativeBounceFrames;
     public static String presenter = "direct";
     public static long sceneStart, dropped;
     public static BiConsumer<Long, Long> publicationResult = (id, nanos) -> {};

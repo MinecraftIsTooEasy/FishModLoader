@@ -36,7 +36,11 @@ final class UploadBuffer implements AutoCloseable {
     }
 
     void flush(int bytes) {
-        if (bytes > 0) vmaFlushAllocation(allocator, allocation, 0, bytes);
+        flush(0, bytes);
+    }
+
+    void flush(int offset, int bytes) {
+        if (bytes > 0) vmaFlushAllocation(allocator, allocation, offset, bytes);
     }
 
     @Override public void close() {

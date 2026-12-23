@@ -26,6 +26,7 @@ project(':loader').projectDir = file('src/main')
 
 include 'builtins:fish-mite', 'builtins:fish-resource', 'builtins:fish-config-ui'
 include 'builtins:fish-legacy', 'builtins:fish-video', 'builtins:fish-terrain'
+include 'builtins:fish-raytracing'
 
 include 'builtins:fish-skin', 'builtins:fish-fixes', 'builtins:fish-debug', 'builtins:fish-performance', 'builtins:fish-menu'
 

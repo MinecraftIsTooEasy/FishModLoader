@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import worldprobe.WorldProfile;
+import worldprobe.ShadowScene;
 import org.lwjglx.graphics.FrameMetrics;
 
 /** Test-only driver. Run on the client thread with a disposable copy of the world. */
@@ -51,7 +52,9 @@ public class WorldProbe {
         WorldProfile.camera();
         if (mc.theWorld != null) {
             // Freeze the rendered sky, leaving the server clock and player movement untouched.
-            mc.theWorld.setTotalWorldTime(6000L);
+            if (ShadowScene.ENABLED && probeFrames >= 100 && mc.renderViewEntity != null)
+                ShadowScene.frame(mc.theWorld, mc.renderViewEntity, probeFrames);
+            else mc.theWorld.setTotalWorldTime(6000L);
             mc.prev_raining_strength_for_render_view_entity = mc.raining_strength_for_render_view_entity = 0;
         }
         try {
@@ -79,6 +82,7 @@ public class WorldProbe {
                 return;
             }
             mc.gameSettings.pauseOnLostFocus = false;
+            if (ShadowScene.ENABLED) mc.gameSettings.gui_mode = 2;
             mc.launchIntegratedServer("WorldProbe", "WorldProbe",
                     new WorldSettings(7837L, EnumGameType.SURVIVAL, true, false, WorldType.DEFAULT, false));
             return;
@@ -87,7 +91,9 @@ public class WorldProbe {
             throw new AssertionError("Player died during terrain benchmark");
         if (mc.theWorld == null || mc.thePlayer == null || mc.currentScreen != null) return;
         if (mc.thePlayer.dimension != 0) return;
-        if (++probeFrames == 100) mc.take_screenshot_next_tick = true;
+        probeFrames++;
+        if (ShadowScene.ENABLED ? ShadowScene.capture(probeFrames) : probeFrames == 100)
+            mc.take_screenshot_next_tick = true;
         if (probeFrames < WorldProfile.WARMUP || WorldProfile.sample()) return;
         probeRuns++;
         // loadWorld(null) flushes the region cache on the client. Finish server writes first.

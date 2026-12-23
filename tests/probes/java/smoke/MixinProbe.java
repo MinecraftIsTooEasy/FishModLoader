@@ -130,13 +130,19 @@ public final class MixinProbe {
                     .toList(), discover(loader));
             var modules = new TreeSet<>(List.of("fish-mite", "fish-handshake", "fish-id-extend",
                     "fish-fixes", "fish-debug", "fish-performance"));
-            var clientModules = List.of("fish-resource", "fish-config-ui", "fish-video", "fish-terrain", "fish-skin", "fish-menu");
+            var clientModules = List.of("fish-resource", "fish-config-ui", "fish-video", "fish-skin", "fish-menu");
             boolean legacy = !Boolean.getBoolean("probe.noLegacy");
             verifyModule("fish-legacy", legacy);
             if (legacy) modules.add("fish-legacy");
             for (var id : modules) verifyModule(id, true);
             for (var id : clientModules) verifyModule(id, !FishLoader.isServer());
             if (!FishLoader.isServer()) modules.addAll(clientModules);
+            boolean terrain = !FishLoader.isServer() && !"opengl".equals(System.getProperty("fish.renderer"));
+            verifyModule("fish-terrain", terrain);
+            if (terrain) modules.add("fish-terrain");
+            boolean rayTracing = Boolean.getBoolean("probe.expectRayTracing");
+            verifyModule("fish-raytracing", rayTracing);
+            if (rayTracing) modules.add("fish-raytracing");
             var targets = new TreeMap<String, List<Declaration>>();
             for (var row : baseline) {
                 // Load even targets with no active entry to catch unwanted client injections.

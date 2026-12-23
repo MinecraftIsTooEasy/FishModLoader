@@ -33,7 +33,7 @@ record BuiltinModule(String id, boolean required, ModEnvironment environment, Se
     }
 
     enum ClassOwner { PARENT, KNOT }
-    enum Condition { ALWAYS, TERRAIN_BUDGET_REQUESTED }
+    enum Condition { ALWAYS, TERRAIN_BUDGET_REQUESTED, RAY_TRACING_REQUESTED }
 
     String gamePackage() {
         return "org.moddedmite.fishloader.builtin." + id.replaceFirst("^fish-", "").replace('-', '_') + ".game.";
@@ -57,9 +57,12 @@ record BuiltinModule(String id, boolean required, ModEnvironment environment, Se
         };
         Condition condition = Condition.ALWAYS;
         if (doc.has("condition")) {
-            require("terrainBudgetRequested".equals(string(doc.get("condition"))) && environment == ModEnvironment.CLIENT,
-                    "Invalid client condition " + doc.get("condition"));
-            condition = Condition.TERRAIN_BUDGET_REQUESTED;
+            require(environment == ModEnvironment.CLIENT, "Invalid client condition " + doc.get("condition"));
+            condition = switch (string(doc.get("condition"))) {
+                case "terrainBudgetRequested" -> Condition.TERRAIN_BUDGET_REQUESTED;
+                case "rayTracingRequested" -> Condition.RAY_TRACING_REQUESTED;
+                default -> throw new IllegalArgumentException("Invalid client condition " + doc.get("condition"));
+            };
         }
         var releases = new HashSet<Integer>();
         if (doc.has("miteReleases")) {

@@ -25,7 +25,8 @@ final class FrameGeometry implements AutoCloseable {
     }
 
     private static boolean compatible(LegacyScene.Draw first, LegacyScene.Draw next) {
-        return next.mesh().page == first.mesh().page && first.style().equals(next.style())
+        return first.terrainPass() == next.terrainPass()
+                && next.mesh().page == first.mesh().page && first.style().equals(next.style())
                 && first.descriptor() == next.descriptor() && first.lightmap() == next.lightmap()
                 && first.color().equals(next.color()) && first.alpha() == next.alpha()
                 && next.lineWidth() == 0 && java.util.Objects.equals(first.view(), next.view())

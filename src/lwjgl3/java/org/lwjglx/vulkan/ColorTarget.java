@@ -14,10 +14,18 @@ final class ColorTarget {
     private long allocation;
 
     void create(VulkanContext vk, int width, int height, int format) {
+        create(vk, width, height, format, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
+    }
+
+    void create(VulkanContext vk, int width, int height, int format, int usage) {
+        create(vk, width, height, format, usage, 0);
+    }
+
+    void create(VulkanContext vk, int width, int height, int format, int usage, long next) {
         try (var stack = MemoryStack.stackPush()) {
             var info = VkImageCreateInfo.calloc(stack).sType$Default().imageType(VK_IMAGE_TYPE_2D)
                     .format(format).mipLevels(1).arrayLayers(1).samples(VK_SAMPLE_COUNT_1_BIT)
-                    .usage(VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
+                    .usage(usage).pNext(next);
             info.extent().set(width, height, 1);
             var request = VmaAllocationCreateInfo.calloc(stack).usage(VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE);
             var out = stack.mallocLong(1);

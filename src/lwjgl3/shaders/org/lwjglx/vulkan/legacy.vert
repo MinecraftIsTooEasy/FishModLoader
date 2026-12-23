@@ -14,6 +14,11 @@ layout(location = 5) flat out vec4 fogParams;
 layout(location = 6) flat out vec4 flatTint;
 layout(location = 7) flat out float flatShading;
 
+#ifdef VOXEL_GRID
+// VOXEL_SOURCE
+layout(location = 8) out vec3 gridPosition;
+#endif
+
 struct State {
     mat4 model;
     mat4 textureMatrix;
@@ -44,6 +49,9 @@ void main() {
     mat4 transform = draw.mvp;
 #endif
     vec4 vertex = vec4(position, 1);
+#ifdef VOXEL_GRID
+    gridPosition = (grid.inverseView * (s.model * vertex)).xyz + grid.offset.xyz;
+#endif
     vec4 clip = transform * vertex;
     bool outline = draw.pixel.x > 0;
     if (outline) {

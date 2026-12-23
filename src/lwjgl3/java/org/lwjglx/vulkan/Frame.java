@@ -13,11 +13,37 @@ final class Frame {
     final ColorTarget color = new ColorTarget();
     final DepthTarget depth = new DepthTarget();
     final FrameGeometry geometry = new FrameGeometry();
+    private TerrainLightingBuffer lighting;
     VkCommandBuffer cmd;
+    private VkCommandBuffer first, continuation;
+    private long externalWait, externalValue;
     long acquired;
     long fence;
     private long pool, queries;
     private long submitted = -1;
+
+    long prepareLighting(LegacyScene scene) {
+        if (scene.gridPass == 0) {
+            if (lighting != null) {
+                lighting.close();
+                lighting = null;
+            }
+            return 0;
+        }
+        try {
+            if (lighting != null && lighting.size != scene.grid.bufferSize()) {
+                lighting.close();
+                lighting = null;
+            }
+            if (lighting == null) lighting = new TerrainLightingBuffer(scene);
+            lighting.sync(scene.grid);
+            return lighting.descriptor;
+        } catch (IllegalStateException failure) {
+            if (failure instanceof VulkanContext.DeviceLost) throw failure;
+            scene.disableGrid(failure.getMessage());
+            return 0;
+        }
+    }
 
     void create(VulkanContext vk) {
         try (var stack = MemoryStack.stackPush()) {
@@ -29,7 +55,7 @@ final class Frame {
                     .level(VK_COMMAND_BUFFER_LEVEL_PRIMARY).commandBufferCount(1);
             var pointer = stack.mallocPointer(1);
             check(vkAllocateCommandBuffers(vk.device, allocate, pointer), "Allocate command buffer");
-            cmd = new VkCommandBuffer(pointer.get(0), vk.device);
+            first = cmd = new VkCommandBuffer(pointer.get(0), vk.device);
             check(vkCreateSemaphore(vk.device, VkSemaphoreCreateInfo.calloc(stack).sType$Default(), null, out),
                     "Create acquisition semaphore");
             acquired = out.get(0);
@@ -61,6 +87,8 @@ final class Frame {
 
     void begin(VulkanContext vk, long image) {
         try (var stack = MemoryStack.stackPush()) {
+            cmd = first;
+            externalWait = 0;
             check(vkResetCommandPool(vk.device, pool, 0), "Reset command pool");
             var begin = VkCommandBufferBeginInfo.calloc(stack).sType$Default().flags(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT);
             check(vkBeginCommandBuffer(cmd, begin), "Begin frame");
@@ -86,6 +114,40 @@ final class Frame {
         }
     }
 
+    /** Submit the G-buffer, then resume recording into the same frame slot. Only the final submit owns the fence. */
+    void split(VulkanContext vk, boolean acquiredImage, long timeline, long value) {
+        try (var stack = MemoryStack.stackPush()) {
+            if (continuation == null) {
+                var allocate = VkCommandBufferAllocateInfo.calloc(stack).sType$Default().commandPool(pool)
+                        .level(VK_COMMAND_BUFFER_LEVEL_PRIMARY).commandBufferCount(1);
+                var pointer = stack.mallocPointer(1);
+                check(vkAllocateCommandBuffers(vk.device, allocate, pointer), "Allocate shadow continuation");
+                continuation = new VkCommandBuffer(pointer.get(0), vk.device);
+            }
+            check(vkBeginCommandBuffer(continuation, VkCommandBufferBeginInfo.calloc(stack).sType$Default()
+                    .flags(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT)), "Begin shadow continuation");
+            check(vkEndCommandBuffer(cmd), "Finish terrain for Metal");
+            var commands = VkCommandBufferSubmitInfo.calloc(1, stack);
+            commands.get(0).sType$Default().commandBuffer(cmd);
+            var signal = VkSemaphoreSubmitInfo.calloc(1, stack);
+            signal.get(0).sType$Default().semaphore(timeline).value(value).stageMask(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT);
+            var submit = VkSubmitInfo2.calloc(1, stack);
+            submit.get(0).sType$Default().pCommandBufferInfos(commands).pSignalSemaphoreInfos(signal);
+            if (acquiredImage) {
+                var wait = VkSemaphoreSubmitInfo.calloc(1, stack);
+                wait.get(0).sType$Default().semaphore(acquired).stageMask(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT);
+                submit.get(0).pWaitSemaphoreInfos(wait);
+            }
+            check(vkQueueSubmit2(vk.graphics, submit, 0), "Submit terrain for Metal");
+            cmd = continuation;
+            externalWait = timeline;
+            externalValue = value;
+        }
+    }
+
+    // Only wait on the Metal signal once dispatch succeeds. Otherwise the regular DDA waits on the prefix.
+    void metalSubmitted() { externalValue++; }
+
     void submit(VulkanContext vk, long image, long ready, boolean copied, boolean offscreen) {
         try (var stack = MemoryStack.stackPush()) {
             if (ready != 0 && offscreen) {
@@ -101,13 +163,18 @@ final class Frame {
             commands.get(0).sType$Default().commandBuffer(cmd);
             var submit = VkSubmitInfo2.calloc(1, stack);
             submit.get(0).sType$Default().pCommandBufferInfos(commands);
-            if (ready != 0) {
+            if (ready != 0 || externalWait != 0) {
                 var wait = VkSemaphoreSubmitInfo.calloc(1, stack);
-                wait.get(0).sType$Default().semaphore(acquired).stageMask(offscreen
+                if (externalWait != 0) wait.get(0).sType$Default().semaphore(externalWait).value(externalValue)
+                        .stageMask(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT);
+                else wait.get(0).sType$Default().semaphore(acquired).stageMask(offscreen
                         ? VK_PIPELINE_STAGE_2_COPY_BIT : VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT);
+                submit.get(0).pWaitSemaphoreInfos(wait);
+            }
+            if (ready != 0) {
                 var signal = VkSemaphoreSubmitInfo.calloc(1, stack);
                 signal.get(0).sType$Default().semaphore(ready).stageMask(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT);
-                submit.get(0).pWaitSemaphoreInfos(wait).pSignalSemaphoreInfos(signal);
+                submit.get(0).pSignalSemaphoreInfos(signal);
             }
             // Do not reset until acquire succeeded, otherwise OUT_OF_DATE would strand the fence.
             check(vkResetFences(vk.device, fence), "Reset frame fence");
@@ -125,6 +192,7 @@ final class Frame {
         color.close(vk);
         depth.close(vk);
         geometry.close();
+        if (lighting != null) lighting.close();
         if (queries != 0) vkDestroyQueryPool(vk.device, queries, null);
         if (pool != 0) vkDestroyCommandPool(vk.device, pool, null);
         if (acquired != 0) vkDestroySemaphore(vk.device, acquired, null);

@@ -3,6 +3,7 @@ package org.lwjglx.vulkan;
 import org.lwjgl.system.MemoryStack;
 import org.lwjglx.graphics.FrameMetrics;
 import org.lwjglx.graphics.Renderer;
+import org.lwjglx.graphics.TerrainLightingScope;
 import org.lwjglx.opengl.PixelFormat;
 
 import static org.lwjgl.sdl.SDLError.SDL_GetError;
@@ -27,6 +28,10 @@ public final class VulkanRenderer implements Renderer {
         scene.beginChunkList(id, type);
     }
     public void releaseChunks() { scene.releaseChunks(); }
+
+    public TerrainLightingScope beginTerrainLighting() {
+        return isCurrent() && scene != null ? scene.beginTerrainLighting() : null;
+    }
 
     public boolean terrainBatchAvailable() { return vk.supportsBatch; }
     public boolean metalAvailable() { return vk.supportsMetal; }
@@ -116,6 +121,12 @@ public final class VulkanRenderer implements Renderer {
 
     /** Packed 8-bit pixels in surface order, top row first. */
     public record Capture(int width, int height, boolean bgra, byte[] pixels) {}
+
+    boolean tracedNative() { return chain.tracedNative; }
+    boolean nativeWater() { return chain.nativeWater; }
+    boolean nativeBounce() { return chain.nativeBounce; }
+    boolean traced() { return chain.traced; }
+    boolean reusedHistory() { return chain.reusedHistory; }
 
     public Capture captureFrame() {
         try (var readback = new Readback()) {

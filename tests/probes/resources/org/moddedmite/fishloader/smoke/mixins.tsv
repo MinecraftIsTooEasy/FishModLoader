@@ -77,6 +77,10 @@ fish-mite	net.xiaoyu233.fml.reload.transform.util.WorldAccessor	net.minecraft.Wo
 fish-mite	net.xiaoyu233.fml.reload.transform.util.WorldServerAccessor	net.minecraft.WorldServer	accessor
 fish-video	org.moddedmite.fishloader.builtin.video.game.mixin.VideoSettingsMixin	net.minecraft.GuiOptions	applied
 fish-terrain	org.moddedmite.fishloader.builtin.terrain.game.mixin.TerrainLoopMixin	net.minecraft.EntityRenderer	applied
+fish-raytracing	org.moddedmite.fishloader.builtin.raytracing.game.mixin.EntityRendererMixin	net.minecraft.EntityRenderer	applied
+fish-raytracing	org.moddedmite.fishloader.builtin.raytracing.game.mixin.ChunkProviderClientMixin	net.minecraft.ChunkProviderClient	applied
+fish-raytracing	org.moddedmite.fishloader.builtin.raytracing.game.mixin.ChunkMixin	net.minecraft.Chunk	applied
+fish-raytracing	org.moddedmite.fishloader.builtin.raytracing.game.mixin.MinecraftMixin	net.minecraft.Minecraft	applied
 fish-legacy	net.xiaoyu233.fml.reload.transform.StringTranslateAccessor	net.minecraft.StringTranslate	accessor
 fish-legacy	net.xiaoyu233.fml.reload.transform.util.CraftingManagerInvoker	net.minecraft.CraftingManager	accessor
 fish-legacy	org.moddedmite.fishloader.builtin.legacy.game.mixin.util.ItemStackMixin	net.minecraft.ItemStack	applied
