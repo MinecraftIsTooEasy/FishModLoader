@@ -78,8 +78,8 @@ layout. R195 keeps its original screen.
 
 **Max FPS** on General is the only frame cap control on R196. Click to cycle
 through the limits, including Unlimited, or Shift-click to go back. Apply
-changes the cap immediately. MITE's original Performance mode still affects
-terrain scheduling but cannot cap FPS. VSync is independent.
+changes the cap immediately. MITE's original Performance mode on Advanced still
+affects terrain scheduling but cannot cap FPS. VSync is independent.
 
 The first R196 client launch moves the previous `Client.fpsLimit` from
 `config/fishmodloader.json` into `config/fish-video.json` unless the video
@@ -119,6 +119,12 @@ Restart without the switches to use the saved preferences.
 | `-Dfish.vulkan.offscreen=true` | Copy an offscreen target into the macOS swapchain for comparison. Use separately from the overlay. |
 
 ## Desktop verification
+
+`bash gradlew testVulkanVideo testFallbackVideo -PworldFixture=/path/to/save`
+opens the Vulkan video screen inside a disposable copy of the save. Without
+the fixture it runs from the main menu. The probes check every MITE performance
+mode with a finite and unlimited FPS setting. Screenshots are saved in
+`build/menu/testVulkanVideo/screenshots`.
 
 Run `bash gradlew testVulkanWindow testVulkanGeometry testVulkanMenu testVulkanWorld -PvulkanValidation`
 with a Vulkan loader, ICD and `VK_LAYER_KHRONOS_validation` available. On macOS

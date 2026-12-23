@@ -655,6 +655,15 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
                 classpath probe
                 systemProperty 'fabric.addMods', probe.absolutePath
                 systemProperty 'probe.expectFallback', taskName == 'testFallbackVideo'
+                if (vulkan && save.isPresent()) {
+                    systemProperty 'probe.videoWorld', 'true'
+                    doFirst {
+                        def target = new File(folder, 'MITE/saves/1.6.4/VideoProbe')
+                        assert new File(save.get(), 'level.dat').isFile()
+                        assert !save.get().canonicalFile.toPath().startsWith(folder.canonicalFile.toPath())
+                        project.sync { from save.get(); into target }
+                    }
+                }
                 doFirst {
                     project.sync {
                         from(sourceSets.smokeTest.output.classesDirs) { include 'videoprobe/**' }

@@ -15,7 +15,8 @@ import java.util.Set;
 /** Drive the real Options -> Video entry on the render thread in a disposable game directory. */
 public final class VideoProbe {
     private static final Set<Integer> seen = new HashSet<>();
-    private static int frames;
+    private static int frames, worldFrames, sync, saved, mode;
+    private static final boolean WORLD = Boolean.getBoolean("probe.videoWorld");
     private static long diagnosticStart;
     private static boolean bob;
     private static GuiScreen parent;
@@ -54,21 +55,27 @@ public final class VideoProbe {
         if (id != 214) mc.take_screenshot_next_tick = true;
     }
 
-    private static void checkPacing(Minecraft mc, int cap) throws Exception {
-        var getter = Minecraft.class.getDeclaredMethod("getLimitFramerate");
-        getter.setAccessible(true);
-        int previous = mc.gameSettings.limitFramerate;
-        for (int mode = 1; mode <= 3; mode++) {
-            mc.gameSettings.limitFramerate = mode;
-            int gate = (int)getter.invoke(mc);
-            int divisor = EntityRenderer.performanceToFps(mode);
-            if (gate != cap || divisor <= 0 || cap > 0 && EntityRenderer.performanceToFps(gate) != cap)
-                throw new AssertionError("MITE mode " + mode + " changed FPS cap " + cap);
-        }
-        mc.gameSettings.limitFramerate = previous;
+    public static void recordSync(int fps) {
+        if (sync != 0 || fps <= 0) throw new AssertionError("Bad sync call " + fps);
+        sync = fps;
+    }
+
+    private static void setCap(Minecraft mc, int cap) throws Exception {
+        String value = cap == 0 ? I18n.getString("fish.video.unlimited") : cap + " FPS";
+        for (int i = 0; i < 12 && !button(mc.currentScreen, 204).displayString.endsWith(value); i++) click(mc, 204);
+        click(mc, 202);
+        if (LoaderConfig.FPS_LIMIT.get() != cap) throw new AssertionError("Failed to select " + value);
     }
 
     public static void frame(Minecraft mc) throws Exception {
+        if (sync != LoaderConfig.FPS_LIMIT.get()) throw new AssertionError("Unexpected sync " + sync
+                + " for MITE mode " + mc.gameSettings.limitFramerate + ", cap " + LoaderConfig.FPS_LIMIT.get());
+        sync = 0;
+        if (WORLD && frames == 6) {
+            if (mc.thePlayer == null || mc.theWorld == null || mc.currentScreen != null || ++worldFrames < 120) return;
+            parent = new GuiOptions(new GuiIngameMenu(), mc.gameSettings);
+            mc.displayGuiScreen(parent);
+        }
         if (frames == 42) {
             if (System.nanoTime() - diagnosticStart < 600_000_000L) return;
             mc.take_screenshot_next_tick = true;
@@ -87,6 +94,12 @@ public final class VideoProbe {
                     throw new AssertionError("Terrain batch selection");
                 if (LoaderConfig.FPS_LIMIT.get() != initialCap)
                     throw new AssertionError("Saved cap did not reach startup");
+                if (WORLD) {
+                    mc.gameSettings.pauseOnLostFocus = false;
+                    mc.launchIntegratedServer("VideoProbe", "VideoProbe",
+                            new WorldSettings(7837L, EnumGameType.SURVIVAL, true, false, WorldType.DEFAULT, false));
+                    return;
+                }
                 parent = new GuiOptions(mc.currentScreen, mc.gameSettings);
                 mc.displayGuiScreen(parent);
             }
@@ -134,17 +147,19 @@ public final class VideoProbe {
                 if (!VideoOption.saved().contains(VideoOption.VULKAN) || !VideoOption.saved().contains(VideoOption.BUDGET)
                         || LoaderConfig.FPS_LIMIT.get() != (initialCap == 120 ? 144 : 165) || Display.isVulkan() != vulkan)
                     throw new AssertionError("Apply changed running renderer or lost draft");
-                int saved = LoaderConfig.FPS_LIMIT.get();
-                checkPacing(mc, saved);
-                for (int i = 0; i < 12 && !button(mc.currentScreen, 204).displayString.endsWith(I18n.getString("fish.video.unlimited")); i++)
-                    click(mc, 204);
-                click(mc, 202);
-                checkPacing(mc, 0);
-                if (LoaderConfig.FPS_LIMIT.get() != 0) throw new AssertionError("Unlimited FPS missing");
-                for (int i = 0; i < 12 && !button(mc.currentScreen, 204).displayString.endsWith(saved + " FPS"); i++)
-                    click(mc, 204);
-                click(mc, 202);
-                checkPacing(mc, saved);
+                saved = LoaderConfig.FPS_LIMIT.get();
+                mode = mc.gameSettings.limitFramerate;
+                mc.gameSettings.limitFramerate = 1;
+            }
+            case 9, 10, 12, 13 -> mc.gameSettings.limitFramerate++;
+            case 11 -> {
+                setCap(mc, 0);
+                mc.gameSettings.limitFramerate = 1;
+            }
+            case 14 -> {
+                mc.gameSettings.limitFramerate = mode;
+                setCap(mc, saved);
+                System.out.println("Verified capped and unlimited frames in all MITE performance modes");
                 click(mc, 201);
                 if (!button(mc.currentScreen, 202).enabled || bob == mc.gameSettings.viewBobbing)
                     throw new AssertionError("Reset affected MITE");
@@ -152,7 +167,7 @@ public final class VideoProbe {
                 escape.setAccessible(true);
                 escape.invoke(mc.currentScreen, (char)0, 1);
             }
-            case 9 -> {
+            case 15 -> {
                 if (mc.currentScreen != parent) throw new AssertionError("Escape return");
                 click(mc, 101);
                 if (button(mc.currentScreen, 202).enabled || !VideoOption.saved().contains(VideoOption.VULKAN))
@@ -164,6 +179,15 @@ public final class VideoProbe {
                         throw new AssertionError("Expected one screenshot per tab");
                 }
                 Files.writeString(Path.of("verified.txt"), "14 native options, navigation and persistence passed");
+                if (WORLD) {
+                    var server = mc.getIntegratedServer();
+                    mc.theWorld.sendQuittingDisconnectingPacket();
+                    server.initiateShutdown();
+                    for (int i = 0; i < 600 && !server.isServerStopped(); i++) Thread.sleep(50);
+                    if (!server.isServerStopped()) throw new AssertionError("Timed out saving video test world");
+                    ThreadedFileIOBase.waitForFinish();
+                    mc.loadWorld(null);
+                }
                 mc.shutdown();
             }
         }
