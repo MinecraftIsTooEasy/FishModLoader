@@ -6,6 +6,7 @@ import org.lwjglx.vulkan.VulkanRenderer;
 public final class RendererModeProbe {
     public static void main(String[] args) throws Exception {
         org.lwjglx.vulkan.TerrainProbe.verify();
+        org.lwjglx.vulkan.ScissorProbe.verify();
         for (String name : new String[]{"org.lwjgl.vulkan.VK14", "org.lwjgl.util.vma.Vma", "org.joml.Matrix4f"}) {
             Class.forName(name, false, RendererModeProbe.class.getClassLoader());
         }

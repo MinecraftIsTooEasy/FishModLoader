@@ -13,12 +13,23 @@ import static org.lwjgl.vulkan.VK14.*;
 /** Render-thread state. A display list keeps geometry and ordered operations, never the camera. */
 final class LegacyScene implements AutoCloseable {
     record View(int x, int y, int width, int height) {}
+    record Scissor(View box, View clip) {
+        // Legacy GUIs use SDL window coordinates. Scale both edges before flipping Y for Vulkan.
+        static Scissor window(View box, int w, int h, int fw, int fh) {
+            double sx = (double) fw / w, sy = (double) fh / h;
+            int left = Math.clamp(Math.round(box.x * sx), 0, fw);
+            int right = Math.clamp(Math.round(((long) box.x + box.width) * sx), 0, fw);
+            int bottom = Math.clamp(Math.round(box.y * sy), 0, fh);
+            int top = Math.clamp(Math.round(((long) box.y + box.height) * sy), 0, fh);
+            return new Scissor(box, new View(left, fh - top, right - left, top - bottom));
+        }
+    }
     record Blend(int source, int destination, int sourceAlpha, int destinationAlpha) {
         static final Blend REPLACE = new Blend(GL_ONE, GL_ZERO, GL_ONE, GL_ZERO);
     }
     record Style(int topology, Blend blend, int colorMask, boolean selection,
                  int depth, boolean writeDepth, int cull, boolean bias) {}
-    record Draw(Mesh mesh, Style style, View view, Matrix4f mvp, Vector4f color, float alpha, long descriptor,
+    record Draw(Mesh mesh, Style style, View view, View clip, Matrix4f mvp, Vector4f color, float alpha, long descriptor,
                 long lightmap, int index, float factor, float units, float lineWidth) {}
     private static final class DisplayList {
         final List<Runnable> commands = new ArrayList<>();
@@ -116,6 +127,7 @@ final class LegacyScene implements AutoCloseable {
     Blend blend = Blend.REPLACE;
     float alpha;
     View view;
+    Scissor scissor;
 
     final VulkanRenderer renderer;
     boolean presented, depthMask = true;
@@ -210,7 +222,8 @@ final class LegacyScene implements AutoCloseable {
                 mvp.get(uniforms.position(), uniforms);
                 uniforms.position(uniforms.position() + 64);
             }
-            draws.add(new Draw(mesh, style, view, mvp,
+            var clip = scissor != null && enabled.contains(GL_SCISSOR_TEST) ? scissor.clip() : null;
+            draws.add(new Draw(mesh, style, view, clip, mvp,
                     mesh.colored || selection ? new Vector4f(1) : new Vector4f(color), enabled.contains(GL_ALPHA_TEST) ? alpha : -1,
                     textures.descriptor(0), textures.descriptor(1), draws.size(), world.factor, world.units,
                     outline ? world.lineWidth : 0));

@@ -177,7 +177,14 @@ final class GraphicsPipeline implements AutoCloseable {
             }
             vkCmdSetViewport(cmd, 0, viewport);
             var scissor = VkRect2D.calloc(1, stack);
-            scissor.get(0).extent().set(width, height);
+            if (draw != null && draw.clip() != null) {
+                var clip = draw.clip();
+                int w = Math.min(clip.width(), width - clip.x());
+                int h = Math.min(clip.height(), height - clip.y());
+                if (w <= 0 || h <= 0) return;
+                scissor.get(0).offset().set(clip.x(), clip.y());
+                scissor.get(0).extent().set(w, h);
+            } else scissor.get(0).extent().set(width, height);
             vkCmdSetScissor(cmd, 0, scissor);
             if (draw == null) {
                 vkCmdDraw(cmd, 3, 1, 0, 0);

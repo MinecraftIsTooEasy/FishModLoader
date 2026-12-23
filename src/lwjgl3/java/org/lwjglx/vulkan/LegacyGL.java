@@ -111,6 +111,13 @@ public final class LegacyGL {
     }
     public static void glClearColor(float r, float g, float b, float a) { scene().clear.set(r, g, b, a); }
     public static void glViewport(int x, int y, int w, int h) { scene().view = new LegacyScene.View(x, y, w, h); }
+    public static void glScissor(int x, int y, int w, int h) {
+        if (w < 0 || h < 0) throw new IllegalArgumentException("Negative scissor size");
+        var s = scene();
+        var box = new LegacyScene.View(x, y, w, h);
+        s.command(() -> s.scissor = LegacyScene.Scissor.window(box, Display.getWidth(), Display.getHeight(),
+                Display.getFramebufferWidth(), Display.getFramebufferHeight()));
+    }
     public static void windowViewport(int x, int y, int w, int h) {
         double sx = (double) Display.getFramebufferWidth() / Display.getWidth();
         double sy = (double) Display.getFramebufferHeight() / Display.getHeight();
@@ -291,8 +298,13 @@ public final class LegacyGL {
             out.put(out.position(), glGetInteger(name));
             return;
         }
-        if (name != GL_VIEWPORT) throw new UnsupportedOperationException("Integer query " + name);
-        var view = scene().view;
+        var s = scene();
+        var view = switch (name) {
+            case GL_VIEWPORT -> s.view;
+            case GL_SCISSOR_BOX -> s.scissor == null
+                    ? new LegacyScene.View(0, 0, Display.getWidth(), Display.getHeight()) : s.scissor.box();
+            default -> throw new UnsupportedOperationException("Integer query " + name);
+        };
         if (view == null) view = new LegacyScene.View(0, 0, Display.getFramebufferWidth(), Display.getFramebufferHeight());
         out.slice().put(view.x()).put(view.y()).put(view.width()).put(view.height());
     }

@@ -27,6 +27,7 @@ final class WorldState {
         var color = new Vector4f(s.color);
         int depth = s.depthFunc, cull = s.cull;
         var blend = s.blend;
+        var scissor = s.scissor;
         float alpha = s.alpha;
         int channels = s.mask, shading = s.shading;
         boolean texture = s.textures.enabled[0], lightmap = s.textures.enabled[1];
@@ -38,6 +39,11 @@ final class WorldState {
                 s.enabled.addAll(caps);
                 s.textures.enabled[0] = texture;
                 s.textures.enabled[1] = lightmap;
+            }
+            if ((mask & GL_SCISSOR_BIT) != 0) {
+                s.scissor = scissor;
+                if (caps.contains(GL_SCISSOR_TEST)) s.enabled.add(GL_SCISSOR_TEST);
+                else s.enabled.remove(GL_SCISSOR_TEST);
             }
             if ((mask & GL_COLOR_BUFFER_BIT) != 0) {
                 s.blend = blend;

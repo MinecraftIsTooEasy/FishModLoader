@@ -28,7 +28,8 @@ final class FrameGeometry implements AutoCloseable {
         return next.mesh().page == first.mesh().page && first.style().equals(next.style())
                 && first.descriptor() == next.descriptor() && first.lightmap() == next.lightmap()
                 && first.color().equals(next.color()) && first.alpha() == next.alpha()
-                && next.lineWidth() == 0 && java.util.Objects.equals(first.view(), next.view());
+                && next.lineWidth() == 0 && java.util.Objects.equals(first.view(), next.view())
+                && java.util.Objects.equals(first.clip(), next.clip());
     }
 
     private void batch(LegacyScene scene) {
