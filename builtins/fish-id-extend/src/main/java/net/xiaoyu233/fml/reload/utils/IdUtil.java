@@ -5,6 +5,7 @@ import net.minecraft.Curse;
 import net.minecraft.Potion;
 import net.minecraft.Skill;
 import net.xiaoyu233.fml.util.RangedIncrementNumber;
+import org.moddedmite.fishloader.builtin.id_extend.api.PacketIds;
 
 public class IdUtil {
     private static int nextItemID = 4000;
@@ -12,7 +13,6 @@ public class IdUtil {
     private static int nextEnchantmentID = 96;
     private static int nextAchievementID = 136;
     private static int nextEntityID = 200;
-    private static int nextPacketID = 134;
     //24-32
     private static final RangedIncrementNumber NEXT_POTION_ID = RangedIncrementNumber.create(24, Potion.potionTypes.length - 1);
     //17-63
@@ -47,7 +47,7 @@ public class IdUtil {
 
     @Deprecated(since = "4.0.0")
     public static int getNextPacketID(){
-        return nextPacketID++;
+        return PacketIds.next();
     }
 
     public static int getNextRenderType(){

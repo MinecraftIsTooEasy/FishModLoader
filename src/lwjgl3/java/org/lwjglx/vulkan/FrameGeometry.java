@@ -20,7 +20,7 @@ final class FrameGeometry implements AutoCloseable {
     private static boolean opaque(LegacyScene.Draw draw) {
         var style = draw.style();
         return draw.mesh().page != null && style.writeDepth() && !style.bias() && !style.selection()
-                && style.source() == org.lwjgl.opengl.GL11.GL_ONE && style.destination() == org.lwjgl.opengl.GL11.GL_ZERO
+                && style.blend().equals(LegacyScene.Blend.REPLACE)
                 && draw.lineWidth() == 0;
     }
 

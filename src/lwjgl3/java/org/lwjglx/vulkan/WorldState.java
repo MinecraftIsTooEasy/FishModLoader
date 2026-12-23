@@ -26,9 +26,25 @@ final class WorldState {
         var caps = Set.copyOf(s.enabled);
         var color = new Vector4f(s.color);
         int depth = s.depthFunc, cull = s.cull;
+        var blend = s.blend;
+        float alpha = s.alpha;
+        int channels = s.mask, shading = s.shading;
+        boolean texture = s.textures.enabled[0], lightmap = s.textures.enabled[1];
         boolean write = s.depthMask;
         float width = lineWidth;
         attributes.push(() -> {
+            if ((mask & GL_ENABLE_BIT) != 0) {
+                s.enabled.clear();
+                s.enabled.addAll(caps);
+                s.textures.enabled[0] = texture;
+                s.textures.enabled[1] = lightmap;
+            }
+            if ((mask & GL_COLOR_BUFFER_BIT) != 0) {
+                s.blend = blend;
+                s.alpha = alpha;
+                s.mask = channels;
+            }
+            if ((mask & GL_LIGHTING_BIT) != 0) s.shading = shading;
             if ((mask & GL_CURRENT_BIT) != 0) s.color.set(color);
             if ((mask & GL_LINE_BIT) != 0) lineWidth = width;
             if ((mask & GL_POLYGON_BIT) != 0) s.cull = cull;

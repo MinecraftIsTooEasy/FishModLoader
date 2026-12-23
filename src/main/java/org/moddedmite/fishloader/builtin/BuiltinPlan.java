@@ -50,10 +50,10 @@ public final class BuiltinPlan {
         ids.addAll(discovery.modules());
         ids.addAll(states.keySet());
         reserved = Set.copyOf(ids);
-        gamePackages = catalog.modules().stream().map(BuiltinModule::gamePackage).toList();
-        legacyGameClasses = catalog.modules().stream().flatMap(mod -> mod.legacyClasses().entrySet().stream())
-                .filter(entry -> entry.getValue() == BuiltinModule.ClassOwner.KNOT).map(Map.Entry::getKey).toList();
         active = order(catalog.modules(), states);
+        gamePackages = active.stream().map(BuiltinModule::gamePackage).toList();
+        legacyGameClasses = active.stream().flatMap(mod -> mod.legacyClasses().entrySet().stream())
+                .filter(entry -> entry.getValue() == BuiltinModule.ClassOwner.KNOT).map(Map.Entry::getKey).toList();
     }
 
     // Compute dependency depth before sorting so independent modules at the same depth stay in ID order.

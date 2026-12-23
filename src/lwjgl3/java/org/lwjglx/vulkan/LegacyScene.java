@@ -13,7 +13,10 @@ import static org.lwjgl.vulkan.VK14.*;
 /** Render-thread state. A display list keeps geometry and ordered operations, never the camera. */
 final class LegacyScene implements AutoCloseable {
     record View(int x, int y, int width, int height) {}
-    record Style(int topology, int source, int destination, int colorMask, boolean selection,
+    record Blend(int source, int destination, int sourceAlpha, int destinationAlpha) {
+        static final Blend REPLACE = new Blend(GL_ONE, GL_ZERO, GL_ONE, GL_ZERO);
+    }
+    record Style(int topology, Blend blend, int colorMask, boolean selection,
                  int depth, boolean writeDepth, int cull, boolean bias) {}
     record Draw(Mesh mesh, Style style, View view, Matrix4f mvp, Vector4f color, float alpha, long descriptor,
                 long lightmap, int index, float factor, float units, float lineWidth) {}
@@ -29,8 +32,21 @@ final class LegacyScene implements AutoCloseable {
         final boolean compiled, chunk;
         byte[] dynamic;
         UploadBuffer fixed;
+        UploadBuffer indices;
+        long indexOffset;
         TerrainPages.Page page;
         int offset, reserved;
+
+        Mesh(UploadBuffer vertices, UploadBuffer indices, int count, long indexOffset, boolean normals) {
+            this.mode = GL_TRIANGLES;
+            this.count = count;
+            this.fixed = vertices;
+            this.indices = indices;
+            this.indexOffset = indexOffset;
+            this.normals = normals;
+            colored = light = true;
+            compiled = chunk = false;
+        }
 
         Mesh(LegacyScene scene, int mode, byte[] vertices, boolean colored) {
             this.mode = mode;
@@ -83,7 +99,8 @@ final class LegacyScene implements AutoCloseable {
     final WorldState world = new WorldState();
     final BitSet depthClears = new BitSet();
     java.nio.ByteBuffer uniforms = org.lwjgl.BufferUtils.createByteBuffer(1024 * WorldState.STRIDE);
-    final VertexArrays arrays = new VertexArrays();
+    VertexArrays arrays = new VertexArrays();
+    final LegacyBuffers buffers = new LegacyBuffers();
     final Matrix4fStack model = new Matrix4fStack(64), projection = new Matrix4fStack(16);
     final Matrix4fStack[] texture = {new Matrix4fStack(16), new Matrix4fStack(16)};
     final Vector4f color = new Vector4f(1), clear = new Vector4f();
@@ -95,7 +112,8 @@ final class LegacyScene implements AutoCloseable {
     private int recordingId, nextList = 1, depth;
     private long recordingStart;
     private int replayCount;
-    int uploads, mode = GL_MODELVIEW, unit, source = GL_ONE, destination = GL_ZERO, mask = 15;
+    int uploads, mode = GL_MODELVIEW, unit, mask = 15;
+    Blend blend = Blend.REPLACE;
     float alpha;
     View view;
 
@@ -161,6 +179,10 @@ final class LegacyScene implements AutoCloseable {
         boolean outline = (primitive == GL_LINES || primitive == GL_LINE_STRIP) && world.lineWidth > 1;
         var mesh = outline ? new Mesh(this, GL_QUADS, VertexArrays.outline(bytes, primitive), colored)
                 : new Mesh(this, primitive, bytes, colored);
+        draw(mesh, outline);
+    }
+
+    void draw(Mesh mesh, boolean outline) {
         command(() -> {
             mesh.prepare(this);
             int topology = switch (mesh.mode) {
@@ -168,9 +190,8 @@ final class LegacyScene implements AutoCloseable {
                 case GL_TRIANGLE_STRIP -> VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
                 case GL_LINES -> VK_PRIMITIVE_TOPOLOGY_LINE_LIST;
                 case GL_LINE_STRIP -> VK_PRIMITIVE_TOPOLOGY_LINE_STRIP;
-                default -> throw new UnsupportedOperationException("GL primitive " + primitive);
+                default -> throw new UnsupportedOperationException("GL primitive " + mesh.mode);
             };
-            boolean blend = enabled.contains(GL_BLEND);
             boolean selection = enabled.contains(GL_COLOR_LOGIC_OP);
             int faces = outline || !enabled.contains(GL_CULL_FACE) ? VK_CULL_MODE_NONE : switch (cull) {
                 case GL_BACK -> VK_CULL_MODE_BACK_BIT;
@@ -178,7 +199,7 @@ final class LegacyScene implements AutoCloseable {
                 default -> VK_CULL_MODE_FRONT_AND_BACK;
             };
             boolean test = enabled.contains(GL_DEPTH_TEST);
-            var style = new Style(topology, blend ? source : GL_ONE, blend ? destination : GL_ZERO, mask, selection,
+            var style = new Style(topology, enabled.contains(GL_BLEND) ? blend : Blend.REPLACE, mask, selection,
                     test ? depthFunc - GL_NEVER : -1, test && depthMask, faces, enabled.contains(GL_POLYGON_OFFSET_FILL));
             if (uniforms.remaining() < stride) {
                 uniforms = org.lwjgl.BufferUtils.createByteBuffer(Math.multiplyExact(2, uniforms.capacity())).put(uniforms.flip());
@@ -273,6 +294,7 @@ final class LegacyScene implements AutoCloseable {
     }
 
     @Override public void close() {
+        buffers.close();
         release(recording);
         lists.values().forEach(this::release);
         retired.forEach(Runnable::run);

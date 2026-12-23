@@ -5,14 +5,27 @@ import java.nio.*;
 import static org.lwjgl.opengl.GL11.*;
 
 /** Snapshot the active client arrays before the next Tessellator batch reuses them. */
-final class VertexArrays {
+final class VertexArrays implements Cloneable {
     static final int STRIDE = 32;
     FloatBuffer positions, uv;
     ShortBuffer light;
     ByteBuffer colors, normals;
     int positionStride, uvStride, lightStride, colorStride, normalStride;
     boolean vertexEnabled, uvEnabled, lightEnabled, colorEnabled, normalEnabled;
-    int clientUnit;
+    int clientUnit, vertexBuffer, indexBuffer;
+    int positionId, uvId, colorId, lightId, normalId;
+
+    VertexArrays copy() {
+        // Client state saves pointer references, not the contents of the underlying buffers.
+        try { return (VertexArrays) super.clone(); }
+        catch (CloneNotSupportedException impossible) { throw new AssertionError(impossible); }
+    }
+
+    int pointer(int stride, long offset, int expected, boolean format) {
+        if (vertexBuffer == 0 || stride != STRIDE || offset != expected || !format)
+            throw new UnsupportedOperationException("Expected interleaved terrain vertex format at offset " + expected);
+        return vertexBuffer;
+    }
 
     void enable(int array, boolean value) {
         switch (array) {

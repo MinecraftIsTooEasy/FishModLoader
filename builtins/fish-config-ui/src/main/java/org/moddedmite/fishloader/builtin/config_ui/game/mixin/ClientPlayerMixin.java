@@ -29,9 +29,9 @@ public abstract class ClientPlayerMixin extends ClientPlayer{
         } else if (par1Str.startsWith("/configs edit")){
             if (Minecraft.getMinecraft().getIntegratedServer() == null) {
                 this.receiveChatMessage(("你不是局域网主机或服务器控制台,无法更改服务端配置,你的更改只会在你的客户端生效"), EnumChatFormatting.YELLOW);
-                new ConfigEditor(FishLoader.getAllConfigRegistries()).setVisible(true);
-                callbackInfo.cancel();
             }
+            new ConfigEditor(FishLoader.getAllConfigRegistries()).setVisible(true);
+            callbackInfo.cancel();
         }
     }
 }

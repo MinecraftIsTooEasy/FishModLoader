@@ -73,9 +73,10 @@ final class GraphicsPipeline implements AutoCloseable {
                 var constants = VkPushConstantRange.calloc(1, stack);
                 constants.get(0).stageFlags(STAGES).size(PUSH_SIZE);
                 layoutInfo.pPushConstantRanges(constants).pSetLayouts(stack.longs(textures.layout, textures.layout, textures.stateLayout));
-                int src = factor(style.source()), dst = factor(style.destination());
-                blend.get(0).colorWriteMask(style.colorMask()).blendEnable(src != VK_BLEND_FACTOR_ONE || dst != VK_BLEND_FACTOR_ZERO)
-                        .srcColorBlendFactor(src).dstColorBlendFactor(dst).srcAlphaBlendFactor(src).dstAlphaBlendFactor(dst);
+                var factors = style.blend();
+                blend.get(0).colorWriteMask(style.colorMask()).blendEnable(!factors.equals(LegacyScene.Blend.REPLACE))
+                        .srcColorBlendFactor(factor(factors.source())).dstColorBlendFactor(factor(factors.destination()))
+                        .srcAlphaBlendFactor(factor(factors.sourceAlpha())).dstAlphaBlendFactor(factor(factors.destinationAlpha()));
                 // GuiTextField selects with blue OR_REVERSE. Blend white with 1 - dst,
                 // then add back the blue and alpha channels. No optional logicOp feature needed.
                 if (style.selection()) {
@@ -196,7 +197,10 @@ final class GraphicsPipeline implements AutoCloseable {
             vkCmdPushConstants(cmd, layout, STAGES, 0, constants);
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, stack.longs(draw.descriptor(), draw.lightmap(), stateSet), null);
             vkCmdBindVertexBuffers(cmd, 0, stack.longs(buffer), stack.longs(offset));
-            if (draw.mesh().mode == org.lwjgl.opengl.GL11.GL_QUADS) {
+            if (draw.mesh().indices != null) {
+                vkCmdBindIndexBuffer(cmd, draw.mesh().indices.buffer, draw.mesh().indexOffset, VK_INDEX_TYPE_UINT32);
+                vkCmdDrawIndexed(cmd, draw.mesh().count, 1, 0, 0, 0);
+            } else if (draw.mesh().mode == org.lwjgl.opengl.GL11.GL_QUADS) {
                 vkCmdBindIndexBuffer(cmd, indices, 0, VK_INDEX_TYPE_UINT32);
                 if (count > 1) vkCmdDrawIndexedIndirect(cmd, commands, (long) draw.index() * FrameGeometry.COMMAND_BYTES,
                         count, FrameGeometry.COMMAND_BYTES);

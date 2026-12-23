@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "net.xiaoyu233.fml.reload.transform",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "StringTranslateAccessor",
+    "util.CraftingManagerInvoker"
+  ]
+}

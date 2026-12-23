@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "id": "fish-legacy",
+  "kind": "mod",
+  "required": false,
+  "environment": "*",
+  "depends": {
+    "fish-mite": "*",
+    "fish-id-extend": "*"
+  },
+  "discovery": {
+    "fallbacks": [
+      {
+        "name": "fml.mod.json",
+        "priority": 80,
+        "warning": "deprecated"
+      },
+      {
+        "name": "fabric.mod.json",
+        "priority": 60,
+        "warning": "compatibility"
+      }
+    ]
+  },
+  "legacyClasses": {
+    "net.xiaoyu233.fml.Translations": "knot",
+    "net.xiaoyu233.fml.api.INamespaced": "knot",
+    "net.xiaoyu233.fml.api.block.AnvilBlock": "knot",
+    "net.xiaoyu233.fml.api.block.IBlock": "knot",
+    "net.xiaoyu233.fml.api.block.StrongBoxBlock": "knot",
+    "net.xiaoyu233.fml.api.entity.IEntity": "knot",
+    "net.xiaoyu233.fml.api.item.AxeItem": "knot",
+    "net.xiaoyu233.fml.api.item.BattleAxeItem": "knot",
+    "net.xiaoyu233.fml.api.item.CustomMaterial": "knot",
+    "net.xiaoyu233.fml.api.item.DaggerItem": "knot",
+    "net.xiaoyu233.fml.api.item.IItem": "knot",
+    "net.xiaoyu233.fml.api.item.IItemStack": "knot",
+    "net.xiaoyu233.fml.api.item.ModItem": "knot",
+    "net.xiaoyu233.fml.api.item.NuggetItem": "knot",
+    "net.xiaoyu233.fml.api.item.PickaxeItem": "knot",
+    "net.xiaoyu233.fml.api.item.ShovelItem": "knot",
+    "net.xiaoyu233.fml.api.item.SwordItem": "knot",
+    "net.xiaoyu233.fml.api.item.WarHammerItem": "knot",
+    "net.xiaoyu233.fml.api.item.recipe.RecipesArgs": "knot",
+    "net.xiaoyu233.fml.reload.event.AchievementRegistryEvent": "knot",
+    "net.xiaoyu233.fml.reload.event.BlockRegistryEvent": "knot",
+    "net.xiaoyu233.fml.reload.event.CommandRegisterEvent": "knot",
+    "net.xiaoyu233.fml.reload.event.EnchantmentRegistryEvent": "knot",
+    "net.xiaoyu233.fml.reload.event.EntityRegisterEvent": "knot",
+    "net.xiaoyu233.fml.reload.event.EntityRendererRegistryEvent": "knot",
+    "net.xiaoyu233.fml.reload.event.HandleChatCommandEvent": "knot",
+    "net.xiaoyu233.fml.reload.event.ItemRegistryEvent": "knot",
+    "net.xiaoyu233.fml.reload.event.LanguageResourceReloadEvent": "knot",
+    "net.xiaoyu233.fml.reload.event.MITEEvents": "knot",
+    "net.xiaoyu233.fml.reload.event.PacketRegisterEvent": "knot",
+    "net.xiaoyu233.fml.reload.event.PlayerLoggedInEvent": "knot",
+    "net.xiaoyu233.fml.reload.event.RecipeModifyEvent": "knot",
+    "net.xiaoyu233.fml.reload.event.RecipeRegistryEvent": "knot",
+    "net.xiaoyu233.fml.reload.event.RegistrationDispatcher": "knot",
+    "net.xiaoyu233.fml.reload.event.SmeltRecipeRegistryEvent": "knot",
+    "net.xiaoyu233.fml.reload.event.SoundsRegisterEvent": "knot",
+    "net.xiaoyu233.fml.reload.event.TileEntityRegisterEvent": "knot",
+    "net.xiaoyu233.fml.reload.event.TileEntityRendererRegisterEvent": "knot",
+    "net.xiaoyu233.fml.reload.event.recipe.RecipeModifier": "knot",
+    "net.xiaoyu233.fml.reload.event.recipe.RecipeRegistration": "knot",
+    "net.xiaoyu233.fml.reload.event.recipe.RecipeType": "knot",
+    "net.xiaoyu233.fml.reload.event.recipe.RemoveRecipeModifier": "knot",
+    "net.xiaoyu233.fml.reload.event.recipe.ShapedRecipeModifier": "knot",
+    "net.xiaoyu233.fml.reload.event.recipe.ShapelessRecipeModifier": "knot",
+    "net.xiaoyu233.fml.reload.transform.StringTranslateAccessor": "knot",
+    "net.xiaoyu233.fml.reload.transform.util.CraftingManagerInvoker": "knot",
+    "net.xiaoyu233.fml.reload.utils.EntityUtil": "knot",
+    "net.xiaoyu233.fml.reload.utils.LocaleDataFixer": "knot",
+    "net.xiaoyu233.fml.util.Utils": "knot"
+  },
+  "mixins": [
+    "fish.legacy.accessors.mixins.json",
+    "fish.legacy.mixins.json"
+  ],
+  "entrypoints": {
+    "languageReload": [
+      "org.moddedmite.fishloader.builtin.legacy.game.LegacyTranslations"
+    ]
+  }
+}

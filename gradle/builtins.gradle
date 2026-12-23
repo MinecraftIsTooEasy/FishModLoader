@@ -154,8 +154,8 @@ tasks.named('test', Test) {
 }
 ['runClient', 'runServer'].each { name ->
     tasks.named(name, JavaExec) {
-        def disabled = providers.systemProperty('fabric.debug.disableModIds')
-        if (disabled.present) systemProperty 'fabric.debug.disableModIds', disabled.get()
+        def disabled = providers.systemProperty('fish.debug.disableModIds')
+        if (disabled.present) systemProperty 'fish.debug.disableModIds', disabled.get()
     }
 }
 

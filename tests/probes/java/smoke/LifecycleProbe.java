@@ -25,9 +25,7 @@ public final class LifecycleProbe implements ModInitializer, ClientModInitialize
         initialize.run();
         checkPhase(LifecyclePhase.INITIALIZED);
         expectRejected(initialize);
-        if (!calls.equals(List.of("create", "reload", "main", side))) {
-            throw new AssertionError("Unexpected entrypoint order " + calls);
-        }
+        checkCalls(List.of("create", "reload", "main", side));
     }
 
     static void checkPhase(LifecyclePhase expected) {
@@ -36,7 +34,7 @@ public final class LifecycleProbe implements ModInitializer, ClientModInitialize
         }
     }
 
-    private static void expectRejected(Runnable action) {
+    static void expectRejected(Runnable action) {
         var before = FishLoader.getLifecyclePhase();
         try {
             action.run();
@@ -44,6 +42,10 @@ public final class LifecycleProbe implements ModInitializer, ClientModInitialize
         } catch (IllegalStateException expected) {
             checkPhase(before);
         }
+    }
+
+    static void checkCalls(List<String> expected) {
+        if (!calls.equals(expected)) throw new AssertionError("Unexpected entrypoint order " + calls);
     }
 
     @Override

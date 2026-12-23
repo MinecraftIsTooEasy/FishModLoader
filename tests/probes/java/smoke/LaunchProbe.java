@@ -41,6 +41,9 @@ public final class LaunchProbe {
         public static void main(String[] args) throws Exception {
             String side = args[1];
             checkClassIdentity();
+            if (!Path.of("").toAbsolutePath().normalize().equals(FishModLoader.CONFIG_DIR.toPath().getParent())) {
+                throw new AssertionError("Legacy mods must be able to resolve the game directory from CONFIG_DIR");
+            }
             if (!FishLoader.getEnvironmentType().name().equalsIgnoreCase(side)
                     || FishModLoader.getEnvironmentType() != FishLoader.getEnvironmentType()
                     || FishModLoader.CONFIG_REGISTRY != FishLoader.CONFIG_REGISTRY
@@ -85,14 +88,49 @@ public final class LaunchProbe {
                 load("net.minecraft.NetClientHandler");
             }
 
-            LoaderProbe.verify();
-            LifecycleProbe.verify(side);
-            MultiBlockProbe.verify();
-            SaveBaseline.verify();
+            if (Boolean.getBoolean("probe.ric")) {
+                verifyRic();
+            } else {
+                LoaderProbe.verify();
+                LifecycleProbe.verify(side);
+                MultiBlockProbe.verify();
+                SaveBaseline.verify();
+                LegacyApiProbe.verify();
+            }
             load("net.minecraft.NetLoginHandler");
             LoginProbe.verify();
             System.out.println("Launch probe passed on " + side + " " + FishLoader.getModsJson());
             Launch.blackboard.put("probe.completed", side);
+        }
+
+        // Load RIC only as an external mod, never on the compiler or parent classpath.
+        private static void verifyRic() throws Exception {
+            var bus = net.xiaoyu233.fml.reload.event.MITEEvents.MITE_EVENT_BUS;
+            if (!bus.getClass().getName().equals("moddedmite.rustedironcore.internal.event.BootstrapEventBus")) {
+                throw new AssertionError("RIC did not install its bootstrap bus");
+            }
+            var hooks = load("moddedmite.rustedironcore.internal.event.Hooks");
+            var side = FishLoader.getEnvironmentType();
+            var early = new RegistrationProbe();
+            var late = new RegistrationProbe();
+            bus.register(early);
+            hooks.getMethod("preEntrypoints", net.fabricmc.api.EnvType.class).invoke(null, side);
+            boolean preload = Boolean.getBoolean("probe.preload");
+            early.checkPreload(preload);
+            if (preload) net.minecraft.CraftingManager.getInstance();
+            early.checkGameEvents(preload);
+            bus.register(late);
+            if (FishLoader.isServer()) net.xiaoyu233.fml.relaunch.ModEntrypoints.initializeServer();
+            else net.xiaoyu233.fml.relaunch.ModEntrypoints.initializeClient();
+            hooks.getMethod("postEntrypoints", net.fabricmc.api.EnvType.class).invoke(null, side);
+            net.minecraft.StatList.nopInit();
+            net.minecraft.CraftingManager.getInstance();
+            early.checkGameEvents(true);
+            late.checkGameEvents(true);
+            bus.unregister(early);
+            bus.unregister(late);
+            LegacyApiProbe.verify();
+            System.out.println("RIC registration replay verified");
         }
 
         private static void checkClassIdentity() throws ClassNotFoundException {

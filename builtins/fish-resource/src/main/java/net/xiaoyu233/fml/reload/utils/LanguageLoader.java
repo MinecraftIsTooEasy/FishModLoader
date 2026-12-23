@@ -9,6 +9,7 @@ import net.minecraft.ResourceLocation;
 import net.minecraft.ResourceManager;
 import net.minecraft.ResourcePack;
 import net.xiaoyu233.fml.FishLoader;
+import org.moddedmite.fishloader.builtin.mite.api.LanguageReloadListener;
 
 import java.io.BufferedReader;
 import java.io.FileNotFoundException;
@@ -29,7 +30,7 @@ public final class LanguageLoader {
     }
 
     @FunctionalInterface
-    public interface Listener {
+    public interface Listener extends LanguageReloadListener {
         void reload(Map<String, String> translations, String language);
     }
 
@@ -52,7 +53,7 @@ public final class LanguageLoader {
                     FishLoader.LOGGER.warn("Cannot load fallback video translations", e);
                 }
             }
-            FishLoader.invokeEntrypoints("languageReload", Listener.class, listener -> listener.reload(translations, language));
+            FishLoader.invokeEntrypoints("languageReload", LanguageReloadListener.class, listener -> listener.reload(translations, language));
             if (packs.isEmpty()) {
                 // Custom managers may only expose the combined resource view.
                 loadCombined(manager, language, translations);

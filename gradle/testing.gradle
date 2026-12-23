@@ -5,6 +5,11 @@ sourceSets.launchTest.java.srcDirs = ['tests/launch/java']
 def fixtures = file('tests/mods')
 tasks.named('launchTest', Test) { task ->
     def apiProbe = sourceSets.apiProbe.output.classesDirs
+    if (providers.gradleProperty('ricJar').isPresent()) {
+        def ricJar = file(providers.gradleProperty('ricJar').get())
+        task.inputs.file(ricJar)
+        task.systemProperty 'probe.ricJar', ricJar.absolutePath
+    }
     task.inputs.files(apiProbe).withPropertyName('apiProbe')
     task.systemProperty 'probe.apiClasses', apiProbe.singleFile.absolutePath
     task.inputs.files(probeClasspaths.values()).withPropertyName('gameClasspaths')

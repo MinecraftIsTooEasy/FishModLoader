@@ -1,5 +1,6 @@
 package org.lwjglx.vulkan;
 
+import org.joml.Matrix4fc;
 import org.joml.Vector4f;
 import org.lwjglx.graphics.FrameMetrics;
 import org.lwjglx.opengl.Display;
@@ -48,14 +49,22 @@ public final class LegacyGL {
         var s = scene();
         s.command(() -> s.matrix().perspective((float)Math.toRadians(fov), aspect, near, far));
     }
-    public static void glGetFloat(int name, FloatBuffer out) {
+    private static Matrix4fc matrix(int name) {
         var s = scene();
-        var matrix = switch (name) {
+        return switch (name) {
             case GL_MODELVIEW_MATRIX -> s.model;
             case GL_PROJECTION_MATRIX -> s.projection;
             case GL_TEXTURE_MATRIX -> s.texture[s.unit];
             default -> throw new UnsupportedOperationException("GL matrix " + name);
         };
+    }
+    public static void glGetFloat(int name, FloatBuffer out) {
+        var matrix = matrix(name);
+        if (out.remaining() < 16) throw new BufferOverflowException();
+        for (int i = 0; i < 16; i++) out.put(out.position() + i, matrix.get(i / 4, i % 4));
+    }
+    public static void glGetDouble(int name, DoubleBuffer out) {
+        var matrix = matrix(name);
         if (out.remaining() < 16) throw new BufferOverflowException();
         for (int i = 0; i < 16; i++) out.put(out.position() + i, matrix.get(i / 4, i % 4));
     }
@@ -80,12 +89,21 @@ public final class LegacyGL {
     }
     public static void glAlphaFunc(int function, float alpha) {
         var s = scene();
-        if (function != GL_GREATER) throw new UnsupportedOperationException("Alpha function " + function);
-        s.command(() -> s.alpha = alpha);
+        // The fragment shader tests >. Move the threshold by one float for >=.
+        float ref = Math.clamp(alpha, 0f, 1f);
+        float threshold = switch (function) {
+            case GL_GREATER -> ref;
+            case GL_GEQUAL -> ref == 0 ? -1f : Math.nextDown(ref);
+            default -> throw new UnsupportedOperationException("Alpha function " + function);
+        };
+        s.command(() -> s.alpha = threshold);
     }
     public static void glBlendFunc(int source, int destination) {
+        glBlendFuncSeparate(source, destination, source, destination);
+    }
+    public static void glBlendFuncSeparate(int source, int destination, int sourceAlpha, int destinationAlpha) {
         var s = scene();
-        s.command(() -> { s.source = source; s.destination = destination; });
+        s.command(() -> s.blend = new LegacyScene.Blend(source, destination, sourceAlpha, destinationAlpha));
     }
     public static void glColorMask(boolean r, boolean g, boolean b, boolean a) {
         var s = scene();
@@ -178,6 +196,10 @@ public final class LegacyGL {
         var s = scene();
         s.command(() -> s.textures.parameter(name, value));
     }
+    public static int glGetTexParameteri(int target, int name) {
+        if (target != GL_TEXTURE_2D) throw new UnsupportedOperationException("Texture target " + target);
+        return scene().textures.parameter(name);
+    }
     public static void glTexParameterf(int target, int name, float value) { glTexParameteri(target, name, (int)value); }
     private static void checkPixels(int format, int type) {
         if (format != org.lwjgl.opengl.GL12.GL_BGRA || type != org.lwjgl.opengl.GL12.GL_UNSIGNED_INT_8_8_8_8_REV)
@@ -199,8 +221,8 @@ public final class LegacyGL {
         var s = scene();
         var data = textureData(s, pixels, w, h);
         s.command(() -> {
-            s.textures.allocate(w, h);
-            if (data != null) s.textures.upload(0, 0, w, h, data);
+            s.textures.allocate(level, w, h);
+            if (data != null) s.textures.upload(level, 0, 0, w, h, data);
         });
     }
     public static void glTexSubImage2D(int target, int level, int x, int y, int w, int h,
@@ -208,7 +230,7 @@ public final class LegacyGL {
         checkPixels(format, type);
         var s = scene();
         var data = textureData(s, pixels, w, h);
-        s.command(() -> s.textures.upload(x, y, w, h, data));
+        s.command(() -> s.textures.upload(level, x, y, w, h, data));
     }
 
     // GL_COMPILE stores the pixels now, but resolves the active unit and binding on every replay.
@@ -219,7 +241,7 @@ public final class LegacyGL {
     }
     public static void glCopyTexSubImage2D(int target, int level, int dx, int dy, int x, int y, int w, int h) {
         var s = scene();
-        s.command(() -> s.textures.copy(dx, dy, x, y, w, h));
+        s.command(() -> s.textures.copy(level, dx, dy, x, y, w, h));
     }
     public static void glPixelStorei(int name, int value) {
         if ((name != GL_PACK_ALIGNMENT && name != GL_UNPACK_ALIGNMENT) || (value != 1 && value != 4))
@@ -254,8 +276,21 @@ public final class LegacyGL {
     }
     public static int glGetError() { return GL_NO_ERROR; } // Invalid operations throw at the call site.
     public static boolean glGetBoolean(int name) { return name == GL_DEPTH_WRITEMASK ? scene().depthMask : glIsEnabled(name); }
-    public static int glGetInteger(int name) { return name == GL_MAX_TEXTURE_SIZE ? scene().vk.maxTextureSize : 0; }
+    public static int glGetInteger(int name) {
+        return switch (name) {
+            case org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER_BINDING -> scene().arrays.vertexBuffer;
+            case org.lwjgl.opengl.GL15.GL_ELEMENT_ARRAY_BUFFER_BINDING -> scene().arrays.indexBuffer;
+            case GL_MAX_TEXTURE_SIZE -> scene().vk.maxTextureSize;
+            case GL_TEXTURE_BINDING_2D -> scene().textures.binding();
+            case org.lwjgl.opengl.GL13.GL_ACTIVE_TEXTURE -> GL_TEXTURE0 + scene().unit;
+            default -> 0;
+        };
+    }
     public static void glGetInteger(int name, IntBuffer out) {
+        if (name == GL_TEXTURE_BINDING_2D || name == org.lwjgl.opengl.GL13.GL_ACTIVE_TEXTURE) {
+            out.put(out.position(), glGetInteger(name));
+            return;
+        }
         if (name != GL_VIEWPORT) throw new UnsupportedOperationException("Integer query " + name);
         var view = scene().view;
         if (view == null) view = new LegacyScene.View(0, 0, Display.getFramebufferWidth(), Display.getFramebufferHeight());
@@ -286,7 +321,7 @@ public final class LegacyGL {
         s.command(() -> { s.world.lightU = u; s.world.lightV = v; });
     }
 
-    // Capability-gated VBO and query paths must never enter native OpenGL.
+    // Capability-gated queries must never enter native OpenGL.
     private static UnsupportedOperationException unavailable(String call) {
         return new UnsupportedOperationException(call + " is unavailable in the Vulkan preview");
     }
@@ -294,13 +329,41 @@ public final class LegacyGL {
     public static void glEndQuery(int target) { throw unavailable("glEndQuery"); }
     public static void glGenQueries(IntBuffer ids) { throw unavailable("glGenQueries"); }
     public static void glGetQueryObjectu(int id, int name, IntBuffer out) { throw unavailable("glGetQueryObjectu"); }
-    public static void glBindBuffer(int target, int id) { throw unavailable("glBindBuffer"); }
-    public static void glBufferData(int target, ByteBuffer data, int usage) { throw unavailable("glBufferData"); }
-    public static void glGenBuffers(IntBuffer ids) { throw unavailable("glGenBuffers"); }
-    public static void glColorPointer(int size, int type, int stride, long offset) { throw unavailable("VBO colors"); }
-    public static void glNormalPointer(int type, int stride, long offset) { throw unavailable("VBO normals"); }
-    public static void glTexCoordPointer(int size, int type, int stride, long offset) { throw unavailable("VBO UVs"); }
-    public static void glVertexPointer(int size, int type, int stride, long offset) { throw unavailable("VBO vertices"); }
+    public static void glPushClientAttrib(int mask) { var s = scene(); s.buffers.push(s, mask); }
+    public static void glPopClientAttrib() { var s = scene(); s.arrays = s.buffers.pop(); }
+    public static void glBindBuffer(int target, int id) { var s = scene(); s.buffers.bind(s.arrays, target, id); }
+    public static void glBufferData(int target, ByteBuffer data, int usage) { var s = scene(); s.buffers.upload(s, target, data); }
+    public static void glBufferData(int target, IntBuffer data, int usage) { var s = scene(); s.buffers.upload(s, target, data); }
+    public static void glBufferData(int target, FloatBuffer data, int usage) { var s = scene(); s.buffers.upload(s, target, data); }
+    public static int glGenBuffers() { return scene().buffers.generate(); }
+    public static void glGenBuffers(IntBuffer ids) {
+        for (int i = ids.position(); i < ids.limit(); i++) ids.put(i, glGenBuffers());
+    }
+    public static void glDeleteBuffers(int id) { var s = scene(); s.buffers.delete(s, id); }
+    public static void glDeleteBuffers(IntBuffer ids) {
+        for (int i = ids.position(); i < ids.limit(); i++) glDeleteBuffers(ids.get(i));
+    }
+    public static void glColorPointer(int size, int type, int stride, long offset) {
+        var a = scene().arrays;
+        a.colorId = a.pointer(stride, offset, 20, size == 4 && type == GL_UNSIGNED_BYTE);
+    }
+    public static void glNormalPointer(int type, int stride, long offset) {
+        var a = scene().arrays;
+        a.normalId = a.pointer(stride, offset, 24, type == GL_BYTE);
+    }
+    public static void glTexCoordPointer(int size, int type, int stride, long offset) {
+        var a = scene().arrays;
+        if (a.clientUnit == 0) a.uvId = a.pointer(stride, offset, 12, size == 2 && type == GL_FLOAT);
+        else a.lightId = a.pointer(stride, offset, 28, size == 2 && type == GL_SHORT);
+    }
+    public static void glVertexPointer(int size, int type, int stride, long offset) {
+        var a = scene().arrays;
+        a.positionId = a.pointer(stride, offset, 0, size == 3 && type == GL_FLOAT);
+    }
+    public static void glDrawElements(int mode, int count, int type, long offset) {
+        var s = scene();
+        s.buffers.draw(s, mode, count, type, offset);
+    }
 
     public static void glColorMaterial(int face, int mode) { scene().world.material = mode; }
     // Callers may pass heap buffers, slices or native memory. Keep their positions unchanged.

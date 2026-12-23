@@ -84,6 +84,11 @@ public final class Lwjgl3Transformer {
         return switch (owner) {
             case "org/lwjgl/opengl/GL11", "org/lwjgl/opengl/GL13", "org/lwjgl/opengl/ARBMultitexture",
                     "org/lwjgl/opengl/ARBOcclusionQuery", "org/lwjgl/opengl/ARBVertexBufferObject" -> true;
+            case "org/lwjgl/opengl/GL14" -> name.equals("glBlendFuncSeparate");
+            case "org/lwjgl/opengl/GL15" -> switch (name) {
+                case "glGenBuffers", "glBindBuffer", "glBufferData", "glDeleteBuffers" -> true;
+                default -> false;
+            };
             case "org/lwjgl/util/glu/Project", "org/lwjgl/util/glu/GLU" -> name.equals("gluPerspective");
             default -> false;
         };

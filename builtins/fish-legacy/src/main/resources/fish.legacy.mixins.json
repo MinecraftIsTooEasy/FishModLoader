@@ -1,0 +1,30 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "compatibilityLevel": "JAVA_25",
+  "package": "org.moddedmite.fishloader.builtin.legacy.game.mixin",
+  "mixins": [
+    "util.ItemStackMixin",
+    "util.ItemMixin",
+    "util.EntityMixin",
+    "util.BlockMixin",
+    "registry.TileEntityRegistryMixin",
+    "registry.ServerCommandManagerMixin",
+    "registry.ItemBlockRecipeRegistryMixin",
+    "registry.EntityRegistryMixin",
+    "registry.EnchantmentRegisterMixin",
+    "network.PacketTrans",
+    "api.ItemToolMixin",
+    "MinecraftServerTrans",
+    "DedicatedServerMixin",
+    "CommandHandlerTrans"
+  ],
+  "client": [
+    "registry.SoundsRegistryMixin",
+    "registry.EntityRendererRegisterMixin",
+    "client.TileEntityRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

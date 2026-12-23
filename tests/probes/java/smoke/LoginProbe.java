@@ -64,7 +64,8 @@ final class LoginProbe {
 
     // Keep the old peer's order, spelling and fields independent of both registry views.
     private static String expectedWireMods() {
-        String external = "fishloader_lifecycle_probe";
+        boolean ric = Boolean.getBoolean("probe.ric");
+        String external = ric ? "rusted_iron_core" : "fishloader_lifecycle_probe";
         var expectedIds = Set.of("fishloader", external, "java", "minecraft", "mite");
         var actualIds = FishLoader.getModsMapForLoginCheck().keySet();
         if (!actualIds.equals(expectedIds)) throw new AssertionError("Unexpected login check IDs " + actualIds);
@@ -73,7 +74,10 @@ final class LoginProbe {
         var java = entry("java", Integer.toString(Runtime.version().feature()));
         var minecraft = entry("minecraft", "1.6.4-mite");
         var mite = entry("mite", "196");
-        var mods = List.of(loader, entry(external, "1.0.0"), java, minecraft, mite);
+        var mods = ric
+                ? List.of(loader, java, minecraft, mite, entry(external, FishLoader.getModContainer(external)
+                        .orElseThrow().getMetadata().getVersion().getFriendlyString()))
+                : List.of(loader, entry(external, "1.0.0"), java, minecraft, mite);
         return "[" + String.join(",", mods) + "]";
     }
 

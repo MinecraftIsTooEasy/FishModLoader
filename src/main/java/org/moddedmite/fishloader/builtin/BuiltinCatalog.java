@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.Strictness;
+import net.fabricmc.loader.api.metadata.ModEnvironment;
 import net.fabricmc.loader.impl.util.UrlUtil;
 
 import java.io.IOException;
@@ -65,7 +66,16 @@ record BuiltinCatalog(List<Fallback> rules, List<BuiltinModule> modules) {
                 require(ids.add(id), "Duplicate module " + id);
                 require(!BuiltinPlan.PLATFORM.contains(id), "Reserved platform ID " + id);
                 if (path.endsWith("/builtin.json")) {
-                    var mod = BuiltinModule.parse(id, JSON.fromJson(Files.readString(file), JsonObject.class));
+                    var doc = JSON.fromJson(Files.readString(file), JsonObject.class);
+                    var discovery = doc.remove("discovery");
+                    var mod = BuiltinModule.parse(id, doc);
+                    if (discovery != null) {
+                        require(!mod.required() && mod.environment() == ModEnvironment.UNIVERSAL
+                                && mod.releases().isEmpty(), "Discovery rules require an optional universal module");
+                        var policy = discovery.getAsJsonObject();
+                        require(policy.keySet().equals(Set.of("fallbacks")), "Invalid discovery fields");
+                        addFallbacks(id, policy, rules, names, priorities);
+                    }
                     require(packages.add(mod.gamePackage()), "Duplicate game package " + mod.gamePackage());
                     for (String name : mod.legacyClasses().keySet()) {
                         require(legacyClasses.add(name), "Duplicate legacy class " + name);
@@ -82,19 +92,24 @@ record BuiltinCatalog(List<Fallback> rules, List<BuiltinModule> modules) {
                 require("discovery".equals(string(module.get("kind"))), "Expected kind discovery");
                 require(module.getAsJsonPrimitive("defaultEnabled").isBoolean() && module.get("defaultEnabled").getAsBoolean(),
                         "defaultEnabled must be true");
-                var fallbacks = module.getAsJsonArray("fallbacks");
-                require(!fallbacks.isEmpty(), "Missing fallback rules");
-                for (var value : fallbacks) {
-                    var rule = fallback(id, value.getAsJsonObject());
-                    require(names.add(rule.name()), "Duplicate metadata file " + rule.name());
-                    require(priorities.add(rule.priority()), "Duplicate priority " + rule.priority());
-                    rules.add(rule);
-                }
+                addFallbacks(id, module, rules, names, priorities);
             } catch (RuntimeException e) {
                 throw new IOException("Invalid builtin declaration " + file + ": " + e.getMessage(), e);
             }
         }
         return new BuiltinCatalog(List.copyOf(rules), List.copyOf(modules));
+    }
+
+    private static void addFallbacks(String id, JsonObject module, List<Fallback> rules,
+                                     Set<String> names, Set<Integer> priorities) {
+        var fallbacks = module.getAsJsonArray("fallbacks");
+        require(!fallbacks.isEmpty(), "Missing fallback rules");
+        for (var value : fallbacks) {
+            var rule = fallback(id, value.getAsJsonObject());
+            require(names.add(rule.name()), "Duplicate metadata file " + rule.name());
+            require(priorities.add(rule.priority()), "Duplicate priority " + rule.priority());
+            rules.add(rule);
+        }
     }
 
     private static List<String> declarations(String index) throws IOException {

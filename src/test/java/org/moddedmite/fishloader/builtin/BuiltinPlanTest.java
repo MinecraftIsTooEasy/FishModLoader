@@ -64,6 +64,23 @@ class BuiltinPlanTest {
     }
 
     @Test
+    void disablesLegacyDiscoveryAndGameClassesTogether() {
+        var catalog = BuiltinCatalog.load();
+        String bus = "net.xiaoyu233.fml.reload.event.MITEEvents";
+        for (var side : EnvType.values()) {
+            var enabled = plan(catalog, side);
+            assertTrue(enabled.activeIds().contains("fish-legacy"));
+            assertTrue(enabled.legacyGameClasses().contains(bus));
+            assertEquals(List.of("fish.mod.json", "fml.mod.json", "fabric.mod.json"), enabled.discovery().names());
+            var disabled = plan(catalog, side, "fish-legacy");
+            assertFalse(disabled.activeIds().contains("fish-legacy"));
+            assertFalse(disabled.legacyGameClasses().contains(bus));
+            assertEquals(List.of("fish.mod.json"), disabled.discovery().names());
+            assertTrue(disabled.legacyGameClasses().contains("net.xiaoyu233.fml.reload.utils.IdUtil"));
+        }
+    }
+
+    @Test
     void enforcesShippedModuleRequirementsOnTheApplicableSide() {
         var catalog = BuiltinCatalog.load();
         for (var side : EnvType.values()) {

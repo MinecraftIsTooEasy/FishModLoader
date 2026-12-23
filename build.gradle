@@ -180,11 +180,32 @@ def prepareMappings = tasks.register('prepareLoaderMappings') {
     }
 }
 
+// The patcher's download mode bypasses the launcher cache. Give it a tracked
+// local input when possible and let it verify the client size and SHA-256.
+def localVanillaClient = {
+    def home = providers.systemProperty('user.home').get()
+    def os = providers.systemProperty('os.name').get().toLowerCase(Locale.ROOT)
+    def gameDir = new File(home, '.minecraft')
+    if (os.startsWith('mac')) {
+        gameDir = new File(home, 'Library/Application Support/minecraft')
+    } else if (os.startsWith('windows')) {
+        def appData = providers.environmentVariable('APPDATA').getOrElse(new File(home, 'AppData/Roaming').path)
+        gameDir = new File(appData, '.minecraft')
+    }
+    return [
+            new File(gameDir, 'cache/SHA-1/17/1703704407101cf72bd88e68579e3696ce733ecd'),
+            new File(gameDir, 'versions/1.6.4/1.6.4.jar')
+    ].find { it.isFile() }
+}
+
 mitePatcher {
-    // Keep the plugin's explicit flag, offline mode and local JAR inputs intact.
-    if (!providers.gradleProperty('miteAutoDownload').isPresent() && !gradle.startParameter.offline
-            && !vanillaJar.isPresent() && !patchedJar.isPresent()) {
-        download.convention(true)
+    if (!providers.gradleProperty('miteAutoDownload').isPresent() && !vanillaJar.isPresent() && !patchedJar.isPresent()) {
+        def client = localVanillaClient()
+        if (client != null) {
+            vanillaJar.fileValue(client)
+        } else if (!gradle.startParameter.offline) {
+            download.convention(true)
+        }
     }
     mappings = layout.file(prepareMappings.map { it.outputs.files.singleFile })
     accessWidener = file('src/main/resources/fishmodloader.accesswidener')

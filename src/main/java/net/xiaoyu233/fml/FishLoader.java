@@ -39,7 +39,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 public final class FishLoader {
-   public static final File CONFIG_DIR = ModConfig.DIRECTORY.toFile();
+   public static final File CONFIG_DIR = ModConfig.DIRECTORY.toAbsolutePath().normalize().toFile();
    public static final String VERSION = Constants.VERSION;
    private static final String MOD_ID = Constants.MOD_ID;
    public static final Logger LOGGER = LoaderLog.LOGGER;
@@ -160,6 +160,22 @@ public final class FishLoader {
          content = content.replaceFirst("\\A(accessWidener[ \\t]+v[12][ \\t]+)named(?=\\s|$)", "$1intermediary");
       }
       reader.read(content.getBytes(StandardCharsets.UTF_8), namespace.id());
+   }
+
+   /** Code sources can be shared by several builtins or absent for generated classes. */
+   public static Optional<String> getModIdForClass(Class<?> type) {
+      try {
+         var source = type.getProtectionDomain().getCodeSource();
+         if (source == null || source.getLocation() == null) return Optional.empty();
+         var path = Path.of(source.getLocation().toURI());
+         var matches = getModsMap().values().stream().distinct()
+                 .filter(mod -> mod.getCodeSourcePaths().contains(path))
+                 .map(mod -> mod.getMetadata().getId()).limit(2).toList();
+         if (matches.size() == 1) return Optional.of(matches.getFirst());
+      } catch (java.net.URISyntaxException | RuntimeException ignored) {
+         // A diagnostic must never obscure a subscriber failure.
+      }
+      return Optional.empty();
    }
 
    public static ImmutableMap<String, ModContainerImpl> getModsMap() {

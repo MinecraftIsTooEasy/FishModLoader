@@ -10,11 +10,12 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.lwjgl.opengl.GL11.*;
+import static org.lwjgl.opengl.GL12.GL_TEXTURE_MAX_LEVEL;
 import static org.lwjgl.util.vma.Vma.*;
 import static org.lwjgl.vulkan.VK14.*;
 import static org.lwjglx.vulkan.VulkanContext.check;
 
-/** Base-level BGRA images used by MITE's texture manager. Queue writes in draw order. */
+/** Mipmapped BGRA images used by MITE's texture manager. Queue writes in draw order. */
 final class LegacyTextures implements AutoCloseable {
     private final LegacyScene scene;
     private final VulkanContext vk;
@@ -29,22 +30,67 @@ final class LegacyTextures implements AutoCloseable {
     private final Texture white = new Texture();
 
     private final class Texture {
-        int flags;
+        int min = GL_NEAREST, mag = GL_NEAREST, wrapS = GL_REPEAT, wrapT = GL_REPEAT;
+        int maxLevel = 1000;
         Image image;
+
+        int samplerKey() {
+            boolean mipmapped = min == GL_NEAREST_MIPMAP_NEAREST || min == GL_LINEAR_MIPMAP_NEAREST
+                    || min == GL_NEAREST_MIPMAP_LINEAR || min == GL_LINEAR_MIPMAP_LINEAR;
+            boolean linear = min == GL_LINEAR || min == GL_LINEAR_MIPMAP_NEAREST || min == GL_LINEAR_MIPMAP_LINEAR;
+            int lod = mipmapped ? Math.min(maxLevel, image.mips.lastUploaded()) : 0;
+            return (mag == GL_LINEAR ? 1 : 0) | (linear ? 2 : 0)
+                    | (wrapS != GL_REPEAT ? 4 : 0) | (wrapT != GL_REPEAT ? 8 : 0)
+                    | (min == GL_NEAREST_MIPMAP_LINEAR || min == GL_LINEAR_MIPMAP_LINEAR ? 16 : 0)
+                    | (lod << 5);
+        }
+    }
+
+    // GL defines levels individually. Vulkan needs the complete extent when the image is created.
+    static final class MipChain {
+        final int width, height, levels;
+        private int defined = 1, uploaded;
+
+        MipChain(int width, int height) {
+            this.width = width;
+            this.height = height;
+            levels = Integer.SIZE - Integer.numberOfLeadingZeros(Math.max(width, height));
+        }
+
+        int width(int level) { return Math.max(1, width >> level); }
+        int height(int level) { return Math.max(1, height >> level); }
+
+        void define(int level, int w, int h) {
+            if (level < 0 || level >= levels || w != width(level) || h != height(level))
+                throw new IllegalArgumentException("Invalid mip level " + level + " dimensions " + w + "x" + h);
+            defined |= 1 << level;
+            uploaded &= ~(1 << level);
+        }
+
+        void checkRegion(int level, int x, int y, int w, int h) {
+            if (level < 0 || level >= levels || (defined & (1 << level)) == 0 || x < 0 || y < 0 || w <= 0 || h <= 0
+                    || x > width(level) - w || y > height(level) - h)
+                throw new IllegalArgumentException("Invalid texture region " + x + "," + y + " " + w + "x" + h
+                        + " at level " + level + " of " + width + "x" + height);
+        }
+
+        void markUploaded(int level) { uploaded |= 1 << level; }
+
+        // Never sample across a gap in a partially uploaded mip chain.
+        int lastUploaded() { return Integer.numberOfTrailingZeros(~uploaded) - 1; }
     }
 
     private final class Image implements AutoCloseable {
-        final int width, height;
+        final MipChain mips;
         long handle, allocation, view;
-        boolean initialized, populated;
+        boolean initialized;
         final Map<Integer, Long> sets = new HashMap<>();
 
         Image(int width, int height) {
-            this.width = width;
-            this.height = height;
+            mips = new MipChain(width, height);
             try (var stack = MemoryStack.stackPush()) {
                 var info = VkImageCreateInfo.calloc(stack).sType$Default().imageType(VK_IMAGE_TYPE_2D)
-                        .format(VK_FORMAT_B8G8R8A8_UNORM).mipLevels(1).arrayLayers(1).samples(VK_SAMPLE_COUNT_1_BIT)
+                        .format(VK_FORMAT_B8G8R8A8_UNORM).mipLevels(mips.levels).arrayLayers(1).samples(VK_SAMPLE_COUNT_1_BIT)
                         .usage(VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
                 info.extent().set(width, height, 1);
                 var memory = VmaAllocationCreateInfo.calloc(stack).usage(VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE);
@@ -55,7 +101,7 @@ final class LegacyTextures implements AutoCloseable {
                 allocation = pointer.get(0);
                 var viewInfo = VkImageViewCreateInfo.calloc(stack).sType$Default().image(handle)
                         .viewType(VK_IMAGE_VIEW_TYPE_2D).format(info.format());
-                viewInfo.subresourceRange().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).levelCount(1).layerCount(1);
+                viewInfo.subresourceRange().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).levelCount(mips.levels).layerCount(1);
                 check(vkCreateImageView(vk.device, viewInfo, null, out), "Create texture view");
                 view = out.get(0);
             } catch (Throwable failure) {
@@ -123,7 +169,7 @@ final class LegacyTextures implements AutoCloseable {
             check(vkCreateDescriptorPool(vk.device, poolInfo, null, out), "Create texture pool");
             pool = out.get(0);
             white.image = new Image(1, 1);
-            upload(white.image, 0, 0, 1, 1, IntBuffer.wrap(new int[]{-1}));
+            upload(white.image, 0, 0, 0, 1, 1, IntBuffer.wrap(new int[]{-1}));
         } catch (Throwable failure) {
             close();
             throw failure;
@@ -135,6 +181,8 @@ final class LegacyTextures implements AutoCloseable {
             var info = VkSamplerCreateInfo.calloc(stack).sType$Default()
                     .magFilter((flags & 1) != 0 ? VK_FILTER_LINEAR : VK_FILTER_NEAREST)
                     .minFilter((flags & 2) != 0 ? VK_FILTER_LINEAR : VK_FILTER_NEAREST)
+                    .mipmapMode((flags & 16) != 0 ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST)
+                    .maxLod(flags >>> 5)
                     .addressModeU((flags & 4) != 0 ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_REPEAT)
                     .addressModeV((flags & 8) != 0 ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_REPEAT);
             var out = stack.mallocLong(1);
@@ -144,6 +192,7 @@ final class LegacyTextures implements AutoCloseable {
     }
 
     int generate() { return next++; }
+    int binding() { return bound[scene.unit]; }
     void bind(int id) { bound[scene.unit] = id; }
     private Texture active() { return textures.computeIfAbsent(bound[scene.unit], id -> new Texture()); }
 
@@ -176,50 +225,66 @@ final class LegacyTextures implements AutoCloseable {
 
     long descriptor(int unit) {
         Texture texture = enabled[unit] ? textures.get(bound[unit]) : null;
-        if (texture == null || texture.image == null || !texture.image.populated) texture = white;
-        return texture.image.descriptor(texture.flags);
+        if (texture == null || texture.image == null || texture.image.mips.lastUploaded() < 0) texture = white;
+        return texture.image.descriptor(texture.samplerKey());
+    }
+
+    int parameter(int name) {
+        var texture = active();
+        return switch (name) {
+            case GL_TEXTURE_MAG_FILTER -> texture.mag;
+            case GL_TEXTURE_MIN_FILTER -> texture.min;
+            case GL_TEXTURE_WRAP_S -> texture.wrapS;
+            case GL_TEXTURE_WRAP_T -> texture.wrapT;
+            case GL_TEXTURE_MAX_LEVEL -> texture.maxLevel;
+            default -> throw new UnsupportedOperationException("Texture parameter " + name);
+        };
     }
 
     void parameter(int name, int value) {
-        int bit = switch (name) {
-            case GL_TEXTURE_MAG_FILTER -> 1;
-            case GL_TEXTURE_MIN_FILTER -> 2;
-            case GL_TEXTURE_WRAP_S -> 4;
-            case GL_TEXTURE_WRAP_T -> 8;
-            default -> 0;
-        };
-        boolean set = bit <= 2 ? value == GL_LINEAR : value != GL_REPEAT;
         var texture = active();
-        texture.flags = set ? texture.flags | bit : texture.flags & ~bit;
+        switch (name) {
+            case GL_TEXTURE_MAG_FILTER -> texture.mag = value;
+            case GL_TEXTURE_MIN_FILTER -> texture.min = value;
+            case GL_TEXTURE_WRAP_S -> texture.wrapS = value;
+            case GL_TEXTURE_WRAP_T -> texture.wrapT = value;
+            case GL_TEXTURE_MAX_LEVEL -> texture.maxLevel = Math.max(0, value);
+        }
     }
 
-    void allocate(int width, int height) {
+    void allocate(int level, int width, int height) {
         if (width < 1 || height < 1 || width > vk.maxTextureSize || height > vk.maxTextureSize)
             throw new IllegalArgumentException("Invalid texture dimensions " + width + "x" + height);
         var texture = active();
+        if (level != 0) {
+            if (texture.image == null) throw new IllegalStateException("Missing base image for texture " + binding());
+            texture.image.mips.define(level, width, height);
+            return;
+        }
         var replacement = new Image(width, height);
         if (texture.image != null) scene.retired.add(texture.image::close);
         texture.image = replacement;
     }
 
-    void upload(int x, int y, int w, int h, IntBuffer pixels) {
-        upload(active().image, x, y, w, h, pixels);
+    void upload(int level, int x, int y, int w, int h, IntBuffer pixels) {
+        upload(active().image, level, x, y, w, h, pixels);
     }
 
-    private void upload(Image dst, int x, int y, int w, int h, IntBuffer pixels) {
+    private void upload(Image dst, int level, int x, int y, int w, int h, IntBuffer pixels) {
+        if (dst == null) throw new IllegalStateException("Missing image for texture " + binding());
+        dst.mips.checkRegion(level, x, y, w, h);
         int count = Math.multiplyExact(w, h);
-        if (dst == null || x < 0 || y < 0 || w <= 0 || h <= 0 || x > dst.width - w || y > dst.height - h
-                || pixels.remaining() < count) throw new IllegalArgumentException("Invalid texture region");
+        if (pixels.remaining() < count) throw new IllegalArgumentException("Insufficient texture data");
         var staging = new UploadBuffer(vk, Math.multiplyExact(count, 4), VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
         scene.retired.add(staging::close);
         staging.data.asIntBuffer().put(pixels.slice(pixels.position(), count));
         staging.flush(count * 4);
         if (FrameMetrics.DETAIL) FrameMetrics.textureBytes += (long) count * 4;
-        dst.populated = true;
+        dst.mips.markUploaded(level);
         scene.transfer((cmd, image, width, height) -> dst.transfer(cmd, () -> {
             try (var stack = MemoryStack.stackPush()) {
                 var region = VkBufferImageCopy.calloc(1, stack);
-                region.get(0).imageSubresource().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
+                region.get(0).imageSubresource().mipLevel(level).aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
                 region.get(0).imageOffset().set(x, y, 0);
                 region.get(0).imageExtent().set(w, h, 1);
                 vkCmdCopyBufferToImage(cmd, staging.buffer, dst.handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, region);
@@ -227,11 +292,11 @@ final class LegacyTextures implements AutoCloseable {
         }));
     }
 
-    void copy(int dx, int dy, int x, int y, int w, int h) {
+    void copy(int level, int dx, int dy, int x, int y, int w, int h) {
         Image dst = active().image;
-        if (dst == null || x < 0 || y < 0 || dx < 0 || dy < 0 || w <= 0 || h <= 0
-                || dx > dst.width - w || dy > dst.height - h) throw new IllegalArgumentException("Invalid texture copy");
-        dst.populated = true;
+        if (dst == null || x < 0 || y < 0) throw new IllegalArgumentException("Invalid texture copy");
+        dst.mips.checkRegion(level, dx, dy, w, h);
+        dst.mips.markUploaded(level);
         scene.transfer((LegacyScene.FrameCopy) (cmd, source, width, height) -> dst.transfer(cmd, () -> {
             // A small window may expose only part of the fixed 256x256 panorama viewport.
             int columns = Math.min(width - x, w), rows = Math.min(height - y, h);
@@ -243,7 +308,7 @@ final class LegacyTextures implements AutoCloseable {
                 var blit = VkImageBlit.calloc(1, stack);
                 var region = blit.get(0);
                 region.srcSubresource().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
-                region.dstSubresource().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
+                region.dstSubresource().mipLevel(level).aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
                 // GL copies from the lower left. Row zero of a sampled texture is its first row.
                 region.srcOffsets(0).set(x, height - y, 0);
                 region.srcOffsets(1).set(x + columns, height - y - rows, 1);

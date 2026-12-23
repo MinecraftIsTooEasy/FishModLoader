@@ -14,9 +14,22 @@ class MixinTest {
     @ParameterizedTest
     @ValueSource(strings = {"client", "server"})
     void appliesBuiltinMixins(String side) throws Exception {
-        var report = BUILD.resolve("reports/mixins/" + side + ".tsv");
+        verify(side, false);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"client", "server"})
+    void disablesLegacyMixins(String side) throws Exception {
+        verify(side, true);
+    }
+
+    private void verify(String side, boolean noLegacy) throws Exception {
+        String scenario = noLegacy ? side + "-modern" : side;
+        var report = BUILD.resolve("reports/mixins/" + scenario + ".tsv");
         Files.deleteIfExists(report);
-        run(BUILD.resolve("smoke/mixins").resolve(side), classpath(side), Map.of(
+        run(BUILD.resolve("smoke/mixins").resolve(scenario), classpath(side), Map.of(
+                "probe.noLegacy", noLegacy,
+                "fish.debug.disableModIds", noLegacy ? "fish-legacy" : "",
                 "minecraft.path", GAME,
                 "mixin.debug.countInjections", true,
                 "probe.report", report,

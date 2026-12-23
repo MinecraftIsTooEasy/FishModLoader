@@ -2,6 +2,8 @@
 
 ## v4.1.0（开发中）
 
+- 原游戏内容、注册事件和配方 API 迁回默认启用的 `fish-legacy`，保留旧包名。仅使用这些 API 的模组可移除对 RIC 的依赖。
+- 通过 `-Dfish.debug.disableModIds=fish-legacy` 可同时关闭旧元数据发现和旧游戏 API 的 Mixin。
 - 支持vulkan并进行性能优化。
 - 重绘视频设置GUI。
 - 将 OpenGL 上下文管理与 SDL3 窗口管理分离。

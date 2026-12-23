@@ -6,6 +6,7 @@
   "environment": "*",
   "depends": {"fish-mite": "*"},
   "legacyClasses": {
+    "net.xiaoyu233.fml.util.IdUtil": "knot",
     "net.xiaoyu233.fml.reload.utils.IdUtil": "knot",
     "net.xiaoyu233.fml.reload.utils.MultiBlockChanges": "knot",
     "net.xiaoyu233.fml.reload.utils.id.IdAllocator": "knot",
