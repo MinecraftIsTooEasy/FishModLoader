@@ -9,7 +9,7 @@ def runtimeProjects = modules.collect { project(":builtins:$it") }.findAll { it.
 def fixtures = testModules.collect { project(":builtinTests:$it") }
 def implementations = (runtimeProjects + fixtures).collectEntries { [(it.name): it] }
 if (modules.intersect(testModules)) throw new GradleException('Test builtin IDs must be distinct from shipped modules')
-def moduleCompile = files(loaderClasses, sourceSets.main.compileClasspath, configurations.gameCompile,
+def moduleCompile = files(loaderCoreClasses, sourceSets.main.compileClasspath, configurations.gameCompile,
         sourceSets.lwjgl3.output.classesDirs)
 implementations.values().each { mod ->
     mod.pluginManager.apply('java')
@@ -35,7 +35,7 @@ probeUnpackedLoader.from(sourceSets.main.output, sourceSets.bootstrap.output, bu
 
 sourceSets {
     builtinIndex {
-        def parser = files(loaderClasses,
+        def parser = files(loaderCoreClasses,
                 configurations.compileClasspath.filter { it.name.startsWith('gson-') })
         compileClasspath += parser
         runtimeClasspath += parser

@@ -3,6 +3,8 @@ package org.moddedmite.fishloader;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -48,18 +50,22 @@ class LaunchTest {
         assertTrue(output.contains("Launch probe passed on " + side));
     }
 
-    @Test
-    void jarServer(@TempDir Path dir) throws Exception {
-        // Start from the distribution alone. JarMain discovers the game and the legacy probe.
+    @ParameterizedTest
+    @ValueSource(strings = {"fml.mod.json", "fabric.mod.json", "fish.mod.json"})
+    void jarServer(String descriptor, @TempDir Path dir) throws Exception {
+        // New metadata can still reference legacy APIs with both fallback formats disabled.
         Files.copy(GAME, dir.resolve(GAME.getFileName()));
         Path mod = dir.resolve("mods/probe");
         Files.createDirectories(mod.resolve("smoke"));
         Files.copy(CLASSES.resolve("smoke/JarServerProbe.class"), mod.resolve("smoke/JarServerProbe.class"));
-        Files.copy(FIXTURES.resolve("server/fml.mod.json"), mod.resolve("fml.mod.json"));
+        Files.copy(FIXTURES.resolve("server/fml.mod.json"), mod.resolve(descriptor));
         Path marker = dir.resolve("preLaunch.json");
-        run(dir, System.getProperty("probe.loader"), Map.of(
-                "probe.server.marker", marker, "fabric.addMods", mod
+        boolean modern = descriptor.equals("fish.mod.json");
+        String output = run(dir, System.getProperty("probe.loader"), Map.of(
+                "probe.server.marker", marker, "fabric.addMods", mod,
+                "fabric.debug.disableModIds", modern ? "fish-legacy" : ""
         ), "net.xiaoyu233.fml.relaunch.server.JarMain");
+        if (modern) assertTrue(output.contains("Builtin discovery fish-legacy: disabled"));
         assertTrue(Files.isRegularFile(marker), "Standalone server did not reach preLaunch");
         assertTrue(Files.notExists(dir.resolve("config/fish-video.json")), "Server created client video settings");
     }

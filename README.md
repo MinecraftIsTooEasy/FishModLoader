@@ -18,6 +18,7 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 | `bash gradlew test` | Run unit tests for builtin declarations, configuration and login rules |
 | `bash gradlew integrationTest` | Test discovery, storage and remapping with the packaged loader |
 | `bash gradlew launchTest` | Launch isolated client, server, resource and Mixin probes without a display |
+| `bash gradlew smokeJarServer` | Check legacy Java APIs under all three descriptor names, including native metadata with legacy discovery disabled |
 | `bash gradlew checkFishLoaderRuntimeMetadata` | Verify the runtime descriptor and 32 native binaries for x64 and ARM64 on Windows, Linux and macOS |
 | `bash gradlew checkRendererModes smokeLwjgl3 smokeAutoRenderer` | Check renderer selection, legacy GL calls and LWJGL linkage without a window |
 | `bash gradlew testLwjgl3Window` | Exercise window creation, fullscreen, framebuffer, input, audio and recreation on a desktop |

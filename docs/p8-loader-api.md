@@ -1,6 +1,6 @@
 # P8 公共库与兼容门面设计
 
-P8a 和 P8b 已完成，P8c 待实施。P6 让核心脱离游戏编译，P7 让模块声明自己的设置。P8 要让一个只用初始化、配置和 Mod 查询的入口，**在编译类路径上没有 Loader 实现、游戏和内置模块时也能通过编译**。同一份入口字节码随后在正式 Loader 上运行，已编译的旧 Mod 继续使用原有类和方法。
+P8a、P8b、P8c 均已完成。P6 让核心脱离游戏编译，P7 让模块声明自己的设置。P8 让一个只用初始化、配置和 Mod 查询的入口，**在编译类路径上没有 Loader 实现、游戏和内置模块时也能通过编译**。同一份入口字节码随后在正式 Loader 上运行，已编译的旧 Mod 继续使用原有类和方法。
 
 ## 边界
 
@@ -15,7 +15,7 @@ P8a 和 P8b 已完成，P8c 待实施。P6 让核心脱离游戏编译，P7 让�
 根工程装配四个项目、bootstrap、共享资源和内置模块。
 ```
 
-| 工程与建议源码目录 | 职责 | 依赖限制 |
+| 工程与源码目录 | 职责 | 依赖限制 |
 | --- | --- | --- |
 | `:config` · `src/config/java` | 配置定义、编解码、文件读写、注册与重载，保留原有配置类型 | 只引入实际使用的基础库，不读内置索引，不初始化 Loader |
 | `:loader-api` · `src/loader-api/java` | 初始化接口、环境、版本、元数据、入口、映射查询接口和 Fish 只读查询 | 允许配置类型。不能引用启动器、发现器、Knot 或 Mixin |
@@ -70,11 +70,11 @@ public final class Example implements ModInitializer {
 
 现有 `net.xiaoyu233.fml.FishLoader` 留在核心，保持可用。其公开方法中包含 `ModContainerImpl`、`ModCandidate.BuiltinMod`、Mixin、AW 和启动控制，这些签名整体搬入 API 会导致循环依赖。新查询接口不暴露这些类型，也不接管握手过滤和资源顺序。
 
-## P8c 旧版门面
+## P8c 旧版门面（已完成）
 
-[FishModLoader](../src/main/java/net/xiaoyu233/fml/FishModLoader.java) 和 [Configs](../src/main/java/net/xiaoyu233/fml/config/Configs.java) 只改变编译归属。保留字段描述符、嵌套类、方法、异常和原来的静态初始化语义。验证 `CONFIG_REGISTRY`、`FieldReference`、容器与日志对象身份，覆盖旧门面先访问的情况。旧 Mixin 构造与扫描辅助类一起迁移，保留外部调用能力。
+[FishModLoader](../src/loader-compat/java/net/xiaoyu233/fml/FishModLoader.java) 和 [Configs](../src/loader-compat/java/net/xiaoyu233/fml/config/Configs.java) 只改变编译归属。保留字段描述符、嵌套类、方法、异常和原来的静态初始化语义。验证 `CONFIG_REGISTRY`、`FieldReference`、容器与日志对象身份，覆盖旧门面先访问的情况。旧 Mixin 构造与扫描辅助类一起迁移，保留外部调用能力。
 
-`fish-legacy` 继续只决定是否依次尝试 `fml.mod.json` 和 `fabric.mod.json`。关闭后用 `fish.mod.json` 加载直接调用旧门面的测试 Mod，验证二进制链接和 `fishmodloader` 别名仍可用。再用只有旧描述文件的 Mod 验证发现开关。P8 不调整旧 AW 头、登录协议、`modfixer` 或 RIC。
+`fish-legacy` 继续只决定是否依次尝试 `fml.mod.json` 和 `fabric.mod.json`。[LaunchTest.jarServer](../src/launchTest/java/org/moddedmite/fishloader/LaunchTest.java) 分别使用两种旧描述文件启动独立服务端，还会在关闭发现规则后使用 `fish.mod.json` 加载同一份字节码，验证旧门面和 `fishmodloader` 别名仍可用。`DiscoveryTest.disablesFallbacks` 覆盖关闭规则后只有旧描述文件的 Mod。P8 不调整旧 AW 头、登录协议、`modfixer` 或 RIC。
 
 ## 构建与验收
 

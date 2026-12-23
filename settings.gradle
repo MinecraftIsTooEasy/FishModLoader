@@ -13,7 +13,8 @@ pluginManagement {
 
 rootProject.name = 'fishloader'
 
-include 'config', 'loader-api', 'loader'
+include 'config', 'loader-api', 'loader', 'loader-compat'
+project(':loader-compat').projectDir = file('src/loader-compat')
 project(':loader-api').projectDir = file('src/loader-api')
 project(':config').projectDir = file('src/config')
 project(':loader').projectDir = file('src/main')
