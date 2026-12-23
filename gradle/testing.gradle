@@ -93,19 +93,16 @@ tasks.register('checkBuiltinBaseline') {
     description = 'Run all unit, packaged integration and isolated game launch tests.'
     dependsOn 'test', 'integrationTest', 'launchTest'
 }
-tasks.named('check') { dependsOn 'checkBuiltinBaseline' }
+tasks.named('check') {
+    dependsOn 'checkBuiltinBaseline', gradle.includedBuild('build-logic').task(':check')
+}
 
 // Keep module tests independent of the distribution and of other builtins.
 ext.configureModuleTests = { Project module ->
+    module.pluginManager.apply('org.moddedmite.fishloader.module-tests')
+    module.fishModuleTests.junitVersion.set(libs.versions.junit)
     lockModuleClasspaths(module, 'testCompileClasspath', 'testRuntimeClasspath')
-    module.testing.suites.named('test') { useJUnitJupiter(libs.versions.junit.get()) }
-    def unit = module.tasks.named('test', Test) {
-        // An unqualified 'test --tests ...' forwards the filter to all projects.
-        if ('test' in gradle.startParameter.taskNames) filter.failOnNoMatchingTests = false
-        workingDir = module.layout.buildDirectory.dir('work').get().asFile
-        doFirst { workingDir.mkdirs() }
-    }
-    tasks.named('checkBuiltinBaseline') { dependsOn unit }
+    tasks.named('checkBuiltinBaseline') { dependsOn module.tasks.named('test') }
 }
 
 ['config', 'loader-api', 'mapping', 'lwjgl-transform'].each { name ->

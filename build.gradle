@@ -3,6 +3,7 @@ import java.security.MessageDigest
 plugins {
     id 'java'
     id 'maven-publish'
+    id 'org.moddedmite.fishloader.builtin' apply false
     alias(libs.plugins.mitePatcher)
 }
 

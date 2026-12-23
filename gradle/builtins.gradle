@@ -12,19 +12,17 @@ if (modules.intersect(testModules)) throw new GradleException('Test builtin IDs 
 def moduleCompile = files(loaderCoreClasses, sourceSets.main.compileClasspath, configurations.gameCompile,
         sourceSets.lwjgl3.output.classesDirs)
 implementations.values().each { mod ->
-    mod.pluginManager.apply('java')
-    mod.layout.buildDirectory.set(layout.buildDirectory.dir("modules/${mod.name}"))
-    mod.java.toolchain.languageVersion.set(JavaLanguageVersion.of(25))
-    mod.dependencies.add('compileOnly', moduleCompile)
-    mod.tasks.named('compileJava', JavaCompile) { options.encoding = 'UTF-8' }
+    mod.pluginManager.apply('org.moddedmite.fishloader.builtin')
+    mod.fishBuiltin.modulesDirectory.set(layout.buildDirectory.dir('modules'))
+    mod.fishBuiltin.compileLibraries.from(moduleCompile)
+    if (mod.file('src/test/java').isDirectory()) {
+        mod.fishBuiltin.testLibraries.from(loaderCoreClasses)
+        configureModuleTests(mod)
+    }
 }
 ext.builtinSources = runtimeProjects.collect { it.sourceSets.main.java }
 def builtinOutputs = files(runtimeProjects.collect { it.sourceSets.main.output })
 sourceSets.smokeTest.compileClasspath += builtinOutputs
-runtimeProjects.findAll { it.file('src/test/java').isDirectory() }.each { mod ->
-    configureModuleTests(mod)
-    mod.dependencies.add('testImplementation', loaderCoreClasses)
-}
 probeLoaderClasses.from(loaderClasses, runtimeProjects.collect { it.sourceSets.main.output.classesDirs })
 probeUnpackedLoader.from(sourceSets.main.output, sourceSets.bootstrap.output, builtinOutputs, configurations.shaded)
 ['jar', 'shadowJar'].each { name ->

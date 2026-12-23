@@ -74,19 +74,23 @@ def builds = ['a', 'b'].collect { label ->
     def root = work.map { it.dir(label) }
     def snapshot = tasks.register("snapshot${label.toUpperCase()}", Sync) {
         from(projectDir) {
+            include 'build-logic/*.gradle', 'build-logic/gradle.lockfile', 'build-logic/src/**'
             include '*.gradle', 'gradle.properties', 'gradle.lockfile', 'settings-gradle.lockfile', 'gradle/**', 'src/**', 'tests/**', 'builtins/*/*.json', 'builtins/*/*.gradle', 'builtins/*/gradle.lockfile', 'builtins/*/src/**'
         }
         into root
         outputs.upToDateWhen { false }
     }
-    tasks.register("rebuild${label.toUpperCase()}", GradleBuild) {
+    // GradleBuild cannot evaluate settings that include another build for convention plugins.
+    // Run the pinned wrapper in each snapshot, including on Windows without a shell.
+    tasks.register("rebuild${label.toUpperCase()}", JavaExec) {
         dependsOn snapshot, 'verifyMite'
-        dir = root.get().asFile
-        buildName = "rebuild-$label"
-        tasks = ['jar', 'verifyChecksums']
-        startParameter.projectProperties = [mitePatchedJar: rawGame.get().asFile.absolutePath]
-        startParameter.buildCacheEnabled = false
-        startParameter.rerunTasks = true
+        workingDir = root.get().asFile
+        classpath = files('gradle/wrapper/gradle-wrapper.jar')
+        mainClass = 'org.gradle.wrapper.GradleWrapperMain'
+        environment 'GRADLE_USER_HOME', gradle.gradleUserHomeDir.absolutePath
+        if (gradle.startParameter.offline) args '--offline'
+        args '--no-build-cache', '--rerun-tasks', "-PmitePatchedJar=${rawGame.get().asFile.absolutePath}",
+                'jar', 'verifyChecksums'
     }
 }
 builds[1].configure { mustRunAfter builds[0] }

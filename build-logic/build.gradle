@@ -1,0 +1,16 @@
+plugins {
+    id 'java-gradle-plugin'
+}
+
+gradlePlugin {
+    plugins {
+        builtin {
+            id = 'org.moddedmite.fishloader.builtin'
+            implementationClass = 'org.moddedmite.fishloader.gradle.BuiltinPlugin'
+        }
+        moduleTests {
+            id = 'org.moddedmite.fishloader.module-tests'
+            implementationClass = 'org.moddedmite.fishloader.gradle.ModuleTestsPlugin'
+        }
+    }
+}

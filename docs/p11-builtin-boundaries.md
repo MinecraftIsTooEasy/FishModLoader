@@ -1,6 +1,20 @@
 # P11 内置模块编译边界
 
-设计草案，基于 P10d（`9a1178e`）。本阶段希望开发者在编译单个模块时就能发现越界依赖，并让正式装配和测试装配执行同样的检查。玩家安装方式、发布坐标、旧 Mod 二进制接口和启停规则保持原样。
+P11a 已抽出编译和测试约定，保留 P10d（`9a1178e`）的类路径。P11b 至 P11d 计划在编译单个模块时检查越界依赖，并让正式装配和测试装配执行同样的检查。玩家安装方式、发布坐标、旧 Mod 二进制接口和启停规则保持原样。
+
+## P11a 使用方式
+
+- [BuiltinPlugin](../build-logic/src/main/java/org/moddedmite/fishloader/gradle/BuiltinPlugin.java) 设置 Java 25、UTF-8 和独立输出目录。[builtins.gradle](../gradle/builtins.gradle) 统一应用插件，通过 `fishBuiltin` 传入模块输出根目录、编译库与测试库。正式模块和 `fish-probe` 共用这套约定，`fish-legacy` 保持纯声明。
+- [ModuleTestsPlugin](../build-logic/src/main/java/org/moddedmite/fishloader/gradle/ModuleTestsPlugin.java) 为有单元测试的内置模块和父加载器库配置 JUnit Jupiter、工作目录和过滤规则。[testing.gradle](../gradle/testing.gradle) 传入版本目录中的 JUnit 版本，统一接入依赖锁与回归任务。新增模块无需复制插件配置。
+- 根工程 `check` 包含 `:build-logic:check`。两次独立构建分别在源码快照中运行仓库锁定的 Gradle Wrapper，以便各自加载 `build-logic`。快照只复制插件的构建脚本、源码和依赖锁，保留离线选项并禁用构建缓存。
+
+以下命令分别检查独立编译、发现规则的任务列表和完整构建。第一条命令应能在没有根工程装配任务的情况下运行，第二条命令不应列出 `compileJava`。
+
+```sh
+bash gradlew :builtins:fish-handshake:test :builtinTests:fish-probe:compileJava
+bash gradlew :builtins:fish-legacy:tasks --all
+bash gradlew build checkLaunchClasspath checkReproducibility
+```
 
 ## 现状
 
