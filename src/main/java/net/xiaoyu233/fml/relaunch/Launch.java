@@ -16,6 +16,7 @@ import net.xiaoyu233.fml.config.VideoOption;
 import net.xiaoyu233.fml.util.LogProxy;
 import org.moddedmite.fishloader.api.internal.LoaderAccess;
 import org.moddedmite.fishloader.api.internal.RuntimeLoader;
+import org.moddedmite.fishloader.lwjgl.ClientLibraries;
 import org.moddedmite.fishloader.mapping.MappedGame;
 import org.spongepowered.asm.launch.MixinBootstrap;
 import org.spongepowered.asm.mixin.MixinEnvironment;
@@ -41,7 +42,7 @@ public class Launch {
       arguments.parse(args);
       FishLoader.setIsServer(server);
       LoaderAccess.install(RuntimeLoader.INSTANCE, knotInterface.getClassLoader());
-      if (!server) checkClientLibraries();
+      if (!server) ClientLibraries.verify(Launch.class.getClassLoader(), FishLoader.VERSION);
       String gameDir = arguments.get("gameDir");
       if (gameDir != null && !gameDir.isEmpty()) System.setProperty("user.dir", gameDir);
       minecraftHome = System.getProperty("user.dir");
@@ -70,20 +71,6 @@ public class Launch {
       initializeTransformers(knotInterface);
       StartupProfiler.mark("transformersAndPreLaunch");
       invokeMain(gameLoader, mainClass, args);
-   }
-
-   private static void checkClientLibraries() {
-      ClassLoader loader = Launch.class.getClassLoader();
-      if (loader.getResource("org/lwjgl/opengl/Display.class") != null) {
-         throw new IllegalStateException("Remove LWJGL 2 from the client classpath. FishLoader requires LWJGL 3 and SDL3.");
-      }
-      for (String resource : new String[]{"org/lwjglx/opengl/Display.class", "org/lwjgl/Version.class",
-              "org/lwjgl/sdl/SDLInit.class", "org/lwjgl/opengl/GL.class", "org/lwjgl/openal/AL.class"}) {
-         if (loader.getResource(resource) == null) {
-            throw new IllegalStateException("Missing " + resource + ". Install org.moddedmite:fishloader:" + FishLoader.VERSION
-                    + ":lwjgl3 and the client libraries listed in META-INF/fishloader/runtime.json.");
-         }
-      }
    }
 
    private static void initializeTransformers(KnotClassLoaderInterface loader) {

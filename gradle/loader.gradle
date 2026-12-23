@@ -4,7 +4,8 @@ def api = project(':loader-api')
 def core = project(':loader')
 def compat = project(':loader-compat')
 def mapping = project(':mapping')
-def startup = [mapping]
+def lwjglTransform = project(':lwjgl-transform')
+def startup = [mapping, lwjglTransform]
 def components = [config, api, core, compat] + startup
 components.each { component ->
     component.pluginManager.apply('java-library')
@@ -56,7 +57,9 @@ def shadedModules = { String... modules ->
 }
 def startupLibraries = [
         (mapping): files(api.sourceSets.main.output.classesDirs, config.sourceSets.main.output.classesDirs,
-                shadedModules('asm', 'guava', 'log4j-api', 'mapping-io', 'tiny-remapper'))
+                shadedModules('asm', 'guava', 'log4j-api', 'mapping-io', 'tiny-remapper')),
+        (lwjglTransform): files(api.sourceSets.main.output.classesDirs, mapping.sourceSets.main.output.classesDirs,
+                shadedModules('asm', 'asm-commons'))
 ]
 startupLibraries.each { component, classpath -> component.dependencies.add('compileOnly', classpath) }
 

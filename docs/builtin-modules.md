@@ -6,7 +6,7 @@ P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用�
 
 [P8 公共库与兼容门面](p8-loader-api.md) 已完成。公共配置库和 API 可独立编译和测试，旧版门面由独立工程提供，主 Jar 和 LWJGL3 分发方式保持不变。
 
-[P9 启动组件](p9-startup.md) 已拆出运行时映射与缓存。
+[P9 启动组件](p9-startup.md) 已拆出运行时映射、缓存和 LWJGL 转换。
 
 ## 1. 要解决的问题
 
@@ -32,6 +32,7 @@ P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用�
   src/config/java/         :config 编译共享配置库
   src/loader-api/java/     :loader-api 编译公共接口及其独立实现
   src/mapping/java/        :mapping 编译运行时映射与缓存
+  src/lwjgl-transform/java/ :lwjgl-transform 编译 LWJGL 调用转换和客户端库检查
   src/main/java/           :loader 编译核心
   src/loader-compat/java/  :loader-compat 编译旧版门面
   src/main/resources/      根工程装配共享资源、AW 和生成的内置索引

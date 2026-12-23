@@ -13,3 +13,11 @@
 - 旧 `CachedMappedJar.ensureJarMapped()` 保持原签名。保留版本读取和旧 Mod 迁移命令的二进制名。Mixin 注解处理器依赖仓库内的 Sponge 工具实现，继续随核心编译。映射文件和工具版本清单仍由根工程生成。
 
 `bash gradlew :test --tests MappedGameTest smokeStorage` 检查 named 包、映射或源内容变化、损坏缓存恢复。`bash gradlew benchmarkStartup -PbenchmarkRuns=1 -PprofileStartup=true` 在独立目录分别启动两端，检查首次重映射和第二次命中缓存的报告。
+
+## P9b LWJGL 转换
+
+`:lwjgl-transform` 在 [src/lwjgl-transform/java](../src/lwjgl-transform/java) 编译。只使用公共 API、运行时映射和 ASM。客户端库检查只查询资源，后端选择仍在视频设置加载之后、Mod 发现之前完成。选择类保持独立初始化，生产环境下转换器无需加载映射树。
+
+Knot 在 Mixin 之后才把字节码交给 [Lwjgl3Transformer](../src/lwjgl-transform/java/net/xiaoyu233/fml/classloading/Lwjgl3Transformer.java)。转换器负责按端筛选。客户端跳过 LWJGL、ASM 和类加载器自身，专服只改写游戏主类中的显示尺寸和异常引用。专服不会检查或加载客户端图形库。
+
+`bash gradlew smokeLwjgl3 smokeAutoRenderer smokeVulkanMenu checkMixins smokeJarServer` 覆盖客户端链接、渲染分支、专服和目录启动。

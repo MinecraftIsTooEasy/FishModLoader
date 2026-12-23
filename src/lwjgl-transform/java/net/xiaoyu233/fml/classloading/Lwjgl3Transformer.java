@@ -1,8 +1,9 @@
 package net.xiaoyu233.fml.classloading;
 
+import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.MappingResolver;
-import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.mapping.RuntimeNamespace;
+import org.moddedmite.fishloader.mapping.RuntimeMappings;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.MethodVisitor;
@@ -41,8 +42,8 @@ public final class Lwjgl3Transformer {
     private static final String LEGACY_GL = "org/lwjglx/vulkan/LegacyGL";
     private static final String CAPS = "org/lwjglx/vulkan/LegacyCapabilities";
     private static final String DISPLAY = "org/lwjglx/opengl/Display";
-    private static final MappingResolver MAPPINGS = RuntimeNamespace.current() == RuntimeNamespace.NAMED
-            ? FishLoader.getMappingResolver() : null;
+    private static final MappingResolver MAPPINGS = RuntimeMappings.namespace() == RuntimeNamespace.NAMED
+            ? RuntimeMappings.resolver() : null;
     private static final String CLIENT = type("Minecraft");
     static final String CLIENT_CLASS = CLIENT.replace('/', '.');
     private static final String GL_HELPER = type("OpenGlHelper");
@@ -186,7 +187,17 @@ public final class Lwjgl3Transformer {
 
     private Lwjgl3Transformer() {}
 
-    // MITE 196's dedicated server reads static fields on Minecraft before the first tick.
+    static byte[] transformAfterMixin(EnvType environment, String name, byte[] bytes) {
+        if (environment == EnvType.SERVER) {
+            return name.equals(CLIENT_CLASS) ? transformServerClientClass(bytes) : bytes;
+        }
+        if (name.startsWith("org.lwjgl.") || name.startsWith("org.lwjglx.")
+                || name.startsWith("org.objectweb.asm.") || name.startsWith("org.spongepowered.asm.")
+                || name.startsWith("net.xiaoyu233.fml.classloading.")) return bytes;
+        return transform(bytes);
+    }
+
+    // The dedicated server reads static fields on Minecraft before the first tick.
     // The verifier resolves the exception handler in its unused display setup method,
     // and the static initializer creates two display sizes. Neither needs a graphics API.
     public record DisplaySize(int width, int height) {}

@@ -13,7 +13,9 @@ pluginManagement {
 
 rootProject.name = 'fishloader'
 
-include 'config', 'loader-api', 'loader', 'loader-compat', 'mapping'
+include 'config', 'loader-api', 'loader', 'loader-compat'
+include 'mapping', 'lwjgl-transform'
+project(':lwjgl-transform').projectDir = file('src/lwjgl-transform')
 project(':mapping').projectDir = file('src/mapping')
 project(':loader-compat').projectDir = file('src/loader-compat')
 project(':loader-api').projectDir = file('src/loader-api')

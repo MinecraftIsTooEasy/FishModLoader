@@ -18,6 +18,7 @@ package net.xiaoyu233.fml.classloading;
 
 import com.chocohead.mm.AsmTransformer;
 import com.llamalad7.mixinextras.utils.ClassGenUtils;
+import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.impl.util.SystemProperties;
 import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.classloading.dump.DumpClassExtension;
@@ -68,8 +69,7 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 	private final Set<String> parentSourcedClasses = ConcurrentHashMap.newKeySet();
 	// Publish the transformer only after both transformation stages are ready.
 	private volatile IMixinTransformer mixinTransformer;
-	private boolean lwjgl3;
-	private boolean dedicatedServer;
+	private EnvType environment;
 	private volatile Set<Path> codeSources = Collections.emptySet();
 	private volatile Set<Path> validParentCodeSources = Collections.emptySet();
 	private volatile AsmTransformer asmTransformer;
@@ -112,8 +112,7 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 		if (transformer.getExtensions() instanceof Extensions extensions) {
 			extensions.add(new DumpClassExtension());
 		}
-		dedicatedServer = FishLoader.isServer();
-		lwjgl3 = !dedicatedServer;
+		environment = FishLoader.getEnvironmentType();
 		mixinTransformer = transformer;
 	}
 
@@ -345,13 +344,7 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 		if (input == null) input = getPostMixinClassByteArray(name, source);
 		if (input == null) return null;
 		// Keep the original LWJGL descriptors available to Mixin injection points.
-		if (lwjgl3 && !name.startsWith("org.lwjgl.") && !name.startsWith("org.lwjglx.")
-				&& !name.startsWith("org.objectweb.asm.") && !name.startsWith("org.spongepowered.asm.")
-				&& !name.startsWith("net.xiaoyu233.fml.classloading.")) {
-			input = Lwjgl3Transformer.transform(input);
-		} else if (dedicatedServer && name.equals(Lwjgl3Transformer.CLIENT_CLASS)) {
-			input = Lwjgl3Transformer.transformServerClientClass(input);
-		}
+		if (environment != null) input = Lwjgl3Transformer.transformAfterMixin(environment, name, input);
 
 		// The class we're currently loading could have been loaded already during Mixin initialization triggered by `getPostMixinClassByteArray`.
 		// If this is the case, we want to return the instance that was already defined to avoid attempting a duplicate definition.
