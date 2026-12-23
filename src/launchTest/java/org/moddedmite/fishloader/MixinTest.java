@@ -72,6 +72,10 @@ class MixinTest {
         properties.put("fish.renderer", renderer);
         properties.put("fabric.debug.disableModIds", disabled);
         var dir = BUILD.resolve("smoke/mixins").resolve(variant);
+        if (!modules.contains("fish-fixes")) {
+            Files.createDirectories(dir.resolve("config"));
+            Files.writeString(dir.resolve("config/fishmodloader.json"), "{\"Fix\":{\"TNTFix\":false}}");
+        }
         if (side.equals("client") && !video) {
             Files.createDirectories(dir.resolve("config"));
             Files.writeString(dir.resolve("config/fish-video.json"), "{\"fpsLimit\":144}");

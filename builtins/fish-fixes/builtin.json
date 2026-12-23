@@ -5,6 +5,9 @@
   "required": false,
   "environment": "*",
   "depends": {"fish-mite": "*"},
+  "settings": [
+    {"key": "Fix.TNTFix", "default": true, "comment": "修复TNT刷物品漏洞"}
+  ],
   "mixins": ["fish.fixes.mixins.json"],
   "entrypoints": {}
 }

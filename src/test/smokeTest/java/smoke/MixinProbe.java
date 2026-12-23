@@ -146,6 +146,9 @@ public final class MixinProbe {
                     "fish-debug", "fish-performance", "fish-menu")) {
                 verifyModule(id, modules.contains(id));
             }
+            if (!modules.contains("fish-fixes") && LoaderConfig.TNT_FIX.get()) {
+                throw new AssertionError("Disabling fixes lost the saved TNT setting");
+            }
             Integer cap = Integer.getInteger("probe.expectCap");
             if (cap != null && !cap.equals(LoaderConfig.FPS_LIMIT.get())) {
                 throw new AssertionError("Closing video settings disabled the saved frame cap");

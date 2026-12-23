@@ -1,6 +1,8 @@
 package org.moddedmite.fishloader;
 
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.nio.file.Files;
@@ -11,6 +13,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.moddedmite.fishloader.GameProcess.*;
 
 class BuiltinLaunchTest {
+    @ParameterizedTest
+    @ValueSource(strings = {"net.xiaoyu233.fml.config.Configs", "net.xiaoyu233.fml.config.LoaderConfig",
+            "net.xiaoyu233.fml.FishLoader", "org.moddedmite.fishloader.builtin.fixes.FixSettings"})
+    void firstConfigAccess(String first, @TempDir Path dir) throws Exception {
+        run(dir, classpath("server"), Map.of(), "smoke.BuiltinSettingsProbe", first);
+    }
+
     @ParameterizedTest
     @CsvSource({"client,true", "server,true", "client,false", "server,false"})
     void lifecycle(String side, boolean enabled) throws Exception {

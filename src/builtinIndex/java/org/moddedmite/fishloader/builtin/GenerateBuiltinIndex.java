@@ -29,6 +29,7 @@ public final class GenerateBuiltinIndex {
         }
         String json = new Gson().toJson(new Index(1, modules)) + "\n";
         var catalog = BuiltinCatalog.parse(json, root);
+        new BuiltinSettings(catalog); // Build the same in-memory schema without touching player files.
         var outputs = new HashMap<String, Output>();
         for (int i = end; i < args.length; i += 3) {
             outputs.put(args[i], new Output(Path.of(args[i + 1]), Path.of(args[i + 2])));

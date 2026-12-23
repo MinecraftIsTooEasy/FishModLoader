@@ -222,6 +222,11 @@ class BuiltinPlanTest {
                 valid.replace("{}", "{\"main\":[\"org.moddedmite.fishloader.builtin.sample.game.Foo::init\"]}"))) {
             assertThrows(IOException.class, () -> catalog(invalid));
         }
+        var settings = valid.replace("\"mixins\"", """
+                "settings":[{"key":"Test.flag","default":true,"comment":"ok"}],"mixins"
+                """);
+        assertThrows(IOException.class, () -> catalog(settings.replace("true", "\"true\"")));
+        assertThrows(IOException.class, () -> catalog(settings.replace("\"comment\"", "\"file\"")));
         var duplicate = valid.replace("[]", "[\"duplicate.json\"]");
         assertThrows(IOException.class, () -> catalog(duplicate, duplicate.replace("sample", "second")));
     }

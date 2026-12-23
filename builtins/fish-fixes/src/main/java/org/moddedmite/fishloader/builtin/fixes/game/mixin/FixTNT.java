@@ -3,7 +3,7 @@ package org.moddedmite.fishloader.builtin.fixes.game.mixin;
 import net.minecraft.Entity;
 import net.minecraft.EntityItem;
 import net.minecraft.World;
-import net.xiaoyu233.fml.config.LoaderConfig;
+import org.moddedmite.fishloader.builtin.fixes.FixSettings;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -31,7 +31,7 @@ public abstract class FixTNT extends Entity {
             )
     )
     private void injectCancelExplosionCopy(CallbackInfoReturnable<Boolean> callback) {
-        if (LoaderConfig.TNT_FIX.get() && this.isExploded) {
+        if (FixSettings.fixTnt() && this.isExploded) {
             this.setDead();
             this.tryRemoveFromWorldUniques();
             callback.setReturnValue(true);

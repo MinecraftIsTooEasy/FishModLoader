@@ -6,6 +6,7 @@ import net.fabricmc.loader.api.metadata.ModDependency;
 import net.fabricmc.loader.api.metadata.ModEnvironment;
 import net.fabricmc.loader.impl.metadata.BuiltinModMetadata;
 import net.fabricmc.loader.impl.metadata.ModDependencyImpl;
+import net.xiaoyu233.fml.config.ValueCodec;
 import net.xiaoyu233.fml.util.Constants;
 
 import java.util.*;
@@ -14,10 +15,22 @@ import static org.moddedmite.fishloader.builtin.BuiltinCatalog.*;
 
 /** Declarative only. No game or entrypoint classes are resolved while planning. */
 record BuiltinModule(String id, boolean required, ModEnvironment environment, Set<Integer> releases,
-                     Condition condition, Map<String, ClassOwner> legacyClasses,
+                     Condition condition, Map<String, ClassOwner> legacyClasses, List<Setting> settings,
                      Map<String, String> depends, List<String> mixins, Map<String, List<String>> entrypoints) {
     private static final Set<String> FIELDS = Set.of("schema", "kind", "id", "required", "environment",
             "depends", "mixins", "entrypoints");
+
+    record Setting(String owner, String key, boolean initial, String comment) {
+        static Setting parse(String id, JsonObject doc) {
+            require(doc.keySet().equals(Set.of("key", "default", "comment")), "Invalid setting fields " + doc.keySet());
+            String key = string(doc.get("key"));
+            try {
+                return new Setting(id, key, ValueCodec.BOOLEAN.decode(doc.get("default")), string(doc.get("comment")));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Invalid setting " + key + ": " + e.getMessage(), e);
+            }
+        }
+    }
 
     enum ClassOwner { PARENT, KNOT }
     enum Condition { ALWAYS, TERRAIN_BUDGET_REQUESTED }
@@ -31,6 +44,7 @@ record BuiltinModule(String id, boolean required, ModEnvironment environment, Se
         fields.remove("miteReleases");
         fields.remove("condition");
         fields.remove("legacyClasses");
+        fields.remove("settings");
         require(fields.equals(FIELDS), "Invalid builtin fields " + fields);
         require(integer(doc.get("schema")) == 1, "Unsupported schema");
         require(id.equals(string(doc.get("id"))) && "mod".equals(string(doc.get("kind"))), "Expected mod " + id);
@@ -74,6 +88,10 @@ record BuiltinModule(String id, boolean required, ModEnvironment environment, Se
                 });
             });
         }
+        var settings = new ArrayList<Setting>();
+        if (doc.has("settings")) {
+            for (var value : doc.getAsJsonArray("settings")) settings.add(Setting.parse(id, value.getAsJsonObject()));
+        }
         var configs = new ArrayList<String>();
         for (var element : doc.getAsJsonArray("mixins")) {
             String name = string(element);
@@ -92,7 +110,7 @@ record BuiltinModule(String id, boolean required, ModEnvironment environment, Se
             entries.put(entry.getKey(), List.copyOf(classes));
         }
         var module = new BuiltinModule(id, doc.get("required").getAsBoolean(), environment, Set.copyOf(releases), condition,
-                Collections.unmodifiableMap(legacyClasses), Collections.unmodifiableMap(dependencies),
+                Collections.unmodifiableMap(legacyClasses), List.copyOf(settings), Collections.unmodifiableMap(dependencies),
                 List.copyOf(configs), Collections.unmodifiableMap(entries));
         entries.values().forEach(names -> names.forEach(name ->
                 require(name.startsWith(module.gamePackage()), "Entrypoint outside " + module.gamePackage() + ": " + name)));

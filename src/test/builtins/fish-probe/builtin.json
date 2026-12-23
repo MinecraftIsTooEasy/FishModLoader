@@ -5,6 +5,9 @@
   "required": false,
   "environment": "*",
   "depends": {"fishloader": ">=4", "java": ">=25"},
+  "settings": [
+    {"key": "Probe.enabled", "default": true, "comment": "Fixture setting"}
+  ],
   "mixins": ["fish.probe.mixins.json"],
   "entrypoints": {
     "preLaunch": ["org.moddedmite.fishloader.builtin.probe.game.Probe"],

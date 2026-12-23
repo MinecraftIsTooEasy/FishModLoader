@@ -145,6 +145,9 @@ public final class LaunchProbe {
                 throw new AssertionError("Incorrect builtin entrypoints or Mixin: " + calls);
             }
             String id = "fish-probe";
+            if (!org.moddedmite.fishloader.builtin.BuiltinSettings.flag(id, "Probe.enabled").defaultValue()) {
+                throw new AssertionError("Fixture setting missing");
+            }
             var mods = FishLoader.getModsMap();
             if (FishLoader.hasMod(id) != enabled || mods.containsKey(id) != enabled
                     || FishLoader.getModContainer(id).isPresent() != enabled
