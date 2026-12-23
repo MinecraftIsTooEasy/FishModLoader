@@ -205,6 +205,26 @@ public final class Display {
         create(format, RendererMode.requested(), true);
     }
 
+    private static String fallbackReason;
+
+    public static String fallbackReason() { return fallbackReason; }
+
+    public static boolean terrainBatchAvailable() {
+        return renderer instanceof org.lwjglx.vulkan.VulkanRenderer vk && vk.terrainBatchAvailable();
+    }
+
+    public static boolean terrainBatching() {
+        return renderer instanceof org.lwjglx.vulkan.VulkanRenderer vk && vk.terrainBatching();
+    }
+
+    public static boolean metalAvailable() {
+        return renderer instanceof org.lwjglx.vulkan.VulkanRenderer vk && vk.metalAvailable();
+    }
+
+    public static String presenter() {
+        return isVulkan() ? FrameMetrics.presenter : "OpenGL";
+    }
+
     public static boolean isVulkan() {
         return renderer instanceof org.lwjglx.vulkan.VulkanRenderer;
     }
@@ -227,12 +247,14 @@ public final class Display {
     private static Renderer create(PixelFormat format, RendererMode policy, boolean game) throws LWJGLException {
         if (window != 0) throw new IllegalStateException("Display already created");
         try {
+            fallbackReason = null;
             if (FrameMetrics.ENABLED) FrameMetrics.started = System.nanoTime();
             initVideo();
             try {
                 openWindow(format, policy, game);
             } catch (LWJGLException | RuntimeException | LinkageError failure) {
                 if (policy != RendererMode.AUTO) throw failure;
+                fallbackReason = failure.toString();
                 closeWindow();
                 System.err.println("FishLoader: Vulkan startup failed, retrying OpenGL: " + failure);
                 try {

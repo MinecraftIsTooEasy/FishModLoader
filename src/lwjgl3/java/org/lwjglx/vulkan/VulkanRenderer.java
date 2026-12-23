@@ -28,6 +28,8 @@ public final class VulkanRenderer implements Renderer {
     }
     public void releaseChunks() { scene.releaseChunks(); }
 
+    public boolean terrainBatchAvailable() { return vk.supportsBatch; }
+    public boolean metalAvailable() { return vk.supportsMetal; }
     public boolean terrainBatching() { return vk.maxBatch > 1; }
     public int staticUploads() { return scene.uploads; }
     private Thread owner;

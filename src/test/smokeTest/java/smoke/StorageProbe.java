@@ -7,6 +7,7 @@ import net.xiaoyu233.fml.config.Configs;
 import net.xiaoyu233.fml.config.LoaderConfig;
 import net.xiaoyu233.fml.config.ModConfig;
 import net.xiaoyu233.fml.config.ValueCodec;
+import net.xiaoyu233.fml.config.VideoOption;
 import net.xiaoyu233.fml.config.ConfigCategory;
 import net.xiaoyu233.fml.config.ConfigEntry;
 import net.xiaoyu233.fml.config.ConfigRegistry;
@@ -32,8 +33,39 @@ public final class StorageProbe {
     public static void main(String[] args) throws IOException {
         checkConfig();
         checkModConfig();
+        checkVideoOptions();
         checkCache();
         System.out.println("Config and mapped JAR checks passed");
+    }
+
+    private static void checkVideoOptions() throws IOException {
+        var file = Path.of("config/fish-video.json");
+        Files.writeString(file, """
+                {"preferVulkan":true, "terrainBatch":true, "unknown":42}
+                """);
+        System.setProperty("fish.vulkan.terrainBatch", "false");
+        VideoOption.initialize();
+        if (!"auto".equals(System.getProperty("fish.renderer")) || !VideoOption.BATCH.locked()
+                || !VideoOption.saved().equals(java.util.Set.of(VideoOption.VULKAN)))
+            throw new AssertionError("Renderer preference or explicit override lost");
+        VideoOption.save(java.util.Set.of(VideoOption.BUDGET));
+        var json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        if (json.get("unknown").getAsInt() != 42 || !json.get("terrainBatch").getAsBoolean()
+                || !VideoOption.saved().equals(java.util.Set.of(VideoOption.BUDGET))
+                || !VideoOption.VULKAN.requested() || VideoOption.BUDGET.requested())
+            throw new AssertionError("Video edit changed runtime or overwrote an override");
+        checkVideoWriteFailure(file);
+    }
+
+    private static void checkVideoWriteFailure(Path file) throws IOException {
+        Files.writeString(file, "{");
+        try {
+            VideoOption.save(java.util.Set.of());
+            throw new AssertionError("Overwrote a damaged video config");
+        } catch (IOException | IllegalArgumentException | com.google.gson.JsonParseException expected) {
+            if (!Files.readString(file).equals("{") || !VideoOption.saved().contains(VideoOption.BUDGET))
+                throw new AssertionError("Failed edit was published", expected);
+        }
     }
 
     private static void checkConfig() throws IOException {

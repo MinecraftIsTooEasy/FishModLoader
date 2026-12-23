@@ -27,7 +27,7 @@ final class VulkanContext implements AutoCloseable {
     private long messenger;
     private volatile boolean validationError;
     private boolean loaded;
-    boolean metalObjects;
+    boolean metalObjects, supportsMetal, supportsBatch;
     int maxBatch, vertexAlignment;
     static final boolean BATCH = org.lwjglx.graphics.RendererMode.isR196() && Boolean.getBoolean("fish.vulkan.terrainBatch");
     static final boolean MAC = org.lwjglx.graphics.RendererMode.isR196()
@@ -122,7 +122,7 @@ final class VulkanContext implements AutoCloseable {
 
     private boolean select(VkPhysicalDevice gpu, List<String> rejected) {
         // An earlier physical device may have advertised optional features and failed creation.
-        metalObjects = false;
+        supportsMetal = metalObjects = false;
         maxBatch = 0;
         try (var stack = MemoryStack.stackPush()) {
             var properties = VkPhysicalDeviceProperties.malloc(stack);
@@ -163,7 +163,9 @@ final class VulkanContext implements AutoCloseable {
                 check(vkEnumerateDeviceExtensionProperties(gpu, (ByteBuffer) null, count, available), "List device extensions");
                 for (var ext : available) {
                     String id = ext.extensionNameString();
-                    if (LAYER && id.equals("VK_EXT_metal_objects")) {
+                    if (id.equals("VK_EXT_metal_objects")) {
+                        supportsMetal = true;
+                        if (!LAYER) continue;
                         metalObjects = true;
                         extensions.put(stack.UTF8(id));
                     }
@@ -181,8 +183,10 @@ final class VulkanContext implements AutoCloseable {
             var info = VkDeviceCreateInfo.calloc(stack).sType$Default().pNext(enabled)
                     .pQueueCreateInfos(queues).ppEnabledExtensionNames(extensions.flip());
             var core = availableFeatures.features();
-            if (BATCH && core.multiDrawIndirect() && core.drawIndirectFirstInstance()
-                    && properties.limits().nonCoherentAtomSize() <= (8 << 20)) {
+            supportsBatch = core.multiDrawIndirect() && core.drawIndirectFirstInstance()
+                    && properties.limits().nonCoherentAtomSize() <= (8 << 20)
+                    && Integer.toUnsignedLong(properties.limits().maxDrawIndirectCount()) > 1;
+            if (BATCH && supportsBatch) {
                 maxBatch = (int)Math.min(1024, Integer.toUnsignedLong(properties.limits().maxDrawIndirectCount()));
                 vertexAlignment = (int)Math.max(VertexArrays.STRIDE, properties.limits().nonCoherentAtomSize());
                 info.pEnabledFeatures(VkPhysicalDeviceFeatures.calloc(stack).multiDrawIndirect(true).drawIndirectFirstInstance(true));
@@ -191,6 +195,7 @@ final class VulkanContext implements AutoCloseable {
             int result = vkCreateDevice(gpu, info, null, pointer);
             if (result == VK_ERROR_FEATURE_NOT_PRESENT && maxBatch > 0) {
                 maxBatch = 0;
+                supportsBatch = false;
                 info.pEnabledFeatures(null);
                 result = vkCreateDevice(gpu, info, null, pointer);
             }
