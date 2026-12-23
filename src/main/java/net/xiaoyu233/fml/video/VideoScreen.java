@@ -4,6 +4,7 @@ import net.minecraft.EnumOptions;
 import net.minecraft.GameSettings;
 import net.minecraft.GuiButton;
 import net.minecraft.GuiScreen;
+import net.minecraft.GuiSlider;
 import net.minecraft.GuiVideoSettings;
 import net.minecraft.I18n;
 import net.xiaoyu233.fml.FishLoader;
@@ -12,7 +13,9 @@ import net.xiaoyu233.fml.config.VideoOption;
 import org.lwjglx.opengl.Display;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -26,7 +29,10 @@ public final class VideoScreen extends GuiVideoSettings {
     private static final int TAB = 210, PRESET = 220, OPTION = 230;
     private static final int[] CAPS = {0, 30, 60, 75, 90, 120, 144, 165, 180, 240, 360, 480};
     private static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
-    private static final int GOLD = 0xffdc83, LIGHT = 0xd4d9e0, GREEN = 0x9eea92;
+    private static final int INK = 0xf2f5f6, MUTED = 0xb4bec8, DISABLED = 0x89949d, MINT = 0x86e1c1;
+    private static final int ROW = 150, RIGHT = 160, FIRST = 56, STEP = 24;
+    private enum Style { TAB, SETTING, PRESET, ACTION, PRIMARY, RESET }
+    private record Control(GuiButton button, int width, Style style, boolean selected) {}
 
     private enum Page {
         GENERAL("general", 54), QUALITY("quality", 52), PERFORMANCE("performance", 74),
@@ -38,11 +44,11 @@ public final class VideoScreen extends GuiVideoSettings {
 
     private final GameSettings settings;
     private EnumSet<VideoOption> draft = VideoOption.saved();
-    private final Map<Integer, String> tips = new HashMap<>();
+    private final List<Control> controls = new ArrayList<>();
     private final Map<Integer, GuiButton> original = new HashMap<>();
     private int cap = LoaderConfig.FPS_LIMIT.get();
     private Page page = Page.GENERAL;
-    private int left, top, selected;
+    private int left, top;
     private boolean failed, restart;
     private long start;
     private int frames;
@@ -63,50 +69,44 @@ public final class VideoScreen extends GuiVideoSettings {
             original.put(button.id, button);
         }
         buttonList.clear();
-        tips.clear();
+        controls.clear();
         left = width / 2 - 155;
-        top = height / 2 - 115;
+        top = height / 2 - 86;
         int x = 0;
         for (Page tab : Page.values()) {
-            String name = tr("tab." + tab.key);
-            if (tab == page) selected = left + x;
-            add(TAB + tab.ordinal(), x, 20, tab.width, page == tab ? "§e" + name : name);
+            add(TAB + tab.ordinal(), x, 24, tab.width, tr("tab." + tab.key), Style.TAB, page == tab);
             x += tab.width + 4;
         }
         switch (page) {
             case GENERAL -> {
-                option(VULKAN, 0, tr("renderer"), tr("renderer.hint"));
-                add(FPS, 160, 50, 150, tr("fps") + ": " + (cap <= 0 ? tr("unlimited") : cap + " FPS"));
-                tips.put(FPS, tr("fps.hint"));
-                mite(RENDER_DISTANCE, 2, "hint.render_distance");
-                mite(FRAMERATE_LIMIT, 3, "hint.framerate_limit");
-                mite(GUI_SCALE, 4, "hint.gui_scale");
-                mite(VIEW_BOBBING, 5, "hint.view_bobbing");
-                mite(USE_FULLSCREEN, 6, "hint.use_fullscreen");
-                mite(ENABLE_VSYNC, 7, "hint.enable_vsync");
+                mite(RENDER_DISTANCE, 0);
+                setting(FPS, 1, tr("fps"), cap <= 0 ? tr("unlimited") : cap + " FPS");
+                mite(GUI_SCALE, 2);
+                mite(ENABLE_VSYNC, 3);
+                mite(VIEW_BOBBING, 4);
+                mite(USE_FULLSCREEN, 5);
             }
             case QUALITY -> {
-                mite(GRAPHICS, 0, "hint.graphics");
-                mite(AMBIENT_OCCLUSION, 1, "hint.ambient_occlusion");
-                mite(RENDER_CLOUDS, 2, "hint.render_clouds");
-                mite(PARTICLES, 3, "hint.particles");
-                mite(ANAGLYPH, 4, "hint.anaglyph");
-                mite(GAMMA, 5, "hint.gamma");
+                mite(GRAPHICS, 0);
+                mite(AMBIENT_OCCLUSION, 1);
+                mite(RENDER_CLOUDS, 2);
+                mite(PARTICLES, 3);
+                mite(ANAGLYPH, 4);
+                mite(GAMMA, 5);
             }
             case PERFORMANCE -> performance();
             case ADVANCED -> {
-                mite(ADVANCED_OPENGL, 0, "hint.advanced_opengl");
-                mite(USE_SERVER_TEXTURES, 1, "hint.use_server_textures");
-                add(CLASSIC, 55, 98, 200, tr("classic"));
-                tips.put(CLASSIC, tr("classic.hint"));
+                mite(FRAMERATE_LIMIT, 0);
+                mite(ADVANCED_OPENGL, 1);
+                mite(USE_SERVER_TEXTURES, 2);
+                add(CLASSIC, RIGHT, FIRST + STEP, ROW, tr("classic"), Style.ACTION, false);
             }
             case INFO -> { start = System.nanoTime(); frames = 0; timing = "..."; }
         }
-        add(RESET, 0, 208, 110, tr("reset"));
-        tips.put(RESET, tr("reset.hint"));
-        add(APPLY, 115, 208, 90, tr("apply")).enabled =
+        add(RESET, 0, 141, 110, tr("reset"), Style.RESET, false);
+        add(APPLY, 146, 141, 78, tr("apply"), Style.ACTION, false).enabled =
                 !draft.equals(VideoOption.saved()) || cap != LoaderConfig.FPS_LIMIT.get();
-        add(DONE, 210, 208, 100, I18n.getString("gui.done"));
+        add(DONE, 230, 141, 80, I18n.getString("gui.done"), Style.PRIMARY, false);
         restart = false;
         for (VideoOption option : VideoOption.values()) restart |= option.requested() != draft.contains(option);
     }
@@ -115,16 +115,13 @@ public final class VideoScreen extends GuiVideoSettings {
         String[] presets = {"compatible", "balanced", "performance"};
         for (int i = 0; i < presets.length; i++) {
             boolean available = !VULKAN.locked() || VULKAN.requested() == (i != 0);
-            boolean selected = available && preset(i).equals(draft);
-            String label = tr(presets[i]);
-            add(PRESET + i, 105 * i, 50, 100, selected ? "§a" + label : label).enabled = available;
-            String hint = MAC && i == 2 ? "performance.mac" : presets[i] + ".hint";
-            tips.put(PRESET + i, available ? tr(hint) : tr("locked") + " -D" + VULKAN.overrideKey);
+            add(PRESET + i, 105 * i, FIRST, 100, tr(presets[i]), Style.PRESET,
+                    available && preset(i).equals(draft)).enabled = available;
         }
-        option(VULKAN, 2, tr("renderer"), tr("renderer.hint"));
-        option(BATCH, 3, tr("batch"), tr("batch.hint"));
-        option(BUDGET, 4, tr("budget"), tr("budget.hint"));
-        if (MAC) option(METAL, 5, tr("metal"), tr("metal.hint"));
+        option(VULKAN, 2, "renderer");
+        option(BATCH, 3, "batch");
+        option(BUDGET, 4, "budget");
+        if (MAC) option(METAL, 5, "metal");
     }
 
     private boolean supported(VideoOption option) {
@@ -135,34 +132,30 @@ public final class VideoScreen extends GuiVideoSettings {
         };
     }
 
-    private void option(VideoOption option, int slot, String label, String hint) {
+    private void option(VideoOption option, int slot, String key) {
         boolean on = draft.contains(option);
         String value = option == VULKAN ? (on ? "Vulkan" : "OpenGL") : I18n.getString(on ? "options.on" : "options.off");
-        int id = OPTION + option.ordinal();
-        GuiButton button = add(id, slot % 2 * 160, 50 + slot / 2 * 24, 150, label + ": " + value);
-        if (option.locked()) hint = tr("locked") + " -D" + option.overrideKey;
-        else if (!supported(option)) hint = tr("unsupported");
-        else if (option != VULKAN && !draft.contains(VULKAN)) hint = tr("requiresVulkan");
-        else {
-            tips.put(id, tr("restart.hint") + " " + hint);
-            return;
-        }
-        button.enabled = false;
-        tips.put(id, hint);
+        setting(OPTION + option.ordinal(), slot, tr(key), value).enabled = !option.locked()
+                && supported(option) && (option == VULKAN || draft.contains(VULKAN));
     }
 
-    private void mite(EnumOptions option, int slot, String hint) {
+    private void mite(EnumOptions option, int slot) {
         GuiButton button = original.get(option.returnEnumOrdinal());
         if (button == null) return;
-        button.xPosition = left + slot % 2 * 160;
-        button.yPosition = top + 50 + slot / 2 * 24;
+        button.xPosition = left + slot % 2 * RIGHT;
+        button.yPosition = top + FIRST + slot / 2 * STEP;
         buttonList.add(button);
-        tips.put(button.id, tr(hint));
+        controls.add(new Control(button, ROW, Style.SETTING, false));
     }
 
-    private GuiButton add(int id, int x, int y, int w, String label) {
+    private GuiButton setting(int id, int slot, String label, String value) {
+        return add(id, slot % 2 * RIGHT, FIRST + slot / 2 * STEP, ROW, label + ": " + value, Style.SETTING, false);
+    }
+
+    private GuiButton add(int id, int x, int y, int w, String label, Style style, boolean selected) {
         GuiButton button = new GuiButton(id, left + x, top + y, w, 20, label);
         buttonList.add(button);
+        controls.add(new Control(button, w, style, selected));
         return button;
     }
 
@@ -232,39 +225,90 @@ public final class VideoScreen extends GuiVideoSettings {
 
     @Override public void drawScreen(int mouseX, int mouseY, float partialTick) {
         drawDefaultBackground();
-        drawGradientRect(left - 5, top - 2, left + 315, top + 233, 0x830e1019, 0x99101117);
-        drawString(fontRenderer, screenTitle, left + 2, top + 4, 0xffffff);
-        String backend = Display.isVulkan() ? "Vulkan" : "OpenGL";
-        String status = restart ? tr("restart") : backend;
-        drawString(fontRenderer, status, left + 308 - fontRenderer.getStringWidth(status), top + 4, restart ? GOLD : GREEN);
-        drawRect(selected, top + 40, selected + page.width, top + 42, 0xffffd272);
-        String hint = null;
-        for (Object object : buttonList) {
-            GuiButton button = (GuiButton) object;
+        int pad = Math.clamp(left, 4, 12);
+        drawRect(left - pad, top - 1, left + 310 + pad, top + 174, 0x54000000);
+        drawRect(left - pad, top - 3, left + 310 + pad, top + 172, 0xed10161c);
+        // Pixel sliders beside the heading. The header is also the only place for transient status.
+        for (int i = 0; i < 3; i++) {
+            int y = top + 7 + i * 4, knob = left + (i == 1 ? 8 : 3);
+            drawRect(left, y, left + 13, y + 1, 0xff86e1c1);
+            drawRect(knob, y - 1, knob + 3, y + 2, 0xff86e1c1);
+        }
+        drawString(fontRenderer, screenTitle, left + 20, top + 7, INK);
+        if (failed || restart) {
+            String status = tr(failed ? "error" : "restart");
+            drawString(fontRenderer, status, left + 310 - fontRenderer.getStringWidth(status), top + 7,
+                    failed ? 0xff8989 : 0xffd886);
+        }
+        drawRect(left, top + 44, left + 310, top + 45, 0xff343d45);
+        drawRect(left, top + 133, left + 310, top + 134, 0xff343d45);
+        for (Control control : controls) drawControl(control, mouseX, mouseY);
+        if (page == Page.INFO) diagnostics(Display.isVulkan() ? "Vulkan" : "OpenGL");
+    }
+
+    private void drawControl(Control control, int mouseX, int mouseY) {
+        GuiButton button = control.button;
+        if (!button.drawButton) return;
+        // R196 locks its only slider. Leave live sliders to the native drag implementation.
+        if (button instanceof GuiSlider && button.enabled) {
             button.drawButton(mc, mouseX, mouseY);
-            if (button.func_82252_a()) hint = tips.get(button.id);
+            return;
         }
-        if (page == Page.INFO) diagnostics(backend);
-        drawRect(left, top + 149, left + 310, top + 201, 0x80000000);
-        drawRect(left, top + 149, left + 2, top + 201, failed ? 0xffff7777 : 0xff84bda2);
-        if (failed) hint = tr("error");
-        if (hint == null && page == Page.PERFORMANCE) {
-            hint = draft.contains(METAL) && draft.contains(VULKAN) && settings.isVsyncEnabled() && MAC
-                    ? tr("metal.vsync") : tr("presets");
+        int x = button.xPosition, y = button.yPosition, w = control.width;
+        boolean hover = button.enabled && mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 20;
+        int text = !button.enabled ? DISABLED : hover ? INK : MUTED;
+        switch (control.style) {
+            case TAB -> {
+                if (hover) drawRect(x, y, x + w, y + 20, 0x12ffffff);
+                if (control.selected) {
+                    drawRect(x, y + 19, x + w, y + 21, 0xff86e1c1);
+                    text = MINT;
+                }
+            }
+            case SETTING -> {
+                drawRect(x, y, x + w, y + 20, hover ? 0xff33444b : 0xff212b34);
+                if (hover) drawRect(x, y, x + 2, y + 20, 0xff86e1c1);
+                String label = button.displayString;
+                int split = label.lastIndexOf(": ");
+                if (split < 0) break;
+                String value = label.substring(split + 2);
+                int end = x + w - 7;
+                boolean on = value.equals(I18n.getString("options.on"));
+                if (on || value.equals(I18n.getString("options.off"))) {
+                    drawSwitch(end, y + 6, on, button.enabled);
+                    end -= 22;
+                }
+                value = fit(value, 78);
+                int start = end - fontRenderer.getStringWidth(value);
+                drawString(fontRenderer, fit(label.substring(0, split), start - x - 12), x + 7, y + 6, text);
+                drawString(fontRenderer, value, start, y + 6, !button.enabled ? DISABLED : on ? MINT : INK);
+                return;
+            }
+            case PRESET, ACTION -> {
+                int color = control.selected ? 0xff225044 : hover ? 0xff3b4a55 : 0xff29343e;
+                drawRect(x, y, x + w, y + 20, color);
+                if (control.selected) text = MINT;
+            }
+            case PRIMARY -> {
+                drawRect(x, y, x + w, y + 20, hover ? 0xff46937e : 0xff326e60);
+                text = INK;
+            }
+            case RESET -> {
+                drawString(fontRenderer, fit(button.displayString, w), x, y + 6, hover ? INK : MUTED);
+                return;
+            }
         }
-        boolean fallback = page == Page.INFO && Display.fallbackReason() != null;
-        if (hint == null && fallback) {
-            String reason = Display.fallbackReason();
-            hint = reason.contains("NoClassDefFoundError: org/lwjgl/") ? tr("fallback.help") : reason;
-        }
-        if (hint == null) hint = tr("help");
-        String info = fallback ? tr("fallback") : backend + "  /  " + Display.getAdapter();
-        line(info, 8, 156, 294, failed ? 0xff9999 : GOLD);
-        int y = 170;
-        for (Object row : fontRenderer.listFormattedStringToWidth(hint, 294)) {
-            line(row.toString(), 8, y, 294, LIGHT);
-            if ((y += 10) > 190) break;
-        }
+        drawCenteredString(fontRenderer, fit(button.displayString, w - 4), x + w / 2, y + 6, text);
+    }
+
+    private void drawSwitch(int end, int y, boolean on, boolean enabled) {
+        drawRect(end - 16, y, end, y + 8, enabled && on ? 0xff4ca98b : 0xff485560);
+        int x = end - (on ? 7 : 15);
+        drawRect(x, y + 1, x + 6, y + 7, enabled ? 0xffeef5f4 : 0xff89949d);
+    }
+
+    private String fit(String text, int max) {
+        return fontRenderer.getStringWidth(text) <= max ? text : fontRenderer.trimStringToWidth(text, max - 10) + "...";
     }
 
     private void diagnostics(String backend) {
@@ -275,21 +319,20 @@ public final class VideoScreen extends GuiVideoSettings {
             start = now;
             frames = 0;
         }
+        String fallback = Display.fallbackReason();
         detail(0, tr("active"), backend + " " + Display.getVersion());
         detail(1, tr("device"), Display.getAdapter());
         detail(2, tr("framebuffer"), Display.getFramebufferWidth() + " x " + Display.getFramebufferHeight());
         detail(3, tr("presentation"), Display.presenter());
         detail(4, tr("batch"), I18n.getString(Display.terrainBatching() ? "options.on" : "options.off"));
         detail(5, tr("timing"), timing);
+        if (fallback != null) detail(6, tr("fallback"),
+                fallback.contains("NoClassDefFoundError: org/lwjgl/") ? tr("fallback.help") : fallback);
     }
 
     private void detail(int row, String label, String value) {
-        line(label, 5, 54 + row * 15, 110, LIGHT);
-        line(value, 120, 54 + row * 15, 185, 0xffffff);
-    }
-
-    private void line(String text, int x, int y, int max, int color) {
-        if (fontRenderer.getStringWidth(text) > max) text = fontRenderer.trimStringToWidth(text, max - 10) + "...";
-        drawString(fontRenderer, text, left + x, top + y, color);
+        int y = top + 53 + row * (Display.fallbackReason() == null ? 13 : 11);
+        drawString(fontRenderer, fit(label, 110), left + 5, y, MUTED);
+        drawString(fontRenderer, fit(value, 185), left + 120, y, INK);
     }
 }

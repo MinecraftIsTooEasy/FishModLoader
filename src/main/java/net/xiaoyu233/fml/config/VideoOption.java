@@ -21,7 +21,6 @@ public enum VideoOption {
     private final ConfigValue<Boolean> setting;
     private final String property;
     private final String override;
-    public final String overrideKey;
 
     VideoOption(String key, String property) {
         setting = VIDEO.define(key, false, ValueCodec.BOOLEAN).requiresRestart();
@@ -29,7 +28,6 @@ public enum VideoOption {
         // The launch-only offscreen comparison and the Metal overlay share one presentation path.
         boolean copy = property.equals("fish.vulkan.macPresenter") && Boolean.getBoolean("fish.vulkan.offscreen")
                 && System.getProperty(property) == null;
-        overrideKey = copy ? "fish.vulkan.offscreen" : property;
         override = copy ? "false" : System.getProperty(property);
     }
 
