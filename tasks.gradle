@@ -90,7 +90,6 @@ def packName = 'MITE Resource Pack 1.6.4'
 def packDir = new File(runDir, 'resourcepacks')
 def installer = configurations.miteInstaller
 tasks.register('prepareLwjgl3Resources') {
-    group = 'fishloader'
     onlyIf { !new File(packDir, packName).exists() && !new File(packDir, packName + '.zip').exists() }
     doLast {
         packDir.mkdirs()
@@ -124,12 +123,6 @@ tasks.register('runClient', JavaExec) {
     if (providers.systemProperty('fish.renderer').isPresent()) systemProperty 'fish.renderer', renderer
     args(runConfig.gameArgs)
     workingDir = runConfig.workingDir
-}
-
-tasks.register('runClientLwjgl3') {
-    group = 'fishloader'
-    description = 'Compatibility alias for runClient.'
-    dependsOn 'runClient'
 }
 
 tasks.register('runServer', JavaExec) {
@@ -200,7 +193,7 @@ tasks.register('smokeLwjgl3', JavaExec) {
 
 tasks.register('smokeVulkanMenu', JavaExec) {
     group = 'verification'
-    description = 'Verify R196 linkage and reject native GL calls in the Vulkan preview without a GPU.'
+    description = 'Verify R196 linkage and reject native GL calls in the Vulkan menu without a GPU.'
     dependsOn shadowJar, prepareMite, lwjgl3TestClasses
     classpath = files(sourceSets.lwjgl3Test.output, clientFiles, vulkanFiles)
     mainClass = 'smoke.Lwjgl3Probe'
@@ -237,11 +230,10 @@ def checkRendererModes = tasks.register('checkRendererModes', JavaExec) {
 }
 tasks.named('check') { dependsOn checkRendererModes }
 
-['runVulkanPreview', 'testVulkanWindow', 'testVulkanGeometry', 'testVulkanFallback', 'testVulkanPartialFallback'].each { name ->
+['testVulkanWindow', 'testVulkanGeometry', 'testVulkanFallback', 'testVulkanPartialFallback'].each { name ->
     tasks.register(name, JavaExec) {
-        group = name == 'runVulkanPreview' ? 'fishloader' : 'verification'
-        description = name == 'runVulkanPreview' ? 'Show the Vulkan 1.4 triangle until the window closes.' :
-                'Verify Vulkan presentation or fallback on a graphical desktop.'
+        group = 'verification'
+        description = 'Verify Vulkan presentation or fallback on a graphical desktop.'
         def fallback = name.endsWith('Fallback')
         classpath = files(sourceSets.lwjgl3Test.output, lwjgl3Jar, configurations.lwjgl3RuntimeClasspath, hostNatives)
         if (!fallback) classpath vulkanFiles
@@ -255,7 +247,6 @@ tasks.named('check') { dependsOn checkRendererModes }
             mainClass = 'org.lwjglx.opengl.GeometryProbe'
             systemProperty 'fish.profile', 'true'
         }
-        if (name == 'runVulkanPreview') args 'preview'
         if (name == 'testVulkanWindow') {
             systemProperty 'probe.minimize', providers.gradleProperty('probeMinimize').isPresent()
             systemProperty 'fish.profile', 'true'
@@ -516,24 +507,24 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
     }
 }
 
-// The previews and verification clients never use the normal game directory.
-['testOpenGLVideo', 'testVulkanVideo', 'testFallbackVideo', 'runVulkanMenu', 'testVulkanMenu', 'testOpenGLMenu', 'testAutoMenu', 'testAutoFallbackMenu', 'runVulkanWorld', 'testVulkanWorld', 'testOpenGLWorld',
- 'benchmarkVulkanTerrain', 'benchmarkOpenGLTerrain'].each { taskName ->
+// Verification clients use isolated game directories.
+['testOpenGLVideo', 'testVulkanVideo', 'testFallbackVideo',
+ 'testVulkanMenu', 'testOpenGLMenu', 'testAutoMenu', 'testAutoFallbackMenu',
+ 'testVulkanWorld', 'testOpenGLWorld', 'benchmarkVulkanTerrain', 'benchmarkOpenGLTerrain'].each { taskName ->
     def video = taskName.endsWith('Video')
     def terrain = taskName.endsWith('Terrain')
-    def verify = terrain || taskName.startsWith('test')
     def vulkan = taskName.contains('Vulkan') || taskName == 'testAutoMenu'
     def world = terrain || taskName.endsWith('World')
-    def auto = taskName.contains('Auto') || (world && verify && providers.gradleProperty('autoWorld').isPresent())
-    def profile = terrain || (world && verify && providers.gradleProperty('profileWorld').isPresent())
-    def stress = world && verify && !terrain && providers.gradleProperty('stressWorld').isPresent()
+    def auto = taskName.contains('Auto') || (world && providers.gradleProperty('autoWorld').isPresent())
+    def profile = terrain || (world && providers.gradleProperty('profileWorld').isPresent())
+    def stress = world && !terrain && providers.gradleProperty('stressWorld').isPresent()
     def mode = world ? 'world' : 'menu'
     def folder = layout.buildDirectory.dir("${mode}/${taskName}").get().asFile
     def game = world ? providers.gradleProperty('worldGameJar').map { file(it) }.getOrElse(namedGame) : namedGame
     def pack = world ? providers.gradleProperty('worldPackDir').map { file(it) }.getOrElse(packDir) : packDir
     def save = providers.gradleProperty('worldFixture').map { file(it) }
     tasks.register(taskName, JavaExec) {
-        group = verify ? 'verification' : 'fishloader'
+        group = 'verification'
         description = (terrain ? 'Benchmark terrain with ' : "Launch an isolated MITE ${mode} with ") + (vulkan ? 'Vulkan 1.4' : 'OpenGL')
         dependsOn shadowJar, prepareLwjgl3Resources, 'prepareLegacyAudio'
         classpath = files(clientFiles.minus(vulkanFiles).filter { it != namedGame }, game)
@@ -550,158 +541,154 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
             doFirst { project.delete(new File(folder, 'config/fish-video.json')) }
         } else if (!video) systemProperty 'fish.renderer', auto ? 'auto' : vulkan ? 'vulkan' : 'opengl'
         if (!video && !world && !auto && vulkan) systemProperty 'fish.vulkan.menu', 'true'
-        if (verify) systemProperty 'probe.expectVulkan', vulkan
+        systemProperty 'probe.expectVulkan', vulkan
         if (stress) systemProperty 'probe.stress', 'true'
         systemProperty 'fish.lwjgl3.hidpi', providers.gradleProperty('hidpi').getOrElse(world ? 'false' : 'true')
         args runConfig.gameArgs.collect { it == runDir ? folder : it }
-        if (verify) {
-            timeout = java.time.Duration.ofSeconds(profile ? 300 : world ? 150 : 75)
-            if (profile) {
-                def budget = providers.gradleProperty('chunkBudgetUs')
-                if (!budget.isPresent() && providers.gradleProperty('chunkTail').isPresent())
-                    throw new GradleException('chunkTail requires -PchunkBudgetUs')
-                def policy = providers.gradleProperty('profileWorld').getOrElse(budget.isPresent() ? 'capped' : 'paired')
-                if (!(policy in ['', 'true', 'paired', 'reverse', 'capped', 'bypass']))
-                    throw new GradleException('Expected -PprofileWorld or one of paired, reverse, capped, bypass')
-                def order = policy in ['', 'true'] ? 'legacy' : policy
-                int count = providers.gradleProperty('profileFrames').getOrElse(order == 'legacy' ? '180' : '3000').toInteger()
-                if (count < 100 || count > 30000) throw new GradleException('profileFrames must be 100..30000')
-                timeout = java.time.Duration.ofSeconds(300 + (long) (count / 10))
-                systemProperty 'fish.profile', 'true'
-                systemProperty 'fish.profile.minimal', providers.gradleProperty('profileMinimal').isPresent()
-                def route = providers.gradleProperty('profileRoute').getOrElse(budget.isPresent() ? 'travel' : 'static')
-                if (budget.isPresent()) {
-                    int micros = budget.get().toInteger()
-                    if (!terrain || order != 'capped' || route != 'travel' || providers.gradleProperty('profileMinimal').isPresent())
-                        throw new GradleException('chunkBudgetUs requires a detailed, capped terrain benchmark with the travel route')
-                    if (micros < 0 || micros > 16000) throw new GradleException('chunkBudgetUs must be 0..16000')
-                    systemProperty 'probe.chunkBudgetUs', micros
-                    systemProperty 'probe.chunkTail', providers.gradleProperty('chunkTail').isPresent()
-                }
-                if (!(route in ['static', 'travel', 'turn', 'player']))
-                    throw new GradleException('profileRoute must be static, travel, turn or player')
-                systemProperty 'probe.route', route
-                systemProperty 'probe.terrainOnly', terrain
-                systemProperty 'probe.meshCoverage', terrain && providers.gradleProperty('meshCoverage').isPresent()
-                if (providers.gradleProperty('profileJfr').isPresent()) {
-                    def recording = new File(folder, 'profile.jfr')
-                    doFirst { project.delete(recording) }
-                    jvmArgs '-XX:StartFlightRecording=settings=profile,filename=profile.jfr,dumponexit=true'
-                    doLast { assert recording.length() > 0 }
-                }
-                int cap = providers.gradleProperty('profileCap').getOrElse('120').toInteger()
-                int distance = providers.gradleProperty('profileDistance').getOrElse('2').toInteger()
-                if (!(cap in [60, 120]) || !(distance in 0..3)) throw new GradleException('Invalid profileCap or profileDistance')
-                systemProperty 'probe.cap', cap
-                // At 60 Hz even vanilla can get new work before six consecutive idle frames.
-                systemProperty 'probe.requireRecovery', cap == 120 || providers.gradleProperty('requireRecovery').isPresent()
-                systemProperty 'probe.distance', distance
-                doFirst {
-                    def config = new File(folder, 'config/fish-video.json')
-                    config.parentFile.mkdirs()
-                    def values = config.exists() ? new groovy.json.JsonSlurper().parse(config) : [:]
-                    values.fpsLimit = cap
-                    config.text = groovy.json.JsonOutput.toJson(values)
-                }
-                systemProperty 'probe.frames', count
-                systemProperty 'probe.order', order
-                doLast {
-                    assert new File(folder, 'profile.txt').isFile()
-                    assert new File(folder, 'frames.csv').isFile()
-                    assert new File(folder, 'trace.csv').isFile()
-                    def archive = java.nio.file.Files.createTempDirectory(
-                            file("${layout.buildDirectory.get()}/reports/vulkan").tap { mkdirs() }.toPath(),
-                            "${taskName}-${route}-").toFile()
-                    project.copy {
-                        from folder
-                        include 'frames.csv', 'trace.csv', 'profile.txt', 'screenshots/*.png', 'options.txt', 'logs/latest.log'
-                        into archive
-                    }
-                    def revision = providers.exec { commandLine 'git', 'describe', '--always', '--dirty' }.standardOutput.asText.get().trim()
-                    new File(archive, 'run.txt').text = "${revision}\n${systemProperties.findAll { k,v -> k.startsWith('probe.') || k.startsWith('fish.') }}\n"
-                    println "Archived ${archive}"
-                }
+        timeout = java.time.Duration.ofSeconds(profile ? 300 : world ? 150 : 75)
+        if (profile) {
+            def budget = providers.gradleProperty('chunkBudgetUs')
+            if (!budget.isPresent() && providers.gradleProperty('chunkTail').isPresent())
+                throw new GradleException('chunkTail requires -PchunkBudgetUs')
+            def policy = providers.gradleProperty('profileWorld').getOrElse(budget.isPresent() ? 'capped' : 'paired')
+            if (!(policy in ['', 'true', 'paired', 'reverse', 'capped', 'bypass']))
+                throw new GradleException('Expected -PprofileWorld or one of paired, reverse, capped, bypass')
+            def order = policy in ['', 'true'] ? 'legacy' : policy
+            int count = providers.gradleProperty('profileFrames').getOrElse(order == 'legacy' ? '180' : '3000').toInteger()
+            if (count < 100 || count > 30000) throw new GradleException('profileFrames must be 100..30000')
+            timeout = java.time.Duration.ofSeconds(300 + (long) (count / 10))
+            systemProperty 'fish.profile', 'true'
+            systemProperty 'fish.profile.minimal', providers.gradleProperty('profileMinimal').isPresent()
+            def route = providers.gradleProperty('profileRoute').getOrElse(budget.isPresent() ? 'travel' : 'static')
+            if (budget.isPresent()) {
+                int micros = budget.get().toInteger()
+                if (!terrain || order != 'capped' || route != 'travel' || providers.gradleProperty('profileMinimal').isPresent())
+                    throw new GradleException('chunkBudgetUs requires a detailed, capped terrain benchmark with the travel route')
+                if (micros < 0 || micros > 16000) throw new GradleException('chunkBudgetUs must be 0..16000')
+                systemProperty 'probe.chunkBudgetUs', micros
+                systemProperty 'probe.chunkTail', providers.gradleProperty('chunkTail').isPresent()
             }
-            if (world) {
-                dependsOn smokeTestClasses
-                def probe = new File(folder, 'probe')
-                classpath probe
-                systemProperty 'fabric.addMods', probe.absolutePath
-                doFirst {
-                    if (terrain && providers.gradleProperty('vulkanValidation').isPresent())
-                        throw new GradleException('Run validation and profiling separately')
-                    if (profile && !save.isPresent()) throw new GradleException('Profiling requires -PworldFixture=<fixed save>')
-                    project.delete(new File(folder, 'frames.csv'), new File(folder, 'profile.txt'), new File(folder, 'trace.csv'))
-                    project.sync {
-                        from(sourceSets.smokeTest.output.classesDirs) { include 'worldprobe/**' }
-                        from('src/test/smokeTest/world') {
-                            if (terrain && providers.gradleProperty('meshCoverage').isPresent()) {
-                                filesMatching('worldprobe.mixins.json') {
-                                    filter { line -> line.replace('"ChunkProbe"', '"ChunkProbe", "MeshProbe"') }
-                                }
+            if (!(route in ['static', 'travel', 'turn', 'player']))
+                throw new GradleException('profileRoute must be static, travel, turn or player')
+            systemProperty 'probe.route', route
+            systemProperty 'probe.terrainOnly', terrain
+            systemProperty 'probe.meshCoverage', terrain && providers.gradleProperty('meshCoverage').isPresent()
+            if (providers.gradleProperty('profileJfr').isPresent()) {
+                def recording = new File(folder, 'profile.jfr')
+                doFirst { project.delete(recording) }
+                jvmArgs '-XX:StartFlightRecording=settings=profile,filename=profile.jfr,dumponexit=true'
+                doLast { assert recording.length() > 0 }
+            }
+            int cap = providers.gradleProperty('profileCap').getOrElse('120').toInteger()
+            int distance = providers.gradleProperty('profileDistance').getOrElse('2').toInteger()
+            if (!(cap in [60, 120]) || !(distance in 0..3)) throw new GradleException('Invalid profileCap or profileDistance')
+            systemProperty 'probe.cap', cap
+            // At 60 Hz even vanilla can get new work before six consecutive idle frames.
+            systemProperty 'probe.requireRecovery', cap == 120 || providers.gradleProperty('requireRecovery').isPresent()
+            systemProperty 'probe.distance', distance
+            doFirst {
+                def config = new File(folder, 'config/fish-video.json')
+                config.parentFile.mkdirs()
+                def values = config.exists() ? new groovy.json.JsonSlurper().parse(config) : [:]
+                values.fpsLimit = cap
+                config.text = groovy.json.JsonOutput.toJson(values)
+            }
+            systemProperty 'probe.frames', count
+            systemProperty 'probe.order', order
+            doLast {
+                assert new File(folder, 'profile.txt').isFile()
+                assert new File(folder, 'frames.csv').isFile()
+                assert new File(folder, 'trace.csv').isFile()
+                def archive = java.nio.file.Files.createTempDirectory(
+                        file("${layout.buildDirectory.get()}/reports/vulkan").tap { mkdirs() }.toPath(),
+                        "${taskName}-${route}-").toFile()
+                project.copy {
+                    from folder
+                    include 'frames.csv', 'trace.csv', 'profile.txt', 'screenshots/*.png', 'options.txt', 'logs/latest.log'
+                    into archive
+                }
+                def revision = providers.exec { commandLine 'git', 'describe', '--always', '--dirty' }.standardOutput.asText.get().trim()
+                new File(archive, 'run.txt').text = "${revision}\n${systemProperties.findAll { k,v -> k.startsWith('probe.') || k.startsWith('fish.') }}\n"
+                println "Archived ${archive}"
+            }
+        }
+        if (world) {
+            dependsOn smokeTestClasses
+            def probe = new File(folder, 'probe')
+            classpath probe
+            systemProperty 'fabric.addMods', probe.absolutePath
+            doFirst {
+                if (terrain && providers.gradleProperty('vulkanValidation').isPresent())
+                    throw new GradleException('Run validation and profiling separately')
+                if (profile && !save.isPresent()) throw new GradleException('Profiling requires -PworldFixture=<fixed save>')
+                project.delete(new File(folder, 'frames.csv'), new File(folder, 'profile.txt'), new File(folder, 'trace.csv'))
+                project.sync {
+                    from(sourceSets.smokeTest.output.classesDirs) { include 'worldprobe/**' }
+                    from('src/test/smokeTest/world') {
+                        if (terrain && providers.gradleProperty('meshCoverage').isPresent()) {
+                            filesMatching('worldprobe.mixins.json') {
+                                filter { line -> line.replace('"ChunkProbe"', '"ChunkProbe", "MeshProbe"') }
                             }
                         }
-                        into probe
                     }
-                    def target = new File(folder, 'MITE/saves/1.6.4/WorldProbe')
-                    if (save.isPresent()) {
-                        assert new File(save.get(), 'level.dat').isFile()
-                        assert !save.get().canonicalFile.toPath().startsWith(folder.canonicalFile.toPath())
-                        project.sync { from save.get(); into target }
-                    } else project.delete(target)
+                    into probe
                 }
-            } else if (video) {
-                dependsOn smokeTestClasses
-                if (taskName != 'testOpenGLVideo') dependsOn 'testOpenGLVideo'
-                def probe = new File(folder, 'probe')
-                classpath probe
-                systemProperty 'fabric.addMods', probe.absolutePath
-                systemProperty 'probe.expectFallback', taskName == 'testFallbackVideo'
-                if (vulkan && save.isPresent()) {
-                    systemProperty 'probe.videoWorld', 'true'
-                    doFirst {
-                        def target = new File(folder, 'MITE/saves/1.6.4/VideoProbe')
-                        assert new File(save.get(), 'level.dat').isFile()
-                        assert !save.get().canonicalFile.toPath().startsWith(folder.canonicalFile.toPath())
-                        project.sync { from save.get(); into target }
-                    }
-                }
-                doFirst {
-                    project.sync {
-                        from(sourceSets.smokeTest.output.classesDirs) { include 'videoprobe/**' }
-                        from 'src/test/smokeTest/video'
-                        into probe
-                    }
-                    def config = new File(folder, 'config')
-                    project.delete(new File(config, 'fish-video.json'), new File(config, 'fishmodloader.json'))
-                    if (taskName == 'testOpenGLVideo') {
-                        config.mkdirs()
-                        new File(config, 'fish-video.json').text = '{"preferVulkan":false}'
-                    } else project.copy {
-                        from layout.buildDirectory.file('menu/testOpenGLVideo/config/fish-video.json')
-                        into config
-                    }
-                }
-            } else {
-                dependsOn lwjgl3TestClasses
-                classpath sourceSets.lwjgl3Test.output
-                mainClass = 'smoke.MenuProbe'
+                def target = new File(folder, 'MITE/saves/1.6.4/WorldProbe')
+                if (save.isPresent()) {
+                    assert new File(save.get(), 'level.dat').isFile()
+                    assert !save.get().canonicalFile.toPath().startsWith(folder.canonicalFile.toPath())
+                    project.sync { from save.get(); into target }
+                } else project.delete(target)
             }
-            doLast { assert new File(folder, 'verified.txt').isFile() }
+        } else if (video) {
+            dependsOn smokeTestClasses
+            if (taskName != 'testOpenGLVideo') dependsOn 'testOpenGLVideo'
+            def probe = new File(folder, 'probe')
+            classpath probe
+            systemProperty 'fabric.addMods', probe.absolutePath
+            systemProperty 'probe.expectFallback', taskName == 'testFallbackVideo'
+            if (vulkan && save.isPresent()) {
+                systemProperty 'probe.videoWorld', 'true'
+                doFirst {
+                    def target = new File(folder, 'MITE/saves/1.6.4/VideoProbe')
+                    assert new File(save.get(), 'level.dat').isFile()
+                    assert !save.get().canonicalFile.toPath().startsWith(folder.canonicalFile.toPath())
+                    project.sync { from save.get(); into target }
+                }
+            }
+            doFirst {
+                project.sync {
+                    from(sourceSets.smokeTest.output.classesDirs) { include 'videoprobe/**' }
+                    from 'src/test/smokeTest/video'
+                    into probe
+                }
+                def config = new File(folder, 'config')
+                project.delete(new File(config, 'fish-video.json'), new File(config, 'fishmodloader.json'))
+                if (taskName == 'testOpenGLVideo') {
+                    config.mkdirs()
+                    new File(config, 'fish-video.json').text = '{"preferVulkan":false}'
+                } else project.copy {
+                    from layout.buildDirectory.file('menu/testOpenGLVideo/config/fish-video.json')
+                    into config
+                }
+            }
+        } else {
+            dependsOn lwjgl3TestClasses
+            classpath sourceSets.lwjgl3Test.output
+            mainClass = 'smoke.MenuProbe'
         }
+        doLast { assert new File(folder, 'verified.txt').isFile() }
         doFirst {
             project.copy {
                 from pack
                 include packName + '.zip', packName + '/**'
                 into new File(folder, 'resourcepacks')
             }
-            if (verify) {
-                project.delete(new File(folder, 'screenshots'), new File(folder, 'verified.txt'))
-                def options = new File(folder, 'options.txt')
-                options.text = world ? "lang:en_US\nviewDistance:${profile ? systemProperties['probe.distance'] : 2}\nmusic:0.0\nsound:0.0\n" : "lang:en_US\n"
-                if (video) options.text = "lang:${vulkan ? 'zh_CN' : 'en_US'}\nenableVsync:false\nmusic:0.0\nsound:0.0\n"
-                if (profile || stress) options << "enableVsync:false\nfpsLimit:3\n"
-            }
+            project.delete(new File(folder, 'screenshots'), new File(folder, 'verified.txt'))
+            def options = new File(folder, 'options.txt')
+            options.text = world ? "lang:en_US\nviewDistance:${profile ? systemProperties['probe.distance'] : 2}\nmusic:0.0\nsound:0.0\n" : "lang:en_US\n"
+            if (video) options.text = "lang:${vulkan ? 'zh_CN' : 'en_US'}\nenableVsync:false\nmusic:0.0\nsound:0.0\n"
+            if (profile || stress) options << "enableVsync:false\nfpsLimit:3\n"
         }
     }
 }

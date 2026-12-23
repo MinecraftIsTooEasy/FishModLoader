@@ -13,7 +13,6 @@ import java.nio.file.Path;
 public final class VulkanWindowProbe {
     public static void main(String[] args) throws Exception {
         RendererMode.configureRelease(196);
-        boolean preview = args.length != 0 && args[0].equals("preview");
         Display.setDisplayMode(new DisplayMode(640, 400));
         Display.setTitle("FishLoader · Vulkan 1.4");
         Display.setResizable(true);
@@ -21,13 +20,6 @@ public final class VulkanWindowProbe {
             var renderer = Display.create(new PixelFormat(), RendererMode.requested());
             if (!(renderer instanceof VulkanRenderer vk) || !Display.isCurrent()) throw new AssertionError("Vulkan required");
             Display.setTitle("FishLoader · Vulkan " + Display.getVersion() + " · " + Display.getAdapter());
-            if (preview) {
-                while (!Display.isCloseRequested()) {
-                    Display.update();
-                    Display.sync(Display.isVisible() ? 120 : 10);
-                }
-                return;
-            }
             var capture = verify(vk);
             if (args.length > 0) writeCapture(capture, Path.of(args[0]));
             Display.setDisplayMode(new DisplayMode(512, 352));

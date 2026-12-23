@@ -86,7 +86,6 @@ def enabled = !gradle.startParameter.offline && !providers.gradleProperty('legac
         providers.gradleProperty('downloadLegacyAudio').getOrElse('true').toBoolean()
 
 tasks.register('prepareLegacyAudio') {
-    group = 'fishloader'
     description = 'Download and verify the original Minecraft 1.6.4 sounds, music and records from Mojang.'
     onlyIf { enabled }
     doLast {

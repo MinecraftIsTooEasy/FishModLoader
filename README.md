@@ -14,14 +14,11 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 | `bash gradlew checkFishLoaderRuntimeMetadata` | Verify the runtime descriptor and 32 native binaries for x64 and ARM64 on Windows, Linux and macOS |
 | `bash gradlew checkRendererModes smokeLwjgl3 smokeAutoRenderer` | Check renderer selection, legacy GL calls and LWJGL linkage without a window |
 | `bash gradlew testLwjgl3Window` | Exercise window creation, fullscreen, framebuffer, input, audio and recreation on a desktop |
-| `bash gradlew runVulkanPreview` | Show a standalone Vulkan 1.4 triangle until the window closes |
 | `bash gradlew testVulkanWindow` | Verify GPU pixels, resizing, fullscreen, VSync changes and window recreation on a Vulkan 1.4 desktop |
 | `bash gradlew testVulkanGeometry` | Verify MITE-style vertex arrays, matrix transforms, indexed quads and GPU display-list reuse |
-| `bash gradlew runVulkanMenu` | Open the R196 menu in an isolated Vulkan 1.4 client |
 | `bash gradlew smokeVulkanMenu` | Check R196 linkage and detect direct OpenGL calls in Vulkan mode without a window |
 | `bash gradlew testVulkanVideo testFallbackVideo` | Open all five R196 video tabs, compare the 14 MITE controls, save a preset on OpenGL, and relaunch with and without Vulkan libraries |
 | `bash gradlew testVulkanMenu testOpenGLMenu` | Reload resources and verify mixed Chinese and English text, panorama orientation and F2 screenshots on both backends |
-| `bash gradlew runVulkanWorld` | Try single-player world rendering in an isolated Vulkan 1.4 client |
 | `bash gradlew testVulkanWorld` | Verify terrain, a cross-chunk scene, dimension changes, saving and re-entry on a desktop |
 | `bash gradlew compareWorldFrames -PworldFixture=/path/to/save` | Compare six screenshots from Vulkan and OpenGL using copies of the same save |
 | `bash gradlew testAutoMenu testAutoFallbackMenu` | Verify the actual menu on Vulkan and after automatic OpenGL fallback |
@@ -30,22 +27,18 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 
 ## Client renderer
 
-The standalone preview requires Vulkan 1.4 and uses SDL3, dynamic rendering and
+The standalone `testVulkanWindow` test requires Vulkan 1.4 and uses SDL3, dynamic rendering and
 two frames in flight. The build compiles GLSL to SPIR-V with shaderc. The test
 also requires transfer-source support on the swapchain and saves a GPU capture
 to `build/reports/vulkan/triangle.png`.
 
-Use `runVulkanMenu` to try the actual MITE menu. It uses `build/menu/runVulkanMenu`
-as the game directory. World entry buttons stay disabled in this menu-only task. The panorama requires a swapchain that supports transfer reads and
-blits into BGRA8 textures. The two menu tests use separate directories under
+The Vulkan panorama requires a swapchain that supports transfer reads and
+blits into BGRA8 textures. The menu tests use separate directories under
 `build/menu/` and save their F2 captures in each directory's `screenshots/` folder.
 Only the tests replace a button label with a bilingual sample.
 
-Use `runVulkanWorld` for the experimental world renderer. Its saves live under
-`build/world/runVulkanWorld/`. **Gradle clean deletes these saves.** The world
-preview uses standard resolution by default. Add `-Phidpi=true` for Retina.
-
-The automated world tests use separate directories under `build/world/`. Each run
+The automated world tests use separate directories under `build/world/` and
+standard resolution by default. Add `-Phidpi=true` for Retina. Each run
 resets its own WorldProbe save and screenshots. Supply a save directory containing
 `level.dat` via `-PworldFixture` or let the test generate a world with seed 7837.
 The test mod places a platform across chunk boundaries, aims at glass in front of
