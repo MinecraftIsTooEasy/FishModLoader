@@ -47,7 +47,7 @@ final class ModRegistry {
       var callbacks = new ArrayList<ModContainerImpl>();
       if (plan != null) plan.activeIds().forEach(id -> callbacks.add(byId.get(id)));
       bundled = Set.copyOf(callbacks);
-      // The platform configuration must stay ahead of built-ins and third-party Mixins.
+      // Keep the platform first, followed by the planned modules and external mods.
       var loader = byId.get(Constants.MOD_ID);
       if (loader != null) callbacks.addFirst(loader);
       for (var mod : mods) if (mod != loader && !bundled.contains(mod)) callbacks.add(mod);

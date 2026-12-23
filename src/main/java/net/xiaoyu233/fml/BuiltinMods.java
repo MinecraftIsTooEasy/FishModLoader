@@ -36,7 +36,6 @@ final class BuiltinMods {
                       BuiltinPlan.loaderPaths(),
                       new BuiltinModMetadata.Builder(Constants.MOD_ID, Constants.VERSION)
                               .addProvides(Constants.LEGACY_MOD_ID)
-                              .addMixinConfig(Constants.LOADER_MIXINS)
                               .setEnvironment(ModEnvironment.UNIVERSAL)
                               .setName("FishLoader")
                               .setDescription("A mod loader for Minecraft is Too Easy Mod")

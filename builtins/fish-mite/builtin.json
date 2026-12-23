@@ -5,6 +5,18 @@
   "required": true,
   "environment": "*",
   "depends": {"fishloader": "*"},
-  "mixins": ["fish.mite.mixins.json"],
-  "entrypoints": {}
+  "legacyClasses": {
+    "net.xiaoyu233.fml.reload.transform.util.BlockAccessor": "knot",
+    "net.xiaoyu233.fml.reload.transform.util.EntityHumanTrans": "knot",
+    "net.xiaoyu233.fml.reload.transform.util.EntityLivestockAccessor": "knot",
+    "net.xiaoyu233.fml.reload.transform.util.EnumCommandAccessor": "knot",
+    "net.xiaoyu233.fml.reload.transform.util.SkillAccessor": "knot",
+    "net.xiaoyu233.fml.reload.transform.util.WorldAccessor": "knot",
+    "net.xiaoyu233.fml.reload.transform.util.WorldServerAccessor": "knot",
+    "net.xiaoyu233.fml.util.EnumExtends": "parent"
+  },
+  "mixins": ["fishloader.mixins.json", "fish.mite.mixins.json"],
+  "entrypoints": {
+    "fishloader:finishTransformers": ["org.moddedmite.fishloader.builtin.mite.game.FinishEnumExtensions"]
+  }
 }

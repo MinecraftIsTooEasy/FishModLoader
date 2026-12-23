@@ -174,7 +174,7 @@ sourceSets {
     smokeTest {
         java.srcDirs = ['src/test/smokeTest/java']
         resources.srcDirs = ['src/test/smokeTest/resources']
-        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath + launchLibraries + sourceSets.lwjgl3.output
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath + configurations.gameCompile + launchLibraries + sourceSets.lwjgl3.output
         if (project.hasProperty('ricJar')) {
             java.srcDir 'src/test/smokeTest/ric'
             compileClasspath += files(project.property('ricJar'))

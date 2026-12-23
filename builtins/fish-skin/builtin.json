@@ -5,6 +5,11 @@
   "required": false,
   "environment": "client",
   "depends": {"fish-mite": "*"},
+  "legacyClasses": {
+    "net.xiaoyu233.fml.reload.transform.fix.skin.ThreadDownloadImageDataAccessor": "knot",
+    "net.xiaoyu233.fml.reload.utils.MojangAPI": "knot",
+    "net.xiaoyu233.fml.reload.utils.SkinDownloadThread": "knot"
+  },
   "mixins": ["fish.skin.mixins.json", "fish.skin.accessors.mixins.json"],
   "entrypoints": {}
 }

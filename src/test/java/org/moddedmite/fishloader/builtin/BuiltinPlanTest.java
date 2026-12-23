@@ -196,6 +196,24 @@ class BuiltinPlanTest {
     }
 
     @Test
+    void assignsLegacyMixinsAndClassLoadersToTheirModules() {
+        var catalog = BuiltinCatalog.load();
+        var mite = catalog.modules().stream().filter(mod -> mod.id().equals("fish-mite")).findFirst().orElseThrow();
+        assertEquals(List.of(Constants.LOADER_MIXINS, "fish.mite.mixins.json"), mite.mixins());
+        var plan = plan(catalog, SERVER);
+        assertTrue(plan.legacyGameClasses().contains("net.xiaoyu233.fml.reload.transform.util.BlockAccessor"));
+        assertFalse(plan.legacyGameClasses().contains("net.xiaoyu233.fml.util.EnumExtends"));
+        assertEquals(plan.legacyGameClasses(), plan(catalog, CLIENT, "fish-video").legacyGameClasses());
+
+        var declaration = module("sample", "fishloader").replace("\"mixins\"",
+                "\"legacyClasses\":{\"net.xiaoyu233.fml.TestBridge\":\"knot\"},\"mixins\"");
+        assertThrows(IOException.class, () -> catalog(declaration, declaration.replace("sample", "second")));
+        assertThrows(IOException.class, () -> catalog(declaration.replace("net.xiaoyu233.fml", "net.minecraft")));
+        assertThrows(IOException.class, () -> catalog(declaration.replace("TestBridge", "")));
+        assertThrows(IOException.class, () -> catalog(declaration.replace("knot", "unknown")));
+    }
+
+    @Test
     void rejectsInvalidDeclarations() {
         var valid = module("sample", "java");
         for (String invalid : List.of(valid.replace("\"mod\"", "\"discovery\""),
@@ -206,6 +224,5 @@ class BuiltinPlanTest {
         }
         var duplicate = valid.replace("[]", "[\"duplicate.json\"]");
         assertThrows(IOException.class, () -> catalog(duplicate, duplicate.replace("sample", "second")));
-        assertThrows(IOException.class, () -> catalog(duplicate.replace("duplicate.json", Constants.LOADER_MIXINS)));
     }
 }

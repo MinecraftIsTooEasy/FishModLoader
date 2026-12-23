@@ -47,6 +47,11 @@ public interface KnotClassLoaderInterface {
 
     void whitelistClassPrefix(String prefix);
 
+    /** Route a top-level class and its nested classes to Knot. */
+    default void whitelistClassFamily(String name) {
+        whitelistClassPrefix(name);
+    }
+
     void unlockBlocking();
 	boolean isClassLoaded(String name);
 	Class<?> loadIntoTarget(String name) throws ClassNotFoundException;

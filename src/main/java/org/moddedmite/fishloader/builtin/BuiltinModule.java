@@ -14,11 +14,12 @@ import static org.moddedmite.fishloader.builtin.BuiltinCatalog.*;
 
 /** Declarative only. No game or entrypoint classes are resolved while planning. */
 record BuiltinModule(String id, boolean required, ModEnvironment environment, Set<Integer> releases,
-                     Condition condition,
+                     Condition condition, Map<String, ClassOwner> legacyClasses,
                      Map<String, String> depends, List<String> mixins, Map<String, List<String>> entrypoints) {
     private static final Set<String> FIELDS = Set.of("schema", "kind", "id", "required", "environment",
             "depends", "mixins", "entrypoints");
 
+    enum ClassOwner { PARENT, KNOT }
     enum Condition { ALWAYS, TERRAIN_BUDGET_REQUESTED }
 
     String gamePackage() {
@@ -29,6 +30,7 @@ record BuiltinModule(String id, boolean required, ModEnvironment environment, Se
         var fields = new HashSet<>(doc.keySet());
         fields.remove("miteReleases");
         fields.remove("condition");
+        fields.remove("legacyClasses");
         require(fields.equals(FIELDS), "Invalid builtin fields " + fields);
         require(integer(doc.get("schema")) == 1, "Unsupported schema");
         require(id.equals(string(doc.get("id"))) && "mod".equals(string(doc.get("kind"))), "Expected mod " + id);
@@ -59,6 +61,19 @@ record BuiltinModule(String id, boolean required, ModEnvironment environment, Se
             require(!range.isBlank(), "Empty version for " + entry.getKey());
             dependencies.put(entry.getKey(), range);
         });
+        var legacyClasses = new TreeMap<String, ClassOwner>();
+        if (doc.has("legacyClasses")) {
+            doc.getAsJsonObject("legacyClasses").entrySet().forEach(entry -> {
+                String name = entry.getKey();
+                require(name.matches("net[.]xiaoyu233[.]fml[.]([a-zA-Z_][a-zA-Z0-9_]*[.])*[A-Z][a-zA-Z0-9_]*"),
+                        "Invalid legacy class " + name);
+                legacyClasses.put(name, switch (string(entry.getValue())) {
+                    case "parent" -> ClassOwner.PARENT;
+                    case "knot" -> ClassOwner.KNOT;
+                    default -> throw new IllegalArgumentException("Invalid class loader for " + name);
+                });
+            });
+        }
         var configs = new ArrayList<String>();
         for (var element : doc.getAsJsonArray("mixins")) {
             String name = string(element);
@@ -77,7 +92,8 @@ record BuiltinModule(String id, boolean required, ModEnvironment environment, Se
             entries.put(entry.getKey(), List.copyOf(classes));
         }
         var module = new BuiltinModule(id, doc.get("required").getAsBoolean(), environment, Set.copyOf(releases), condition,
-                Collections.unmodifiableMap(dependencies), List.copyOf(configs), Collections.unmodifiableMap(entries));
+                Collections.unmodifiableMap(legacyClasses), Collections.unmodifiableMap(dependencies),
+                List.copyOf(configs), Collections.unmodifiableMap(entries));
         entries.values().forEach(names -> names.forEach(name ->
                 require(name.startsWith(module.gamePackage()), "Entrypoint outside " + module.gamePackage() + ": " + name)));
         return module;

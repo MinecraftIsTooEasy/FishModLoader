@@ -27,6 +27,10 @@ public final class ModEntrypoints {
         transition(LifecyclePhase.DISCOVERED, LifecyclePhase.PRE_LAUNCH);
         runPhase(LifecyclePhase.PRE_LAUNCH, () -> {
             FishLoader.invokeEntrypoints("preLaunch", PreLaunchEntrypoint.class, PreLaunchEntrypoint::onPreLaunch);
+            // Only bundled modules can finalize shared builders after all mod callbacks.
+            for (var hook : FishLoader.getEntrypointContainers("fishloader:finishTransformers", Runnable.class)) {
+                if ("builtin".equals(hook.getProvider().getMetadata().getType())) hook.getEntrypoint().run();
+            }
             finishTransformers.run();
         });
         phase.set(LifecyclePhase.READY);

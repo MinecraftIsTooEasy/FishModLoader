@@ -8,6 +8,7 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 
 | Command | Purpose |
 | --- | --- |
+| `bash gradlew checkLoaderCore` | Compile `:loader` independently and verify its classpath excludes game and graphics APIs |
 | `bash gradlew shadowJar lwjgl3Jar` | Build the loader and client bridge in `build/libs/` |
 | `bash gradlew runClient` | Launch the MITE client |
 | `bash gradlew runServer` | Launch a dedicated server |

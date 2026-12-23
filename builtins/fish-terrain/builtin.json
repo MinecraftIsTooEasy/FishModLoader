@@ -6,6 +6,9 @@
   "environment": "client",
   "condition": "terrainBudgetRequested",
   "depends": {"fishloader": "*"},
+  "legacyClasses": {
+    "net.xiaoyu233.fml.terrain.TerrainBudget": "parent"
+  },
   "mixins": ["fish.terrain.mixins.json"],
   "entrypoints": {}
 }

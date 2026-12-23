@@ -31,6 +31,7 @@ record ModDiscovery(Path configDir, Path modDir, Path nestedDir, boolean develop
    List<ModCandidate> resolve(KnotClassLoaderInterface loader, Arguments arguments, List<ModCandidate.BuiltinMod> builtins,
                               BuiltinPlan plan) throws ModResolutionException {
       plan.gamePackages().forEach(loader::whitelistClassPrefix);
+      plan.legacyGameClasses().forEach(loader::whitelistClassFamily);
       ModDiscoverer discoverer = new ModDiscoverer(new VersionOverrides(), new DependencyOverrides(configDir),
               environment, development, builtins, plan);
       discoverer.addCandidateFinder(new ClasspathModCandidateFinder(development, loader));

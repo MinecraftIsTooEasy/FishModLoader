@@ -5,6 +5,10 @@
   "required": true,
   "environment": "client",
   "depends": {"fish-mite": "*"},
+  "legacyClasses": {
+    "net.xiaoyu233.fml.reload.utils.LanguageLoader": "knot",
+    "net.xiaoyu233.fml.reload.utils.ModResourcePack": "knot"
+  },
   "mixins": ["fish.resource.mixins.json"],
   "entrypoints": {}
 }

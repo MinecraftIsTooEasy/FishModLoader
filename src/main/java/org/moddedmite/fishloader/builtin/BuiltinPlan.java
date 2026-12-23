@@ -17,6 +17,7 @@ public final class BuiltinPlan {
     private final Map<String, String> decisions;
     private final Set<String> reserved;
     private final List<String> gamePackages;
+    private final List<String> legacyGameClasses;
 
     public static BuiltinPlan load(EnvType side, List<BuiltinMod> platform) {
         int release = platform.stream().map(mod -> mod.metadata).filter(mod -> mod.getId().equals("mite"))
@@ -50,6 +51,8 @@ public final class BuiltinPlan {
         ids.addAll(states.keySet());
         reserved = Set.copyOf(ids);
         gamePackages = catalog.modules().stream().map(BuiltinModule::gamePackage).toList();
+        legacyGameClasses = catalog.modules().stream().flatMap(mod -> mod.legacyClasses().entrySet().stream())
+                .filter(entry -> entry.getValue() == BuiltinModule.ClassOwner.KNOT).map(Map.Entry::getKey).toList();
         active = order(catalog.modules(), states);
     }
 
@@ -104,5 +107,6 @@ public final class BuiltinPlan {
     public List<String> activeIds() { return active.stream().map(BuiltinModule::id).toList(); }
     public Map<String, String> decisions() { return decisions; }
     public Set<String> reservedIds() { return reserved; }
+    public List<String> legacyGameClasses() { return legacyGameClasses; }
     public List<String> gamePackages() { return gamePackages; }
 }

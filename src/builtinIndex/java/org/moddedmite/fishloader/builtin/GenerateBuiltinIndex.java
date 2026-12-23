@@ -17,9 +17,9 @@ public final class GenerateBuiltinIndex {
         Path index = Path.of(args[1]);
         var modules = new ArrayList<String>();
         var mixins = new MixinOwnership();
-        mixins.verify(Constants.MOD_ID, Path.of(args[2]), Path.of(args[3]), List.of(Constants.LOADER_MIXINS));
-        int end = 5 + Integer.parseInt(args[4]);
-        for (int i = 5; i < end; i++) {
+        mixins.verify(Constants.MOD_ID, Path.of(args[2]), root, List.of());
+        int end = 4 + Integer.parseInt(args[3]);
+        for (int i = 4; i < end; i++) {
             Path dir = root.resolve(args[i]);
             try (var files = Files.list(dir)) {
                 var declarations = files.filter(path -> path.toString().endsWith(".json")).toList();
@@ -49,34 +49,10 @@ public final class GenerateBuiltinIndex {
     }
 
     private record Output(Path classes, Path resources) {
-        // These public types predate the split. Keep their binary names, including nested UI classes.
         private boolean legacyClass(BuiltinModule mod, Path file) {
-            String path = classes.relativize(file).toString().replace('\\', '/');
-            return switch (mod.id()) {
-                case "fish-video" -> matches(path, "video/VideoScreen");
-                case "fish-terrain" -> matches(path, "terrain/TerrainBudget");
-                case "fish-config-ui" -> matches(path, "config/editor/ConfigEditor");
-                case "fish-resource" -> matches(path, "reload/utils/ModResourcePack") || matches(path, "reload/utils/LanguageLoader");
-                case "fish-skin" -> matches(path, "reload/utils/SkinDownloadThread") ||
-                        matches(path, "reload/utils/MojangAPI") ||
-                        matches(path, "reload/transform/fix/skin/ThreadDownloadImageDataAccessor");
-                case "fish-handshake" -> matches(path, "network/FMLClientProtocol") ||
-                        matches(path, "network/LoginModCheck") ||
-                        matches(path, "reload/utils/LoginPayload");
-                case "fish-id-extend" -> matches(path, "reload/utils/MultiBlockChanges") ||
-                        matches(path, "reload/utils/IdUtil") ||
-                        matches(path, "reload/utils/id/IdAllocator") ||
-                        matches(path, "reload/utils/id/IdRangeAllocator") ||
-                        matches(path, "reload/utils/id/IdStorage") ||
-                        matches(path, "reload/utils/id/IdType") ||
-                        matches(path, "reload/utils/id/ModRange");
-                default -> false;
-            };
-        }
-
-        private boolean matches(String path, String type) {
-            String name = "net/xiaoyu233/fml/" + type;
-            return path.equals(name + ".class") || path.startsWith(name + "$");
+            String name = classes.relativize(file).toString().replace('\\', '.').replace('/', '.');
+            int end = name.indexOf('$');
+            return mod.legacyClasses().containsKey(name.substring(0, end < 0 ? name.lastIndexOf('.') : end));
         }
 
         void verify(BuiltinModule mod) throws IOException {
@@ -88,6 +64,11 @@ public final class GenerateBuiltinIndex {
                             throw new IOException(mod.id() + " cannot bundle " + file);
                         }
                     }
+                }
+            }
+            for (String name : mod.legacyClasses().keySet()) {
+                if (!Files.isRegularFile(classes.resolve(name.replace('.', '/') + ".class"))) {
+                    throw new IOException(mod.id() + "/builtin.json: missing legacy class " + name);
                 }
             }
             for (var group : mod.entrypoints().values()) {

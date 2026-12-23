@@ -5,6 +5,15 @@
   "required": true,
   "environment": "*",
   "depends": {"fish-mite": "*"},
+  "legacyClasses": {
+    "net.xiaoyu233.fml.reload.utils.IdUtil": "knot",
+    "net.xiaoyu233.fml.reload.utils.MultiBlockChanges": "knot",
+    "net.xiaoyu233.fml.reload.utils.id.IdAllocator": "knot",
+    "net.xiaoyu233.fml.reload.utils.id.IdRangeAllocator": "knot",
+    "net.xiaoyu233.fml.reload.utils.id.IdStorage": "knot",
+    "net.xiaoyu233.fml.reload.utils.id.IdType": "knot",
+    "net.xiaoyu233.fml.reload.utils.id.ModRange": "knot"
+  },
   "mixins": ["fish.id-extend.mixins.json"],
   "entrypoints": {}
 }

@@ -63,6 +63,7 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 	private final ClassLoader parentClassLoader;
 	private final Set<String> blockedClassPrefix = new CopyOnWriteArraySet<>();
 	private final Set<String> whitelistClassPrefix = new CopyOnWriteArraySet<>();
+	private final Set<String> whitelistClassFamilies = ConcurrentHashMap.newKeySet();
 	private final Map<Path, String[]> allowedPrefixes = new ConcurrentHashMap<>();
 	private final Set<String> parentSourcedClasses = ConcurrentHashMap.newKeySet();
 	// Publish the transformer only after both transformation stages are ready.
@@ -176,6 +177,11 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 	}
 
 	@Override
+	public void whitelistClassFamily(String name) {
+		whitelistClassFamilies.add(name);
+	}
+
+	@Override
 	public void unlockBlocking() {
 		this.blockedClassPrefix.clear();
 	}
@@ -285,8 +291,10 @@ public final class KnotClassDelegate<T extends ClassLoader & KnotClassDelegate.C
 	}
 
 	Class<?> tryLoadClass(String name, boolean allowFromParent) throws ClassNotFoundException {
-		if (name.startsWith("java.") || (matchesPrefix(name, blockedClassPrefix) && !matchesPrefix(name, whitelistClassPrefix))) {
-			return null;
+		if (name.startsWith("java.")) return null;
+		if (matchesPrefix(name, blockedClassPrefix) && !matchesPrefix(name, whitelistClassPrefix)) {
+			int nested = name.indexOf('$');
+			if (!whitelistClassFamilies.contains(nested < 0 ? name : name.substring(0, nested))) return null;
 		}
 
 		if (!allowedPrefixes.isEmpty() && !DISABLE_ISOLATION) { // check prefix restrictions (allows exposing libraries partially during startup)

@@ -5,6 +5,11 @@
   "required": true,
   "environment": "*",
   "depends": {"fish-mite": "*"},
+  "legacyClasses": {
+    "net.xiaoyu233.fml.network.FMLClientProtocol": "parent",
+    "net.xiaoyu233.fml.network.LoginModCheck": "parent",
+    "net.xiaoyu233.fml.reload.utils.LoginPayload": "knot"
+  },
   "mixins": ["fish.handshake.mixins.json"],
   "entrypoints": {}
 }

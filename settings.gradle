@@ -13,6 +13,9 @@ pluginManagement {
 
 rootProject.name = 'fishloader'
 
+include 'loader'
+project(':loader').projectDir = file('src/main')
+
 include 'builtins:fish-mite', 'builtins:fish-resource', 'builtins:fish-config-ui'
 include 'builtins:fish-legacy', 'builtins:fish-video', 'builtins:fish-terrain'
 

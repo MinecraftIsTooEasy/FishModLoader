@@ -8,6 +8,7 @@ import net.xiaoyu233.fml.LifecyclePhase;
 import net.xiaoyu233.fml.mixin.service.MixinService;
 import net.xiaoyu233.fml.relaunch.Launch;
 import net.xiaoyu233.fml.reload.utils.LoginPayload;
+import net.xiaoyu233.fml.util.EnumExtends;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.FieldNode;
 import org.spongepowered.asm.mixin.MixinEnvironment;
@@ -31,6 +32,7 @@ public final class LoaderProbe implements PreLaunchEntrypoint {
             throw new AssertionError("Inconsistent Mixin environment at preLaunch");
         }
         started = true;
+        EnumExtends.PARTICLE.addEnum("FISH_PROBE");
         Mixins.registerErrorHandlerClass(StrictMixins.class.getName());
         ClassTinkerers.addTransformation(PACKET, node -> {
             var bytes = node.fields.stream().filter(field -> field.name.equals("bytes")).findFirst().orElseThrow();
@@ -68,8 +70,12 @@ public final class LoaderProbe implements PreLaunchEntrypoint {
             throw new AssertionError("Incorrect launch context");
         }
         checkLoader(parent, Launch.class, MixinService.class, MixinEnvironment.class, ClassTinkerers.class,
-                PreLaunchEntrypoint.class, FieldNode.class);
+                PreLaunchEntrypoint.class, FieldNode.class, EnumExtends.class);
         checkLoader(game, LoaderProbe.class, LoginPayload.class);
+        var particle = game.loadClass("net.minecraft.EnumParticle");
+        if (!java.util.Arrays.asList(particle.getEnumConstants()).contains(particle.getField("FISH_PROBE").get(null))) {
+            throw new AssertionError("Missing enum extension from preLaunch");
+        }
 
         if (FishLoader.getModsMap() != FishLoader.getModsMap()) throw new AssertionError("Mod snapshot rebuilt");
         var provider = org.spongepowered.asm.service.MixinService.getService().getBytecodeProvider();

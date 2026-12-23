@@ -4,7 +4,7 @@ import java.util.jar.JarFile
 def loaderSources = tasks.register('loaderSourcesJar', Jar) {
     group = 'build'
     archiveClassifier = 'sources'
-    from sourceSets.main.java
+    from loaderJavaSources
     from sourceSets.bootstrap.java
     from builtinSources
 }
@@ -65,7 +65,7 @@ def checkPublication = tasks.register('checkPublication') {
     def pomTask = tasks.named('generatePomFileForLoaderPublication')
     def expectedVersion = project.version.toString()
     def artifacts = project.publishing.publications.loader.artifacts
-    def javaTrees = [sourceSets.main.java, sourceSets.bootstrap.java] + builtinSources
+    def javaTrees = [loaderJavaSources, sourceSets.bootstrap.java] + builtinSources
     def clientSources = sourceSets.lwjgl3.java
     def clientNotices = sourceSets.lwjgl3.resources.matching { include "META-INF/LICENSE-lwjgl-util.txt" }
     def spirv = sourceSets.lwjgl3.output.asFileTree.matching { include 'org/lwjglx/vulkan/*.spv' }

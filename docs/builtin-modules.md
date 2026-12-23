@@ -1,6 +1,6 @@
 # FishLoader 内置模块拆分设计
 
-P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用的 `fish-legacy`。P2 已接入可执行内置 Mod 的运行时和测试装配。P3 已拆出 `fish-video` 和 `fish-terrain`。P4 已拆出游戏入口、资源与配置界面，并移除 Loader 自身的 Mixin 包扫描。P5 已迁移皮肤、修复、优化、菜单、调试、握手和 ID 存储。P6 为下一阶段。
+P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用的 `fish-legacy`。P2 已接入可执行内置 Mod 的运行时和测试装配。P3 已拆出 `fish-video` 和 `fish-terrain`。P4 已拆出游戏入口、资源与配置界面，并移除 Loader 自身的 Mixin 包扫描。P5 已迁移皮肤、修复、优化、菜单、调试、握手和 ID 存储。P6 已将核心编译移入 `:loader`，由 `fish-mite` 持有旧 Accessor 和枚举扩展。
 
 ## 1. 要解决的问题
 
@@ -23,14 +23,15 @@ P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用�
 ```text
 :                         现有根工程，负责装配、运行、测试和发布
   src/bootstrap/           保留最低 Java 版本检查和启动入口
-  src/main/                迁移期间承载核心、兼容门面及尚未拆出的代码
+  src/main/java/           :loader 编译核心和兼容门面
+  src/main/resources/      根工程装配共享资源、AW 和生成的内置索引
   src/lwjgl3/              保留独立客户端产物
   src/test/builtins/       仅供启动回归使用的内置 Mod
   builtins/
     fish-legacy/           discovery.json，发现矩阵由根工程执行
     fish-video/            builtin.json + src/main/{java,resources}
     fish-terrain/          builtin.json + src/main/{java,resources}
-    fish-mite/             客户端和专服的游戏启动注入
+    fish-mite/             双端游戏入口、旧 Accessor 和枚举扩展
     fish-resource/         资源包、语言和资源校验
     fish-config-ui/        配置编辑器和客户端命令
     fish-skin/             客户端皮肤下载和旧 Accessor
@@ -43,16 +44,16 @@ P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用�
   gradle/builtins.gradle   工程登记、生成索引、装配和边界检查
 ```
 
-根工程在 `settings.gradle` 显式登记内置子项目。用统一的 Gradle 约定从项目生成索引，避免在 Java 代码里维护第二份模块名单。初期保留现有 source set，待反向引用清零再把核心移入 `:loader`。
+根工程在 `settings.gradle` 显式登记内置子项目。用统一的 Gradle 约定从项目生成索引，避免在 Java 代码里维护第二份模块名单。`:loader` 将 `src/main` 作为项目目录，只编译其中的 Java 源码以及生成的版本类。根工程沿用原有资源路径和发布坐标。
 
 ```text
 编译依赖                            装配关系
-builtin → loader API、游戏编译类路径    root jar / shadowJar ← main + bootstrap + builtin outputs
-loader main → bootstrap、现有编译依赖   loaderSourcesJar ← 对应 Java 源码
+builtin → loader API、游戏编译类路径    root jar / shadowJar ← :loader + 根资源 + bootstrap + 内置模块
+loader main → bootstrap、shaded   loaderSourcesJar ← 对应 Java 源码
 discovery → 仅声明文件                 lwjgl3Jar ← 客户端桥和着色器
 ```
 
-- 子工程用 `compileOnly` 引用根工程导出的 main/bootstrap 编译输出及必要依赖。该输出仅依赖编译任务，禁止依赖根 `jar`、`shadowJar`、`processResources` 的聚合结果。根 `compileJava` 不依赖内置实现。游戏、Mixin、Loader 和 RIC 的类不得复制到子模块输出中。
+- 内置模块用 `compileOnly` 引用 `:loader` 和 bootstrap 的编译输出、游戏与必要依赖。该输出仅依赖编译任务，禁止依赖根 `jar`、`shadowJar`、`processResources` 的聚合结果。根 `compileJava` 不依赖内置实现。游戏、Mixin、Loader 和 RIC 的类不得复制到子模块输出中。
 - 约定插件校验模块只引用允许的 API、声明的依赖与自身实现。跨模块依赖以公开接口表达，禁止引用别人的 Mixin 类。保留旧静态门面时，门面和共享状态在父加载器，游戏实现通过接口接入。迁移中的例外要列出具体类和删除条件。
 - 主 Jar 平铺内置类与独占路径资源。索引放在 `META-INF/fishloader/builtins/index.json`，模块声明放在相邻的 `<id>/` 下。Jar 根目录不生成 `fish.mod.json`。按 ID 稳定排序，合并时拒绝重复类、资源与声明，产物不含机器路径或时间戳。目录运行使用相同生成结果，测试需覆盖类目录和资源目录分离的情况。
 - 继续发布 `org.moddedmite:fishloader` 的主 Jar、sources、lwjgl3、lwjgl3-sources。保持 POM、`META-INF/fishloader/runtime.json` 和安装器入口不变。同步扩展 `publishing.gradle` 的源码集合与分发检查，保留 `reproducibility.gradle` 的校验。
@@ -155,6 +156,7 @@ LaunchDelegate 创建 Knot、配置父加载器边界
   "required": false,
   "environment": "client",
   "depends": {"fishloader": "*"},
+  "legacyClasses": {"net.xiaoyu233.fml.video.VideoScreen": "knot"},
   "mixins": ["fish.video.mixins.json"],
   "entrypoints": {}
 }
@@ -165,7 +167,7 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 - 扩展 `BuiltinModMetadata.Builder` 和 [BuiltinMetadataWrapper](../src/main/java/net/fabricmc/loader/impl/discovery/BuiltinMetadataWrapper.java)，透传按端过滤的 Mixin、入口键和入口列表，把恒真的 `loadsInEnvironment` 改为按声明匹配。无声明时保持原来的空集合和通用端。继续用 `ModCandidate.createBuiltin`，不伪造普通或嵌套 Jar 候选。
 - `BuiltinMods.create` 保留 fishloader、minecraft、mite，java 仍由发现器创建。只追加计划内的活动 Mod，复用 Loader 代码源。按现有 `ModResolver` 预选逻辑处理冲突。在外部候选扫描后、环境及禁用过滤前，检查所有外部候选的 ID 和 provides，包含嵌套候选。所有已登记的运行时内置 ID 在关闭或跨端时仍保留，冲突列出来源。发现规则 ID 也保留为开关名称，避免误关同名外部 Mod。发布前检查已有生态重名。
 - `ModDiscoverer` 的通用禁用分支跳过已由计划处理的内置项。平台项不能被禁用。对内置项拒绝会改变锁定版本或必需依赖的覆盖，外部覆盖行为保持不变。关闭的模块不提供依赖，也不放入会触发旧 schema 依赖降级的环境禁用表。
-- 计划顺序只约束内置模块间的显式顺序。注册 Mixin 时，平台遗留配置先行，随后按计划处理内置配置，再按原顺序处理外部配置。入口注册保留外部相对顺序，内置入口按计划在前。依赖求解只执行一次。所有来源共用配置名归属表，重复时在注册前报告双方。若外部 Mod 要求特定注入顺序，应显式声明 Mixin priority。
+- 计划顺序只约束内置模块间的显式顺序。按计划注册内置 Mixin，再按原顺序处理外部配置。入口注册保留外部相对顺序，内置入口按计划在前。依赖求解只执行一次。所有来源共用配置名归属表，重复时在注册前报告双方。若外部 Mod 要求特定注入顺序，应显式声明 Mixin priority。
 
 ## 6. 运行时边界与兼容契约
 
@@ -181,7 +183,7 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 
 保留 RIC 的旧包白名单和已公开 Accessor 的类名。专服读取声明时只处理字符串，不加载视频 UI 或 LWJGL 类。主 Jar 已由 `LaunchDelegate` 加入 Knot，`FishLoader.freeze()` 继续跳过 builtin 代码源，避免重复注入。目录运行检查全部编译输出和资源根都已加入开发类路径。
 
-Loader 通过自身元数据声明 [fishloader.mixins.json](../src/main/resources/fishloader.mixins.json)，在其他模块之前注册。公开的 `registerModloaderMixin` 兼容方法将同一配置交给 Mixin 按名去重。旧的 `InjectionConfig` 和 `PackageLoader` 仍供外部调用。构建时 [MixinOwnership](../src/builtinIndex/java/org/moddedmite/fishloader/builtin/MixinOwnership.java) 读取每个项目的类文件，对照该项目配置中的 `mixins`、`client` 和 `server` 清单，拒绝漏报、重报和跨项目引用。
+必需模块 [fish-mite](../builtins/fish-mite/builtin.json) 首先注册 [fishloader.mixins.json](../builtins/fish-mite/src/main/resources/fishloader.mixins.json)，保留 7 个公开 Accessor 和 Invoker 的二进制名。核心不再声明 Mixin。公开的 `registerModloaderMixin` 兼容方法将同一配置交给 Mixin 按名去重。旧的 `InjectionConfig` 和 `PackageLoader` 仍供外部调用。构建时 [MixinOwnership](../src/builtinIndex/java/org/moddedmite/fishloader/builtin/MixinOwnership.java) 读取每个项目的类文件，对照该项目配置中的 `mixins`、`client` 和 `server` 清单，拒绝漏报、重报和跨项目引用。
 
 首版 AW 继续使用 `fishmodloader.accesswidener`。只将强制启用的公共规则汇入该文件，禁止可选模块引入关闭后仍生效的专属扩权。若后续确需条件 AW，先让 Loom 和运行时基于同一规则集合完成双命名空间验证。
 
@@ -322,15 +324,24 @@ Loader 通过自身元数据声明 [fishloader.mixins.json](../src/main/resource
 | [fish-handshake](../builtins/fish-handshake/builtin.json) | 双端必需 | 登录签名、字符串读取、模组列表与版本校验。保留旧包名和线上的 `fishmodloader` |
 | [fish-id-extend](../builtins/fish-id-extend/builtin.json) | 双端必需 | ID 分配、NBT、区块与方块更新包、`fml_version` 一起迁移。客户端解码器和渲染注入只在客户端生效 |
 
-核心配置只保留 7 个公开 Accessor 或 Invoker。启用全部可选功能和地形预算时，客户端应用 77 项，默认专服应用 52 项。客户端手持物品渲染的两个注入使用可重映射的方法引用限定查找范围。named 和 intermediary 下都应命中一次。
+P5 结束时核心配置只保留 7 个公开 Accessor 或 Invoker。启用全部可选功能和地形预算时，客户端应用 77 项，默认专服应用 52 项。客户端手持物品渲染的两个注入使用可重映射的方法引用限定查找范围。named 和 intermediary 下都应命中一次。
 
 `bash gradlew testOpenGLWorld testVulkanWorld -PworldFixture=/path/to/save -PextendedIds` 分别复制测试世界，在区块边界两侧写入 513 和 770，检查客户端收到的更新。切换维度并保存退出，重启集成服务端，在写入新方块之前读取原区块，并核对客户端重进后的结果。仅测试 Mod 注册这两个方块，测试产物保存在 `build/world/` 下。性能基准不启用此选项。
+
+### P6 核心独立编译
+
+`bash gradlew :loader:compileJava` 只需要 bootstrap、版本类和锁定的 shaded 依赖。`checkLoaderCore` 同时检查额外的编译依赖以及传递依赖中的游戏和图形类，已接入 `check`。游戏 Jar、LWJGL 2 签名、JInput 和 FastUtil 由 `gameCompile` 提供给内置模块及启动探针。生成索引时对核心按空 Mixin 清单校验。
+
+需要保留旧二进制名的模块在 `builtin.json` 的可选字段 `legacyClasses` 中逐个声明顶层类。`parent` 保留父加载器身份，`knot` 放行该类和它的内部类。计划从全部声明计算加载路径，模块开关只影响运行时激活。构建会拒绝未声明的旧类、缺少对应字节码的声明和跨模块重复归属。
+
+`fish-mite` 在内部入口 `fishloader:finishTransformers` 调用 `EnumExtends.buildEnumExtending()`。该入口只执行内置提供者，位于全部 `preLaunch` 回调返回后和 ASM 转换器构建前。[LoaderProbe](../src/test/smokeTest/java/smoke/LoaderProbe.java) 在外部 Mod 的 `preLaunch` 添加枚举值，双端启动时从转换后的游戏枚举读回。测试还声明一个同名外部入口，确保它不会被加载。
 
 ### 验证入口
 
 下列是仓库已有任务，按迁移批次选择，新增断言需跟随对应实现提交。
 
 ```sh
+bash gradlew checkLoaderCore --rerun-tasks
 bash gradlew check
 bash gradlew checkBuiltinIndex
 bash gradlew integrationTest --tests DiscoveryTest.rejectsBrokenWinner

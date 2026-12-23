@@ -6,7 +6,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.Strictness;
 import net.fabricmc.loader.impl.util.UrlUtil;
-import net.xiaoyu233.fml.util.Constants;
 
 import java.io.IOException;
 import java.nio.file.FileSystems;
@@ -58,7 +57,7 @@ record BuiltinCatalog(List<Fallback> rules, List<BuiltinModule> modules) {
         var ids = new HashSet<String>();
         var packages = new HashSet<String>();
         var configs = new HashMap<String, String>();
-        configs.put(Constants.LOADER_MIXINS, Constants.MOD_ID);
+        var legacyClasses = new HashSet<String>();
         for (String path : declarations(index)) {
             Path file = root.resolve(path);
             String id = path.substring(0, path.indexOf('/'));
@@ -68,6 +67,9 @@ record BuiltinCatalog(List<Fallback> rules, List<BuiltinModule> modules) {
                 if (path.endsWith("/builtin.json")) {
                     var mod = BuiltinModule.parse(id, JSON.fromJson(Files.readString(file), JsonObject.class));
                     require(packages.add(mod.gamePackage()), "Duplicate game package " + mod.gamePackage());
+                    for (String name : mod.legacyClasses().keySet()) {
+                        require(legacyClasses.add(name), "Duplicate legacy class " + name);
+                    }
                     for (String config : mod.mixins()) {
                         String owner = configs.putIfAbsent(config, id);
                         require(owner == null, "Duplicate Mixin config " + config + " used by " + owner + " and " + id);

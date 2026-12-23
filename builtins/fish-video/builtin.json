@@ -5,6 +5,9 @@
   "required": false,
   "environment": "client",
   "depends": {"fishloader": "*"},
+  "legacyClasses": {
+    "net.xiaoyu233.fml.video.VideoScreen": "knot"
+  },
   "mixins": ["fish.video.mixins.json"],
   "entrypoints": {}
 }
