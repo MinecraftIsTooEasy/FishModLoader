@@ -3,14 +3,13 @@ package org.moddedmite.fishloader.mapping;
 import net.xiaoyu233.fml.mapping.RuntimeNamespace;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.moddedmite.fishloader.testing.JarBuilder;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.jar.JarEntry;
-import java.util.jar.JarOutputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -41,15 +40,10 @@ class MappedGameTest {
         client.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, name, null, "java/lang/Object", null);
         client.visitField(Opcodes.ACC_STATIC | Opcodes.ACC_FINAL, "MITE_release_number", "I", null, release).visitEnd();
         client.visitEnd();
-        try (var jar = new JarOutputStream(Files.newOutputStream(source))) {
-            jar.putNextEntry(new JarEntry(name + ".class"));
-            jar.write(client.toByteArray());
-            jar.putNextEntry(new JarEntry("net/minecraft/server/MinecraftServer.class"));
-            if (mixed) {
-                jar.putNextEntry(new JarEntry("atv.class"));
-                jar.write(client.toByteArray());
-            }
-        }
-        return source;
+        var jar = new JarBuilder()
+                .entry(name + ".class", client.toByteArray())
+                .entry("net/minecraft/server/MinecraftServer.class", new byte[0]);
+        if (mixed) jar.entry("atv.class", client.toByteArray());
+        return jar.write(source);
     }
 }

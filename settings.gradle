@@ -34,3 +34,6 @@ include 'builtins:fish-handshake', 'builtins:fish-id-extend'
 include 'builtinTests:fish-probe'
 project(':builtinTests').projectDir = file('src/test/builtins')
 project(':builtinTests:fish-probe').projectDir = file('src/test/builtins/fish-probe')
+
+include 'test-fixtures'
+project(':test-fixtures').projectDir = file('tests/fixtures')

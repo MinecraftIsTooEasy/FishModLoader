@@ -15,8 +15,8 @@ import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.Logger;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
 import org.apache.logging.log4j.core.config.Property;
+import org.moddedmite.fishloader.testing.JarBuilder;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -28,8 +28,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.jar.JarEntry;
-import java.util.jar.JarOutputStream;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
@@ -327,14 +325,8 @@ public final class DiscoveryProbe {
     }
 
     private static byte[] jar(Map<String, byte[]> files) throws IOException {
-        var out = new ByteArrayOutputStream();
-        try (var jar = new JarOutputStream(out)) {
-            for (var entry : files.entrySet()) {
-                jar.putNextEntry(new JarEntry(entry.getKey()));
-                jar.write(entry.getValue());
-                jar.closeEntry();
-            }
-        }
-        return out.toByteArray();
+        var jar = new JarBuilder();
+        files.forEach(jar::entry);
+        return jar.bytes();
     }
 }

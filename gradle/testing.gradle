@@ -2,6 +2,13 @@
 def loaderJar = tasks.named('shadowJar', Jar).flatMap { it.archiveFile }
 def gameJar = tasks.named('prepareMite').flatMap { it.outputJar }
 dependencies {
+    testImplementation testFixtures(project(":test-fixtures"))
+    integrationTestImplementation testFixtures(project(":test-fixtures"))
+    testImplementation libs.assertj
+    testImplementation libs.pioneer
+    integrationTestImplementation libs.assertj
+    integrationTestImplementation libs.pioneer
+    launchTestImplementation libs.assertj
     integrationTestImplementation files(loaderJar, gameJar)
 }
 

@@ -1,6 +1,7 @@
 package org.moddedmite.fishloader.builtin;
 
 import org.junit.jupiter.api.Test;
+import org.junitpioneer.jupiter.RestoreSystemProperties;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class BuiltinCatalogTest {
     private static final String INDEX = """
@@ -35,16 +37,12 @@ class BuiltinCatalogTest {
     }
 
     @Test
+    @RestoreSystemProperties
     void missingIndexDoesNotFallBackToClasspath() {
-        String key = "fishloader.builtinResources";
-        String previous = System.setProperty(key, root.toString());
-        try {
-            var error = assertThrows(IllegalStateException.class, DiscoveryPolicy::load);
-            assertTrue(error.getMessage().contains("index.json"));
-        } finally {
-            if (previous == null) System.clearProperty(key);
-            else System.setProperty(key, previous);
-        }
+        System.setProperty("fishloader.builtinResources", root.toString());
+        assertThatThrownBy(DiscoveryPolicy::load)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("index.json");
     }
 
     @Test
