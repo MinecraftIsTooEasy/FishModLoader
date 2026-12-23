@@ -2,6 +2,7 @@
 
 ## v4.1.0（开发中）
 
+- 停止支持 RustedIronCore（RIC），移除其旧包名加载特例和专用测试。依赖 RIC 的 Mod 可能无法启动。保留 `fml.mod.json` 和 `fabric.mod.json` 发现规则。
 - 将 OpenGL 上下文管理与 SDL3 窗口管理分离。
 - 开发环境统一用 `bash gradlew runClient` 启动客户端，移除旧的 LWJGL 3 别名和独立 Vulkan 启动入口。启动时仍自动准备音频和资源包。
 - Vulkan 兼容层支持矩阵栈、MITE 分段顶点数组、四边形索引、显示列表录制和 GPU 缓冲复用。

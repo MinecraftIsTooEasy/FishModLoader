@@ -12,6 +12,6 @@
 
 按场景运行可加 `--tests`，例如 `bash gradlew launchTest --tests LaunchTest.jarServer`。JUnit 报告位于各工程的 `build/reports/tests/`，双端注入清单位于 `build/reports/mixins/`。
 
-启动测试由 `launch/` 调度，`probes/` 和 `mods/` 提供游戏进程需要的代码与资源。传入 `-PricJar=/path/to/ric.jar` 可切换双端启动场景并启用 RIC 注册测试。
+启动测试由 `launch/` 调度，`probes/` 和 `mods/` 提供游戏进程需要的代码与资源。
 
 `bash gradlew check` 还会检查编译依赖、归档内容和旧版 LWJGL 链接。CI 另行验证发布物、示例 Mod 和无窗口渲染链接。`benchmark/` 只在手动运行性能基准时编译。

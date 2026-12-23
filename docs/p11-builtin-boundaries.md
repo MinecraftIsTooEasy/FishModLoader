@@ -120,4 +120,4 @@ bash gradlew launchTest --tests LaunchTest.client --tests LaunchTest.server
 | P11c | 按直接依赖接入显式 API，整合索引与归属校验 | 用测试模块验证正向调用、缺依赖、传递依赖、跨模块 Mixin、旧类和 API 泄漏。验证删除导出后增量构建也失败 |
 | P11d | 优先消除握手对 Fabric 实现类型的依赖，收紧例外 | 双端登录快照和旧协议回归，完整测试、发布检查、两次独立构建通过 |
 
-每阶段单独提交。编译失败案例使用隔离的 Gradle TestKit 工程，断言失败原因和目标任务，避免将缺依赖下载等环境错误算作测试通过。正式回归沿用 `checkBuiltinBaseline`、`checkBuiltinIndex`、`checkLoaderCore`、`checkLaunchClasspath`、`checkPublication` 和 `checkReproducibility`，不引入 RIC。
+每阶段单独提交。编译失败案例使用隔离的 Gradle TestKit 工程，断言失败原因和目标任务，避免将缺依赖下载等环境错误算作测试通过。正式回归沿用 `checkBuiltinBaseline`、`checkBuiltinIndex`、`checkLoaderCore`、`checkLaunchClasspath`、`checkPublication` 和 `checkReproducibility`。

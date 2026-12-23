@@ -1,12 +1,10 @@
 package org.moddedmite.fishloader;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -27,28 +25,16 @@ class LaunchTest {
     }
 
     private void launch(String side) throws Exception {
-        String ric = System.getProperty("probe.ricJar");
-        boolean preload = Boolean.getBoolean("probe.preload");
-        String scenario = ric == null ? "loader" : preload ? "ric" : "ric-lazy";
-        Path dir = BUILD.resolve("smoke").resolve(scenario).resolve(side);
-        if (ric != null) {
-            Files.createDirectories(dir.resolve("config"));
-            Files.writeString(dir.resolve("config/RustedIronCore.json"), """
-                    {"config_version":1,"PreLoadGameObjects":{"value":%s}}
-                    """.formatted(preload));
-        }
+        Path dir = BUILD.resolve("smoke/loader").resolve(side);
         // Keep the game path relative while its classpath entry is absolute.
         var output = run(dir, classpath(side), Map.of(
                 "minecraft.path", dir.relativize(GAME),
                 "fml.dli.main", "smoke.LaunchProbe",
                 "fml.dli.env", side,
                 "fml.dli.config", FIXTURES.resolve("launch.cfg"),
-                "probe.ric", ric != null,
-                "probe.preload", preload,
-                "fabric.addMods", ric == null ? lifecycleMod(dir) : ric
+                "fabric.addMods", lifecycleMod(dir)
         ), "net.xiaoyu233.fml.relaunch.DevLaunchInjector", "cli");
-        output.expect("Launch probe passed on " + side);
-        if (ric == null) output.expect("Public API verified on " + side.toUpperCase(java.util.Locale.ROOT));
+        output.expect("Launch probe passed on " + side, "Public API verified on " + side.toUpperCase(java.util.Locale.ROOT));
     }
 
     @ParameterizedTest
@@ -72,20 +58,5 @@ class LaunchTest {
         if (modern) output.expect("Builtin discovery fish-legacy: disabled");
         assertTrue(Files.isRegularFile(marker), "Missing server preLaunch marker");
         assertFalse(Files.exists(dir.resolve("config/fish-video.json")));
-    }
-
-    @Test
-    @EnabledIfSystemProperty(named = "probe.ricJar", matches = ".+")
-    void registration(@TempDir Path mod) throws Exception {
-        Files.createDirectories(mod.resolve("smoke"));
-        try (var classes = Files.newDirectoryStream(CLASSES.resolve("smoke"), "RegistrationSmoke*.class")) {
-            for (var file : classes) Files.copy(file, mod.resolve("smoke").resolve(file.getFileName()));
-        }
-        Files.copy(FIXTURES.resolve("registration/fish.mod.json"), mod.resolve("fish.mod.json"));
-        String mods = String.join(File.pathSeparator, mod.toString(), FIXTURES.resolve("lifecycle").toString(),
-                System.getProperty("probe.ricJar"));
-        var output = run(BUILD.resolve("smoke/registration"), mod + File.pathSeparator + classpath("server"),
-                Map.of("minecraft.path", GAME, "fabric.addMods", mods), "smoke.RegistrationLauncher");
-        output.expect("Registration probe passed");
     }
 }

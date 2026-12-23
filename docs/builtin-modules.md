@@ -22,7 +22,7 @@ P9 启动组件 已拆出运行时映射、缓存、LWJGL 转换和启动诊断�
 
 **第一条纵向迁移路径**是先用 `fish-legacy` 验证发现规则，再用 `fish-video` 验证可执行内置 Mod。前者无需加载任何 Java 插件，后者无需参与元数据发现。两个例子都通过后再批量迁移。
 
-首版保持 RIC 独立可选。已交给 RIC 的内容注册、事件、配方和旧包名实现不回迁。保留现有外部 Mod 语义、存档格式和登录协议。暂不提供第三方早期插件、热卸载、独立更新内置 Mod 或任意脚本条件。
+不再支持 RustedIronCore（RIC）。内容注册、事件、配方和相关旧包名实现不回迁。保留现有外部 Mod 语义、存档格式和登录协议。暂不提供第三方早期插件、热卸载、独立更新内置 Mod 或任意脚本条件。
 
 ## 2. 代码与发布边界
 
@@ -68,7 +68,7 @@ loaderSourcesJar ← 对应 Java 源码
 lwjgl3Jar ← 客户端桥和着色器
 ```
 
-- 内置模块用 `compileOnly` 引用 `:config`、`:loader-api`、`:loader`、启动组件和 bootstrap 的编译输出、游戏与必要依赖。该输出仅依赖编译任务，禁止依赖根 `jar`、`shadowJar`、`processResources` 的聚合结果。根 `compileJava` 不依赖内置实现。游戏、Mixin、Loader 和 RIC 的类不得复制到子模块输出中。
+- 内置模块用 `compileOnly` 引用 `:config`、`:loader-api`、`:loader`、启动组件和 bootstrap 的编译输出、游戏与必要依赖。该输出仅依赖编译任务，禁止依赖根 `jar`、`shadowJar`、`processResources` 的聚合结果。根 `compileJava` 不依赖内置实现。游戏、Mixin、Loader 和外部 Mod 的类不得复制到子模块输出中。
 - 约定插件校验模块只引用允许的 API、声明的依赖与自身实现。跨模块依赖以公开接口表达，禁止引用别人的 Mixin 类。保留旧静态门面时，门面和共享状态在父加载器，游戏实现通过接口接入。迁移中的例外要列出具体类和删除条件。
 - 主 Jar 平铺内置类与独占路径资源。索引放在 `META-INF/fishloader/builtins/index.json`，模块声明放在相邻的 `<id>/` 下。Jar 根目录不生成 `fish.mod.json`。按 ID 稳定排序，合并时拒绝重复类、资源与声明，产物不含机器路径或时间戳。目录运行使用相同生成结果，测试需覆盖类目录和资源目录分离的情况。
 - 继续发布 `org.moddedmite:fishloader` 的主 Jar、sources、lwjgl3、lwjgl3-sources。保持 POM、`META-INF/fishloader/runtime.json` 和安装器入口不变。同步扩展 `publishing.gradle` 的源码集合与分发检查，保留 `reproducibility.gradle` 的校验。
@@ -196,7 +196,7 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 | Knot | 游戏入口、GUI、游戏工具、可调用的 Accessor 与 Invoker | 和已转换游戏类型共享类身份，禁止在 Mixin 就绪前初始化 |
 | Mixin 服务 | 普通注入类的字节码 | 通过配置加载，不当普通入口类实例化 |
 
-保留 RIC 的旧包白名单和已公开 Accessor 的类名。专服读取声明时只处理字符串，不加载视频 UI 或 LWJGL 类。主 Jar 已由 `LaunchDelegate` 加入 Knot，`FishLoader.freeze()` 继续跳过 builtin 代码源，避免重复注入。目录运行检查全部编译输出和资源根都已加入开发类路径。
+保留已公开 Accessor 的类名。`ModDiscovery` 按内置声明放行游戏包和旧类族，外部 Mod 不再通过旧 FML 包名获得额外的 Knot 加载权限。专服读取声明时只处理字符串，不加载视频 UI 或 LWJGL 类。主 Jar 已由 `LaunchDelegate` 加入 Knot，`FishLoader.freeze()` 继续跳过 builtin 代码源，避免重复注入。目录运行检查全部编译输出和资源根都已加入开发类路径。
 
 必需模块 [fish-mite](../builtins/fish-mite/builtin.json) 首先注册 [fishloader.mixins.json](../builtins/fish-mite/src/main/resources/fishloader.mixins.json)，保留 7 个公开 Accessor 和 Invoker 的二进制名。核心不再声明 Mixin。公开的 `registerModloaderMixin` 兼容方法将同一配置交给 Mixin 按名去重。旧的 `InjectionConfig` 和 `PackageLoader` 仍供外部调用。构建时 [MixinOwnership](../src/builtinIndex/java/org/moddedmite/fishloader/builtin/MixinOwnership.java) 读取每个项目的类文件，对照该项目配置中的 `mixins`、`client` 和 `server` 清单，拒绝漏报、重报和跨项目引用。
 
@@ -242,7 +242,7 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 | 皮肤下载、皮肤 Accessor | fish-skin | 客户端，关闭时不启动下载 |
 | 修复、优化、主菜单 | fish-fixes、fish-performance、fish-menu | 按共同目标类复核覆盖顺序，先拆主菜单纹理复用与版本显示 |
 | DebugAttackTrans、MinecraftTrans、LogTransform | fish-debug | 启动日志、类导出和 profiler 仍由启动组件管理 |
-| 旧 Accessor、EnumExtends | 由调用模块持有，公共桥保留 | 枚举收尾仍在 preLaunch 之后，核对 RIC 调用方 |
+| 旧 Accessor、EnumExtends | 由调用模块持有，公共桥保留 | 枚举收尾仍在 preLaunch 之后，验证外部 Mod 添加的枚举值 |
 | SDL3、LWJGL3、Vulkan、映射 | 独立启动组件 | 保留客户端 classifier 和专服隔离 |
 
 ## 8. 分批交付与验收
@@ -255,7 +255,7 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 | P1 发现 | Gradle 索引、只读规则、fish-legacy、三个发现入口 | 默认结果与告警一致，禁用后只读主文件，跳过旧格式目录里的子 Jar，同 JVM 多次不同计划互不污染 |
 | P2 运行时 | 计划、元数据透传、注册表视图、包路由、测试专用 Mod | 两端入口各一次，依赖冲突和失效声明可诊断，无额外登录项和资源包 |
 | P3 客户端 | 移交视频和地形配置，删掉 MixinBootstrapper 中两个业务分支 | 客户端、专服、OpenGL、Vulkan、自动回退、单独禁用均有断言 |
-| P4 适配层 | 显式 Mixin 归属、fish-mite、资源和配置 UI | 目录与 Jar 结果相同，RIC 有无均可启动，旧 Mod 可链接 |
+| P4 适配层 | 显式 Mixin 归属、fish-mite、资源和配置 UI | 目录与 Jar 结果相同，旧 Mod 可链接 |
 | P5 功能 | 皮肤、修复、优化、调试，最后迁移握手与 ID 存储 | 每个批次做双端回归，旧档副本保存并重进，跨区块扩展 ID 一致 |
 | P6 收口 | 核心独立编译、删除剩余业务扫描和临时反向引用 | 核心卸掉游戏编译依赖后通过编译，装配和 Loom named 启动通过 |
 | P7 配置 | 声明模块设置、独立视频设置、保留旧字段 | 禁用后保留配置、重载同步、启动诊断独立、帧率迁移失败不丢旧值 |
@@ -269,7 +269,7 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 
 - `test` 检查模块计划、配置读写和握手规则。运行目录与筛选命令见[测试说明](../tests/README.md)。
 - `builtinPluginTest` 使用 Gradle TestKit 验证内置模块的依赖和访问权限。
-- `launchTest` 在 `tests/launch/java` 中为每个场景启动独立 JVM。子进程只加载游戏侧依赖与 `tests/probes` 中所需的探针。默认双端使用生命周期测试 Mod，注册测试跳过。另跑 `bash gradlew launchTest -PricJar=/path/to/ric.jar` 验证 RIC 双端启动与注册。
+- `launchTest` 在 `tests/launch/java` 中为每个场景启动独立 JVM。子进程只加载游戏侧依赖与 `tests/probes` 中所需的探针。双端使用相同的生命周期测试 Mod。
 
 使用 `--tests` 按类或方法筛选。报告位于各工程的 `build/reports/tests/<task>/`。
 
@@ -277,8 +277,8 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 | --- | --- |
 | [LaunchTest.jarServer](../tests/launch/java/org/moddedmite/fishloader/LaunchTest.java) | 以三种描述文件启动独立服务端，检查旧接口和别名。 |
 | [Mixin 清单](../tests/probes/resources/org/moddedmite/fishloader/smoke/mixins.tsv) | P0 记录 77 对注入关系。P5 把主菜单拆成两对，清单共有 78 对，根据端和模块启停筛选。核对发布 Jar 中的字节码声明、实际应用及 Accessor 代理。报告位于 `build/reports/mixins/`。变更清单要逐项审查，不从当前扫描结果自动更新。 |
-| [LaunchProbe](../tests/probes/java/smoke/LaunchProbe.java) | 两端的门面、配置和协议接口共享父加载器身份。游戏类型、Accessor、游戏实现使用 Knot。旧 `net.xiaoyu233.fml.util.IdUtil` 由 RIC 提供。 |
-| [LoginProbe](../tests/probes/java/smoke/LoginProbe.java) | 独立列出登录校验 ID、JSON 顺序、旧线上 ID 及包字段，逐字节比较并验证客户端专用 Mod 的两种策略。仅 Loader、Java 和外部 RIC 的版本随输入变化。 |
+| [LaunchProbe](../tests/probes/java/smoke/LaunchProbe.java) | 两端的门面、配置和协议接口共享父加载器身份。游戏类型、Accessor、游戏实现使用 Knot。 |
+| [LoginProbe](../tests/probes/java/smoke/LoginProbe.java) | 独立列出登录校验 ID、JSON 顺序、旧线上 ID 及包字段，逐字节比较并验证客户端专用 Mod 的两种策略。仅 Loader 和 Java 的版本随输入变化。 |
 | [SaveBaseline](../tests/probes/java/org/moddedmite/fishloader/smoke/SaveBaseline.java) | 在内存中压缩并回读世界元数据。新档及缺少 `fml_version` 的旧档写入 1，已有非默认值保持原样。 |
 
 ### P1 发现规则

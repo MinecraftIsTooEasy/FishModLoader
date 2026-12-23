@@ -21,7 +21,6 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 | `bash gradlew smokeVulkanMenu` | Check R196 linkage and detect direct OpenGL calls in Vulkan mode without a window |
 
 Use `bash gradlew launchTest --tests LaunchTest.jarServer` to check all three descriptor formats with the standalone server.
-For RustedIronCore, run `bash gradlew launchTest -PricJar=/path/to/ric.jar` to switch the client and server probes to RIC and enable the registration test.
 Each root suite writes HTML to `build/reports/tests/<task>/index.html` and JUnit XML to `build/test-results/<task>/`.
 
 ## Mod entrypoints
@@ -37,6 +36,7 @@ stops discovery. Only a successfully selected legacy file produces a migration w
 Pass `-Dfabric.debug.disableModIds=fish-legacy` to the game JVM to accept only `fish.mod.json`.
 For Gradle launches, use `bash gradlew runServer -Dfabric.debug.disableModIds=fish-legacy` or the
 same option with `runClient`. The `fishmodloader` dependency alias and login protocol remain available.
+FishLoader no longer supports RustedIronCore or its legacy game APIs.
 See [builtin modules](docs/builtin-modules.md) for packaging and tests.
 
 ## Built-in game modules

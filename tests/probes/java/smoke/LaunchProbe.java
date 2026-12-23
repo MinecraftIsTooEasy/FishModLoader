@@ -78,12 +78,6 @@ public final class LaunchProbe {
             if (Launch.knotLoader.getCodeSource().contains(rawJar)) {
                 throw new AssertionError("Unmapped game JAR leaked onto Knot's classpath");
             }
-            if (FishLoader.hasMod("rusted_iron_core")) {
-                checkGameClass("net.xiaoyu233.fml.util.IdUtil");
-                checkMixin("net.minecraft.CraftingManager", "net.xiaoyu233.fml.reload.transform.util.CraftingManagerInvoker");
-                checkMixin("net.minecraft.Block", "net.xiaoyu233.fml.api.block.IBlock");
-                checkMixin("net.minecraft.Item", "net.xiaoyu233.fml.api.item.IItem");
-            }
             load("net.minecraft.server.MinecraftServer");
             if (!FishLoader.isServer()) {
                 load("net.minecraft.client.main.Main");
@@ -91,23 +85,10 @@ public final class LaunchProbe {
                 load("net.minecraft.NetClientHandler");
             }
 
-            if (FishLoader.hasMod("fishloader_lifecycle_probe")) {
-                LoaderProbe.verify();
-                LifecycleProbe.verify(side);
-                MultiBlockProbe.verify();
-                SaveBaseline.verify();
-            } else {
-                if (!FishLoader.hasMod("rusted_iron_core") || !FishLoader.hasEntrypoints("registry")) {
-                    throw new AssertionError("RIC discovery failed");
-                }
-                checkMixin("net.minecraft.CreativeTabs", "huix.glacier.api.extension.creativetab.ICreativeTabs");
-                checkMixin("net.minecraft.ServerPlayer", "moddedmite.rustedironcore.api.player.ServerPlayerAPI");
-                if (!FishLoader.isServer()) {
-                    checkMixin("net.minecraft.EntityClientPlayerMP", "moddedmite.rustedironcore.api.player.ClientPlayerAPI");
-                }
-                load("smoke.RicProbe").asSubclass(Runnable.class).getConstructor().newInstance().run();
-            }
-
+            LoaderProbe.verify();
+            LifecycleProbe.verify(side);
+            MultiBlockProbe.verify();
+            SaveBaseline.verify();
             load("net.minecraft.NetLoginHandler");
             LoginProbe.verify();
             System.out.println("Launch probe passed on " + side + " " + FishLoader.getModsJson());
@@ -148,12 +129,6 @@ public final class LaunchProbe {
         private static void checkGameClass(String name) throws ClassNotFoundException {
             if (load(name).getClassLoader() != Launch.knotLoader.getClassLoader()) {
                 throw new AssertionError("Game class bypassed Knot " + name);
-            }
-        }
-
-        private static void checkMixin(String target, String api) throws ClassNotFoundException {
-            if (!load(api).isAssignableFrom(load(target))) {
-                throw new AssertionError(target + " is missing " + api);
             }
         }
 

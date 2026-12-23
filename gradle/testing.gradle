@@ -3,7 +3,6 @@ def gameJar = tasks.named('prepareMite').flatMap { it.outputJar }
 sourceSets.launchTest.java.srcDirs = ['tests/launch/java']
 
 def fixtures = file('tests/mods')
-def ric = providers.gradleProperty('ricJar').map { file(it) }
 tasks.named('launchTest', Test) { task ->
     def apiProbe = sourceSets.apiProbe.output.classesDirs
     task.inputs.files(apiProbe).withPropertyName('apiProbe')
@@ -15,11 +14,6 @@ tasks.named('launchTest', Test) { task ->
     task.systemProperty 'probe.loader', loaderJar.get().asFile.absolutePath
     task.systemProperty 'probe.smokeClasses', sourceSets.smokeTest.output.classesDirs.singleFile.absolutePath
     task.systemProperty 'probe.build', layout.buildDirectory.get().asFile.absolutePath
-    if (ric.present) {
-        task.inputs.file(ric).withPropertyName('ricJar')
-        task.systemProperty 'probe.ricJar', ric.get().absolutePath
-        task.systemProperty 'probe.preload', providers.gradleProperty('ricPreload').getOrElse('true')
-    }
     // Each run must observe the current machine and recreate the per-side Mixin reports.
     task.doNotTrackState('Launch probes use isolated JVMs and game caches')
     task.doFirst {

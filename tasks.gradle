@@ -179,10 +179,6 @@ sourceSets {
         java.srcDirs = ['tests/probes/java', 'tests/compatibility/java']
         resources.srcDirs = ['tests/probes/resources']
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath + configurations.gameCompile + launchLibraries + sourceSets.lwjgl3.output
-        if (project.hasProperty('ricJar')) {
-            java.srcDir 'tests/probes/ric'
-            compileClasspath += files(project.property('ricJar'))
-        }
     }
 }
 
