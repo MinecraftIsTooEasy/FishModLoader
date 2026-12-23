@@ -7,6 +7,7 @@ fish.video.tab.performance=性能
 fish.video.tab.advanced=高级
 fish.video.tab.info=诊断
 fish.video.renderer=渲染后端
+fish.video.auto=自动
 fish.video.fps=最高帧率
 fish.video.unlimited=不限
 fish.video.classic=原版 MITE 视频设置...

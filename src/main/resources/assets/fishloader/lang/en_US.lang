@@ -7,6 +7,7 @@ fish.video.tab.performance=Performance
 fish.video.tab.advanced=Advanced
 fish.video.tab.info=Details
 fish.video.renderer=Renderer
+fish.video.auto=Auto
 fish.video.fps=Max FPS
 fish.video.unlimited=Unlimited
 fish.video.classic=Classic MITE settings...

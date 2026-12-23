@@ -2,10 +2,11 @@
 
 ## v4.1.0（开发中）
 
-- 将 OpenGL 上下文管理与 SDL3 窗口管理分离，默认继续使用 OpenGL。
+- 将 OpenGL 上下文管理与 SDL3 窗口管理分离。
 - 新增独立的 Vulkan 1.4 三角形演示，运行 `bash gradlew runVulkanPreview` 可查看。支持窗口缩放、全屏和垂直同步切换。
 - Vulkan 兼容层支持矩阵栈、MITE 分段顶点数组、四边形索引、显示列表录制和 GPU 缓冲复用。运行 `bash gradlew testVulkanGeometry` 可验证。
-- 普通客户端支持 `-Dfish.renderer=vulkan` 强制启用 Vulkan 1.4。选择 `auto` 会先尝试 Vulkan，初始化失败时清理窗口并回退到 OpenGL。进入游戏后切换后端需重启。
+- R196 客户端默认自动选择渲染后端，无需启动参数。优先尝试 Vulkan 1.4，初始化失败时回退到 OpenGL。已有 OpenGL 偏好会保留，可在视频设置的性能页切回自动，重启生效。R195 仍默认使用 OpenGL。
+- 保留 `-Dfish.renderer=vulkan` 强制启用 Vulkan，使用该参数时初始化失败不会回退。
 - 支持 R195 和 R196 的主菜单、字体、全景背景、截图、区块和跨维度渲染。区块显示列表首次绘制时才上传，离开世界后等待在途帧完成再释放缓冲区。
 - 增加桌面验证层检查、双后端性能采样和原生库架构检查。详见 [P5 验证记录](docs/vulkan-p5.md)。
 - 运行时清单新增可选的 `vulkan` 依赖列表。原有 OpenGL 客户端和独立服务端的运行库保持不变。

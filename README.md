@@ -55,17 +55,19 @@ Use a fixed save for comparable camera positions. For R195, also supply
 `-PworldGameJar=/path/to/195.jar` and `-PworldPackDir=/path/to/resourcepacks`
 with the matching MITE resource pack. The default game is R196.
 
-The regular client defaults to OpenGL. To opt in, use
-`bash gradlew runClient -Dfish.renderer=vulkan` for Vulkan 1.4 or
-`bash gradlew runClient -Dfish.renderer=auto` to retry with OpenGL if Vulkan
-initialization fails. Forced Vulkan reports a startup failure. Once rendering
-begins, changing backends requires a restart. Auto mode advertises the same
-conservative capabilities on both paths. Mods using GL calls outside the
-MITE compatibility set may require `-Dfish.renderer=opengl`.
+R196 defaults to **Auto**. Run `bash gradlew runClient` with no renderer argument
+to try Vulkan 1.4 and fall back to OpenGL if initialization fails. Existing
+OpenGL preferences are preserved. Select **Auto** in **Video Settings → Performance**
+to enable automatic selection on the next launch. R195 still defaults to OpenGL.
 
-The existing `lwjgl3` section of `META-INF/fishloader/runtime.json` remains sufficient
-for OpenGL. The optional `vulkan` section lists additional client libraries and
-per-platform natives for `auto` and `vulkan`. Resolve the listed coordinates
+For a single launch, `-Dfish.renderer=auto` overrides a saved OpenGL preference,
+`-Dfish.renderer=vulkan` forces Vulkan and reports any startup failure, and
+`-Dfish.renderer=opengl` forces OpenGL. Auto mode advertises the same conservative
+capabilities on both paths. Mods using GL calls outside the MITE compatibility
+set may require OpenGL.
+
+Client installers should include both the `lwjgl3` and `vulkan` sections of
+`META-INF/fishloader/runtime.json` for R196. Resolve libraries and per-platform natives
 without transitive dependencies. Only macOS needs the MoltenVK native JAR.
 Dedicated servers use neither section.
 
@@ -93,16 +95,15 @@ On **Performance**, choose a preset or change individual options.
 | Balanced | Prefer Vulkan with automatic OpenGL fallback and terrain batching where supported |
 | Performance | Balanced plus a terrain update budget and Metal output on supported Macs with VSync off |
 
-Presets leave MITE options and the FPS cap unchanged. **Reset Loader** resets
-the renderer preferences and FPS cap. **Apply** and **Done** save renderer
+Presets leave MITE options and the FPS cap unchanged. **Reset Loader** restores
+Auto, disables optional features and resets the FPS cap. **Apply** and **Done** save renderer
 preferences to `config/fish-video.json` for the next launch. Escape discards
 unapplied FishLoader edits. Explicit JVM arguments take priority and lock the
 corresponding controls for that launch.
 
 **Details** shows the running renderer, device, presentation path, terrain
-batch state, menu frame time and any Vulkan startup failure. The menu's Vulkan
-choice uses `auto`. If a launcher omits the optional Vulkan libraries, the
-client falls back to OpenGL. The Gradle client includes both sets of libraries.
+batch state, menu frame time and any Vulkan startup failure. If a launcher
+omits the Vulkan libraries, Auto falls back to OpenGL.
 
 ### R196 Vulkan experiments
 

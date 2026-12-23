@@ -13,17 +13,17 @@ import static net.xiaoyu233.fml.config.LoaderConfig.VIDEO;
 
 /** R196 client settings read before the transformer and LWJGL select their backends. */
 public enum VideoOption {
-    VULKAN("preferVulkan", "fish.renderer"),
-    BATCH("terrainBatch", "fish.vulkan.terrainBatch"),
-    BUDGET("terrainBudget", "fish.vulkan.terrainBudget"),
-    METAL("macPresenter", "fish.vulkan.macPresenter");
+    VULKAN("preferVulkan", "fish.renderer", true),
+    BATCH("terrainBatch", "fish.vulkan.terrainBatch", false),
+    BUDGET("terrainBudget", "fish.vulkan.terrainBudget", false),
+    METAL("macPresenter", "fish.vulkan.macPresenter", false);
 
     private final ConfigValue<Boolean> setting;
     private final String property;
     private final String override;
 
-    VideoOption(String key, String property) {
-        setting = VIDEO.define(key, false, ValueCodec.BOOLEAN).requiresRestart();
+    VideoOption(String key, String property, boolean defaultValue) {
+        setting = VIDEO.define(key, defaultValue, ValueCodec.BOOLEAN).requiresRestart();
         this.property = property;
         // The launch-only offscreen comparison and the Metal overlay share one presentation path.
         boolean copy = property.equals("fish.vulkan.macPresenter") && Boolean.getBoolean("fish.vulkan.offscreen")
@@ -69,15 +69,28 @@ public enum VideoOption {
 
     public boolean locked() { return override != null; }
 
+    public static boolean forcedVulkan() {
+        return VULKAN.locked() && VULKAN.override.strip().equalsIgnoreCase("vulkan");
+    }
+
     public boolean requested() {
         if (!locked()) return setting.get();
         return this == VULKAN ? !override.strip().equalsIgnoreCase("opengl") : Boolean.parseBoolean(override);
     }
 
     public static EnumSet<VideoOption> saved() {
+        return selection(false);
+    }
+
+    public static EnumSet<VideoOption> defaults() {
+        return selection(true);
+    }
+
+    private static EnumSet<VideoOption> selection(boolean defaults) {
         var result = EnumSet.noneOf(VideoOption.class);
         for (VideoOption option : values()) {
-            if (option.locked() ? option.requested() : option.setting.savedValue()) result.add(option);
+            boolean enabled = defaults ? option.setting.defaultValue() : option.setting.savedValue();
+            if (option.locked() ? option.requested() : enabled) result.add(option);
         }
         return result;
     }

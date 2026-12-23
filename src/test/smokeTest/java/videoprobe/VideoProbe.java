@@ -136,6 +136,9 @@ public final class VideoProbe {
             }
             case 4 -> page(mc, 212);
             case 5 -> {
+                String choice = vulkan || fallback ? I18n.getString("fish.video.auto") : "OpenGL";
+                if (!button(mc.currentScreen, 230).displayString.endsWith(choice))
+                    throw new AssertionError("Wrong renderer preference");
                 click(mc, 230); // Pending renderer choice must not change the running backend's controls.
                 page(mc, 213);
                 checkAdvancedOpenGL(mc);
@@ -184,7 +187,11 @@ public final class VideoProbe {
                 mc.gameSettings.limitFramerate = mode;
                 setCap(mc, saved);
                 System.out.println("Verified capped and unlimited frames in all MITE performance modes");
+                click(mc, 212);
+                click(mc, 220);
                 click(mc, 201);
+                if (!button(mc.currentScreen, 230).displayString.endsWith(I18n.getString("fish.video.auto")))
+                    throw new AssertionError("Reset did not restore Auto");
                 if (!button(mc.currentScreen, 202).enabled || bob == mc.gameSettings.viewBobbing)
                     throw new AssertionError("Reset affected MITE");
                 var escape = GuiScreen.class.getDeclaredMethod("keyTyped", char.class, int.class);

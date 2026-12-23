@@ -144,7 +144,8 @@ public final class VideoScreen extends GuiVideoSettings {
 
     private void option(VideoOption option, int slot, String key) {
         boolean on = draft.contains(option);
-        String value = option == VULKAN ? (on ? "Vulkan" : "OpenGL") : I18n.getString(on ? "options.on" : "options.off");
+        String value = I18n.getString(on ? "options.on" : "options.off");
+        if (option == VULKAN) value = !on ? "OpenGL" : forcedVulkan() ? "Vulkan" : tr("auto");
         setting(OPTION + option.ordinal(), slot, tr(key), value).enabled = !option.locked()
                 && supported(option) && (option == VULKAN || draft.contains(VULKAN));
     }
@@ -205,7 +206,7 @@ public final class VideoScreen extends GuiVideoSettings {
             VideoOption option = VideoOption.values()[id - OPTION];
             if (!draft.remove(option)) draft.add(option);
         } else switch (id) {
-            case RESET -> { draft = preset(0); cap = LoaderConfig.FPS_LIMIT.defaultValue(); }
+            case RESET -> { draft = VideoOption.defaults(); cap = LoaderConfig.FPS_LIMIT.defaultValue(); }
             case APPLY -> { if (apply()) settings.saveOptions(); }
             case DONE -> {
                 if (apply()) super.actionPerformed(button);

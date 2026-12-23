@@ -53,7 +53,7 @@ def arch = providers.systemProperty('os.arch').get()
 def platform = osName.startsWith('mac') ? 'macos' : osName.startsWith('windows') ? 'windows' : 'linux'
 def classifier = platform + (arch in ['aarch64', 'arm64'] ? '-arm64' : '')
 def hostNatives = configurations.lwjgl3Natives.filter { it.name.endsWith("-natives-${classifier}.jar") }
-def renderer = providers.systemProperty('fish.renderer').orElse('opengl').get().trim().toLowerCase(Locale.ROOT)
+def renderer = providers.systemProperty('fish.renderer').orElse('auto').get().trim().toLowerCase(Locale.ROOT)
 def hostVulkanNatives = configurations.vulkanNatives.filter { it.name.endsWith("-natives-${classifier}.jar") }
 def vulkanFiles = files(configurations.vulkanLibraries, hostVulkanNatives)
 def useVulkanLibraries = renderer in ['auto', 'vulkan']
@@ -112,8 +112,7 @@ tasks.register('runClient', JavaExec) {
     dependsOn shadowJar, copyLogConfig, prepareLwjgl3Resources, 'prepareLegacyAudio'
     mainClass = 'net.xiaoyu233.fml.relaunch.client.Main'
     doFirst checkLegacySounds
-    // A saved R196 preference can select Vulkan even without a command-line override.
-    classpath = files(clientFiles, vulkanFiles)
+    classpath = clientFiles
     jvmArgs(runConfig.jvmArgs)
     jvmArgs '--enable-native-access=ALL-UNNAMED'
     if (platform == 'macos') {
@@ -276,8 +275,7 @@ tasks.register('testLwjgl3Window', JavaExec) {
     dependsOn lwjgl3TestClasses
     classpath = files(sourceSets.lwjgl3Test.output, sourceSets.lwjgl3.runtimeClasspath, hostNatives)
     mainClass = 'smoke.WindowProbe'
-    systemProperty 'fish.renderer', renderer
-    if (useVulkanLibraries) classpath vulkanFiles
+    systemProperty 'fish.renderer', 'opengl'
     systemProperty 'fish.lwjgl3.hidpi', providers.gradleProperty('hidpi').getOrElse('true')
     jvmArgs '--enable-native-access=ALL-UNNAMED'
     if (platform == 'macos') jvmArgs '-XstartOnFirstThread'
@@ -539,14 +537,18 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
         description = (terrain ? 'Benchmark terrain with ' : "Launch an isolated MITE ${mode} with ") + (vulkan ? 'Vulkan 1.4' : 'OpenGL')
         dependsOn shadowJar, prepareLwjgl3Resources, 'prepareLegacyAudio'
         classpath = files(clientFiles.minus(vulkanFiles).filter { it != namedGame }, game)
-        if (vulkan) classpath vulkanFiles
+        if (vulkan || taskName == 'testOpenGLVideo') classpath vulkanFiles
         mainClass = 'net.xiaoyu233.fml.relaunch.client.Main'
         workingDir = folder
         jvmArgs(runConfig.jvmArgs)
         systemProperty 'minecraft.client.jar', game.absolutePath
         jvmArgs '--enable-native-access=ALL-UNNAMED'
         if (platform == 'macos') jvmArgs '-XstartOnFirstThread', '-Djava.awt.headless=true'
-        if (!video) systemProperty 'fish.renderer', auto ? 'auto' : vulkan ? 'vulkan' : 'opengl'
+        if (auto && !world) {
+            // Exercise fresh R196 startup without a launcher override or saved renderer.
+            systemProperty 'probe.defaultRenderer', 'true'
+            doFirst { project.delete(new File(folder, 'config/fish-video.json')) }
+        } else if (!video) systemProperty 'fish.renderer', auto ? 'auto' : vulkan ? 'vulkan' : 'opengl'
         if (!video && !world && !auto && vulkan) systemProperty 'fish.vulkan.menu', 'true'
         if (verify) systemProperty 'probe.expectVulkan', vulkan
         if (stress) systemProperty 'probe.stress', 'true'
@@ -672,7 +674,10 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
                     }
                     def config = new File(folder, 'config')
                     project.delete(new File(config, 'fish-video.json'), new File(config, 'fishmodloader.json'))
-                    if (taskName != 'testOpenGLVideo') project.copy {
+                    if (taskName == 'testOpenGLVideo') {
+                        config.mkdirs()
+                        new File(config, 'fish-video.json').text = '{"preferVulkan":false}'
+                    } else project.copy {
                         from layout.buildDirectory.file('menu/testOpenGLVideo/config/fish-video.json')
                         into config
                     }

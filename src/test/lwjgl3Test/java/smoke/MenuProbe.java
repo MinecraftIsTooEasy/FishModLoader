@@ -38,6 +38,9 @@ public final class MenuProbe {
     }
 
     public static void main(String[] args) throws Exception {
+        boolean fresh = Boolean.getBoolean("probe.defaultRenderer");
+        if (fresh && (System.getProperty("fish.renderer") != null || Files.exists(Path.of("config/fish-video.json"))))
+            throw new AssertionError("Expected clean R196 startup");
         var main = Thread.currentThread();
         Thread.ofPlatform().daemon().start(() -> {
             try {
@@ -48,6 +51,9 @@ public final class MenuProbe {
                     var display = Class.forName("org.lwjglx.opengl.Display", false, loader);
                     if ((boolean) display.getMethod("isVulkan").invoke(null) != Boolean.getBoolean("probe.expectVulkan"))
                         throw new AssertionError("Unexpected active renderer");
+                    if (fresh && (!"auto".equals(System.getProperty("fish.renderer"))
+                            || (display.getMethod("fallbackReason").invoke(null) != null) == Boolean.getBoolean("probe.expectVulkan")))
+                        throw new AssertionError("Default Auto selection or fallback failed");
                     var mc = Class.forName("net.minecraft.Minecraft", false, loader);
                     var client = mc.getMethod("getMinecraft").invoke(null);
                     var screen = mc.getField("currentScreen").get(client);
