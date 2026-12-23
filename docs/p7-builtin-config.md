@@ -1,6 +1,6 @@
 # P7 内置模块配置归属
 
-状态为设计稿。基线为 P6 的 `cd5800a`。
+[BuiltinSettings](../src/main/java/org/moddedmite/fishloader/builtin/BuiltinSettings.java) 绑定主配置和兼容字段。[VideoSettings](../src/main/java/org/moddedmite/fishloader/config/VideoSettings.java) 集中定义视频配置，渲染选择和旧文件迁移仍由 `VideoOption` 执行。
 
 **模块声明自己有哪些设置，父加载器只创建一份配置对象。** 玩家继续使用原来的两个文件。关闭可选模块只停止它的功能，已有设置仍可读、可编辑，重新启用后沿用原值。
 
@@ -54,7 +54,7 @@
 
 新代码放在 `org.moddedmite.fishloader` 下。共享绑定逻辑归核心，模块访问类位于对应的 `builtin.<name>` 父加载器包内，不依赖游戏类型。核心只保留旧字段绑定和通用查询能力。引入一个无历史兼容要求的新布尔项时，应只需更改所属模块及其测试。
 
-以 TNT 为例，建议的模块读取方式如下。
+[fish-fixes](../builtins/fish-fixes/builtin.json) 通过 [FixSettings](../builtins/fish-fixes/src/main/java/org/moddedmite/fishloader/builtin/fixes/FixSettings.java) 读取 TNT 配置。
 
 ```java
 public final class FixSettings {
@@ -67,11 +67,11 @@ public final class FixSettings {
 }
 ```
 
-`flag` 只查询已绑定的条目，所有者不匹配或键不存在时报告错误。若模块先访问 `flag`，由查询触发主配置定义初始化。定义阶段直接使用局部构建器，禁止调用 `flag`。验收时断言查询返回的对象与 `LoaderConfig.TNT_FIX` 相同，并通过 `Configs.Fix.TNTFix.set(false)` 验证旧接口写入后 `fixTnt()` 立即可见。
+`flag` 只查询已绑定的条目，所有者不匹配或键不存在时报告错误。若模块先访问 `flag`，由查询触发主配置定义初始化。定义阶段直接绑定到当前实例，禁止调用静态查询方法 `flag`。验收时断言查询返回的对象与 `LoaderConfig.TNT_FIX` 相同，并通过 `Configs.Fix.TNTFix.set(false)` 验证旧接口写入后 `fixTnt()` 立即可见。
 
 ## 交付顺序
 
-每批单独提交，先用一个可选模块验证完整流程。
+每批单独提交。针对配置的回归可用 `bash gradlew test smokeStorage launchTest --tests BuiltinLaunchTest`，完整验收还需运行双端启动和桌面测试。
 
 | 批次 | 改动 | 验收 |
 | --- | --- | --- |

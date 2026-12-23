@@ -6,7 +6,7 @@ import net.minecraft.EntityLivingBase;
 import net.minecraft.EntityRenderer;
 import net.minecraft.Minecraft;
 import net.minecraft.RenderGlobal;
-import net.xiaoyu233.fml.config.LoaderConfig;
+import org.moddedmite.fishloader.config.VideoSettings;
 import net.xiaoyu233.fml.terrain.TerrainBudget;
 import org.lwjglx.opengl.Display;
 import org.lwjglx.graphics.FrameMetrics;
@@ -28,7 +28,7 @@ public abstract class TerrainLoopMixin {
         var mc = Minecraft.getMinecraft();
         boolean forced = all || mc.force_rendering_for_screenshot || mc.take_screenshot_next_tick;
         long start = System.nanoTime();
-        fish$budget.begin(Display.renderFrame(), start, Display.pacingNanos(), LoaderConfig.FPS_LIMIT.get(), forced);
+        fish$budget.begin(Display.renderFrame(), start, Display.pacingNanos(), VideoSettings.FPS_LIMIT.get(), forced);
         fish$updating = true;
         try {
             boolean done = original.call(global, view, all);

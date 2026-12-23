@@ -2,6 +2,7 @@ package net.xiaoyu233.fml.config;
 
 import net.xiaoyu233.fml.classloading.dump.DumpStage;
 import org.moddedmite.fishloader.builtin.BuiltinSettings;
+import org.moddedmite.fishloader.config.VideoSettings;
 
 import java.io.File;
 
@@ -14,8 +15,8 @@ public final class LoaderConfig {
     public static final ConfigValue<Boolean> TNT_FIX = SETTINGS.tntFix;
     public static final ConfigValue<Boolean> ALLOW_CLIENT_MODS = SETTINGS.allowClientMods;
     // Video settings are edited in-game. Keep the Java handle shared with legacy mods.
-    static final ModConfig VIDEO = ModConfig.create("fish-video.json", 1);
-    public static final ConfigValue<Integer> FPS_LIMIT = VIDEO.define("fpsLimit", 120, ValueCodec.INT);
+    static final ModConfig VIDEO = VideoSettings.VIDEO;
+    public static final ConfigValue<Integer> FPS_LIMIT = VideoSettings.FPS_LIMIT;
     public static final ConfigValue<Boolean> DEBUG = SETTINGS.debug;
     public static final ConfigValue<Boolean> PROFILE_STARTUP = SETTINGS.profileStartup;
     public static final ConfigValue<Boolean> DEV_ENV = SETTINGS.devEnv;

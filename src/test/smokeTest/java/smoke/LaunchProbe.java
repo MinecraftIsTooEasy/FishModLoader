@@ -199,6 +199,7 @@ public final class LaunchProbe {
             for (String name : List.of("net.xiaoyu233.fml.FishLoader", "net.xiaoyu233.fml.FishModLoader",
                     "net.xiaoyu233.fml.ModResourceManager", "net.xiaoyu233.fml.config.LoaderConfig",
                     "net.xiaoyu233.fml.config.VideoOption", "net.xiaoyu233.fml.network.FMLClientProtocol",
+                    "org.moddedmite.fishloader.config.VideoSettings", "org.moddedmite.fishloader.builtin.BuiltinSettings",
                     "org.moddedmite.fishloader.builtin.DiscoveryPolicy", "net.fabricmc.loader.api.ModContainer")) {
                 if (load(name) != Class.forName(name, false, parent)) {
                     throw new AssertionError("Duplicated parent class " + name);

@@ -66,6 +66,30 @@ class StorageTest {
                 || !VideoOption.VULKAN.requested() || VideoOption.BUDGET.requested())
             throw new AssertionError("Video edit changed runtime or overwrote an override");
         checkVideoWriteFailure(file);
+        checkFrameLimitMigration(legacy, file);
+    }
+
+    private static void checkFrameLimitMigration(Path legacy, Path video) throws IOException {
+        String old = "{\"Client\":{\"fpsLimit\":90}}";
+        Files.writeString(legacy, old);
+        for (String protectedVideo : List.of("{", "{\"fpsLimit\":\"invalid\"}",
+                "{\"config_version\":2,\"fpsLimit\":175}", "{\"terrainBudget\":123}")) {
+            Files.writeString(video, protectedVideo);
+            VideoOption.initialize();
+            if (!Files.readString(legacy).equals(old) || !Files.readString(video).equals(protectedVideo)) {
+                throw new AssertionError("Migration changed a protected configuration: " + protectedVideo);
+            }
+        }
+        Files.writeString(video, "{\"fpsLimit\":144,\"extra\":42}");
+        VideoOption.initialize();
+        if (LoaderConfig.FPS_LIMIT.get() != 144 || Files.readString(legacy).contains("fpsLimit")
+                || !Files.readString(video).contains("extra")) {
+            throw new AssertionError("Existing video configuration must win");
+        }
+        String newer = "{\"config_version\":2,\"Client\":{\"fpsLimit\":90}}";
+        Files.writeString(legacy, newer);
+        VideoOption.initialize();
+        if (!Files.readString(legacy).equals(newer)) throw new AssertionError("Changed newer loader configuration");
     }
 
     private static void checkVideoWriteFailure(Path file) throws IOException {

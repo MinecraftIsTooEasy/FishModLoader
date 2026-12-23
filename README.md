@@ -68,6 +68,10 @@ The optional `fish-menu` module displays the loader version on the client.
 `fish-fixes` groups gameplay and interface fixes. `fish-debug` handles game logging,
 development mode and attack diagnostics. Disable any of these by ID for troubleshooting.
 
+The [builtin settings](docs/p7-builtin-config.md) for fixes, login policy and game diagnostics
+share `config/fishmodloader.json` with the loader. Disabling a module preserves its settings.
+Video settings remain in `config/fish-video.json` and load before the client selects a renderer.
+
 ## Client renderer
 
 Two built-in client mods can be disabled independently with the game JVM option

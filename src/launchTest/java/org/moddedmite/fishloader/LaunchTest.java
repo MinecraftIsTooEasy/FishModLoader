@@ -61,6 +61,7 @@ class LaunchTest {
                 "probe.server.marker", marker, "fabric.addMods", mod
         ), "net.xiaoyu233.fml.relaunch.server.JarMain");
         assertTrue(Files.isRegularFile(marker), "Standalone server did not reach preLaunch");
+        assertTrue(Files.notExists(dir.resolve("config/fish-video.json")), "Server created client video settings");
     }
 
     @Test

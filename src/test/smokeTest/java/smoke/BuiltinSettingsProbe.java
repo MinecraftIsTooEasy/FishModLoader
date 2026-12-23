@@ -7,6 +7,7 @@ import org.moddedmite.fishloader.builtin.BuiltinSettings;
 import org.moddedmite.fishloader.builtin.debug.DebugSettings;
 import org.moddedmite.fishloader.builtin.fixes.FixSettings;
 import org.moddedmite.fishloader.builtin.handshake.HandshakeSettings;
+import org.moddedmite.fishloader.config.VideoSettings;
 
 import java.nio.file.Files;
 
@@ -16,6 +17,7 @@ public final class BuiltinSettingsProbe {
         Class.forName(args[0]);
         var file = LoaderConfig.INSTANCE.path();
         if (Files.exists(file) || !FishLoader.getAllConfigRegistries().isEmpty() || !FixSettings.fixTnt()
+                || Files.exists(VideoSettings.VIDEO.path()) || VideoSettings.FPS_LIMIT != LoaderConfig.FPS_LIMIT
                 || LoaderConfig.TNT_FIX != BuiltinSettings.flag("fish-fixes", "Fix.TNTFix")
                 || Configs.CONFIG != FishLoader.CONFIG_REGISTRY.getRoot()) {
             throw new AssertionError("First access initialized inconsistent settings: " + args[0]);

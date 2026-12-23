@@ -8,7 +8,7 @@ import net.minecraft.GuiSlider;
 import net.minecraft.GuiVideoSettings;
 import net.minecraft.I18n;
 import net.xiaoyu233.fml.FishLoader;
-import net.xiaoyu233.fml.config.LoaderConfig;
+import org.moddedmite.fishloader.config.VideoSettings;
 import net.xiaoyu233.fml.config.VideoOption;
 import org.lwjglx.opengl.Display;
 
@@ -46,7 +46,7 @@ public final class VideoScreen extends GuiVideoSettings {
     private EnumSet<VideoOption> draft = VideoOption.saved();
     private final List<Control> controls = new ArrayList<>();
     private final Map<Integer, GuiButton> original = new HashMap<>();
-    private int cap = LoaderConfig.FPS_LIMIT.get();
+    private int cap = VideoSettings.FPS_LIMIT.get();
     private Page page = Page.GENERAL;
     private int left, top;
     private boolean failed, restart;
@@ -115,7 +115,7 @@ public final class VideoScreen extends GuiVideoSettings {
         }
         add(RESET, 0, 141, 110, tr("reset"), Style.RESET, false);
         add(APPLY, 146, 141, 78, tr("apply"), Style.ACTION, false).enabled =
-                !draft.equals(VideoOption.saved()) || cap != LoaderConfig.FPS_LIMIT.get();
+                !draft.equals(VideoOption.saved()) || cap != VideoSettings.FPS_LIMIT.get();
         add(DONE, 230, 141, 80, I18n.getString("gui.done"), Style.PRIMARY, false);
         restart = false;
         for (VideoOption option : VideoOption.values()) restart |= option.requested() != draft.contains(option);
@@ -206,7 +206,7 @@ public final class VideoScreen extends GuiVideoSettings {
             VideoOption option = VideoOption.values()[id - OPTION];
             if (!draft.remove(option)) draft.add(option);
         } else switch (id) {
-            case RESET -> { draft = VideoOption.defaults(); cap = LoaderConfig.FPS_LIMIT.defaultValue(); }
+            case RESET -> { draft = VideoOption.defaults(); cap = VideoSettings.FPS_LIMIT.defaultValue(); }
             case APPLY -> { if (apply()) settings.saveOptions(); }
             case DONE -> {
                 if (apply()) super.actionPerformed(button);

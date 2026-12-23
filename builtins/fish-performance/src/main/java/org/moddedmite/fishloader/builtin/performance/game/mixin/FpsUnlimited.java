@@ -1,7 +1,7 @@
 package org.moddedmite.fishloader.builtin.performance.game.mixin;
 
 import net.minecraft.Minecraft;
-import net.xiaoyu233.fml.config.LoaderConfig;
+import org.moddedmite.fishloader.config.VideoSettings;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 
@@ -9,6 +9,6 @@ import org.spongepowered.asm.mixin.Overwrite;
 public class FpsUnlimited {
    @Overwrite
    private int getLimitFramerate() {
-      return LoaderConfig.FPS_LIMIT.get();
+      return VideoSettings.FPS_LIMIT.get();
    }
 }

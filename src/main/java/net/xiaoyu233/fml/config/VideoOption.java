@@ -3,27 +3,28 @@ package net.xiaoyu233.fml.config;
 import com.google.gson.JsonPrimitive;
 import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.util.Constants;
+import org.moddedmite.fishloader.config.VideoSettings;
 
 import java.io.IOException;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Set;
 
-import static net.xiaoyu233.fml.config.LoaderConfig.VIDEO;
+import static org.moddedmite.fishloader.config.VideoSettings.VIDEO;
 
 /** Client settings read before the transformer and LWJGL select their backends. */
 public enum VideoOption {
-    VULKAN("preferVulkan", "fish.renderer", true),
-    BATCH("terrainBatch", "fish.vulkan.terrainBatch", false),
-    BUDGET("terrainBudget", "fish.vulkan.terrainBudget", false),
-    METAL("macPresenter", "fish.vulkan.macPresenter", false);
+    VULKAN(VideoSettings.VULKAN, "fish.renderer"),
+    BATCH(VideoSettings.BATCH, "fish.vulkan.terrainBatch"),
+    BUDGET(VideoSettings.BUDGET, "fish.vulkan.terrainBudget"),
+    METAL(VideoSettings.METAL, "fish.vulkan.macPresenter");
 
     private final ConfigValue<Boolean> setting;
     private final String property;
     private final String override;
 
-    VideoOption(String key, String property, boolean defaultValue) {
-        setting = VIDEO.define(key, defaultValue, ValueCodec.BOOLEAN).requiresRestart();
+    VideoOption(ConfigValue<Boolean> setting, String property) {
+        this.setting = setting;
         this.property = property;
         // The launch-only offscreen comparison and the Metal overlay share one presentation path.
         boolean copy = property.equals("fish.vulkan.macPresenter") && Boolean.getBoolean("fish.vulkan.offscreen")
@@ -53,11 +54,11 @@ public enum VideoOption {
             var old = client.get("fpsLimit");
             if (old == null) return;
             var video = ConfigFile.read(VIDEO.path());
-            if (video.has("config_version") && ValueCodec.INT.decode(video.get("config_version")) > 1) return;
+            if (video.has("config_version") && ValueCodec.INT.decode(video.get("config_version")) > VideoSettings.VERSION) return;
             // Validate and commit the destination before retiring the old key.
             if (!video.has("fpsLimit")) {
                 var value = old.isJsonObject() ? old.getAsJsonObject().get("value") : old;
-                VIDEO.save(LoaderConfig.FPS_LIMIT, ValueCodec.INT.decode(value));
+                VIDEO.save(VideoSettings.FPS_LIMIT, ValueCodec.INT.decode(value));
             } else if (!VIDEO.reload().successful()) return;
             client.remove("fpsLimit");
             if (client.isEmpty() || client.size() == 1 && client.has("_comment")) loader.remove("Client");
@@ -101,7 +102,7 @@ public enum VideoOption {
             if (!option.locked() && enabled.contains(option) != option.setting.savedValue())
                 edits.put(option.setting.entry, new JsonPrimitive(enabled.contains(option)));
         }
-        if (cap != LoaderConfig.FPS_LIMIT.get()) edits.put(LoaderConfig.FPS_LIMIT.entry, new JsonPrimitive(cap));
+        if (cap != VideoSettings.FPS_LIMIT.get()) edits.put(VideoSettings.FPS_LIMIT.entry, new JsonPrimitive(cap));
         if (!edits.isEmpty()) VIDEO.registry().saveEdits(edits);
     }
 }
