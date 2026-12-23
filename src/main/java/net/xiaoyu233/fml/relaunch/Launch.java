@@ -11,14 +11,12 @@ import net.fabricmc.loader.impl.util.log.LogCategory;
 import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.classloading.KnotClassLoaderInterface;
 import net.xiaoyu233.fml.classloading.Lwjgl3Transformer;
-import net.xiaoyu233.fml.mapping.CachedMappedJar;
-import net.xiaoyu233.fml.mapping.RuntimeNamespace;
-import net.xiaoyu233.fml.util.MITEReleaseReader;
 import net.xiaoyu233.fml.config.LoaderConfig;
 import net.xiaoyu233.fml.config.VideoOption;
 import net.xiaoyu233.fml.util.LogProxy;
 import org.moddedmite.fishloader.api.internal.LoaderAccess;
 import org.moddedmite.fishloader.api.internal.RuntimeLoader;
+import org.moddedmite.fishloader.mapping.MappedGame;
 import org.spongepowered.asm.launch.MixinBootstrap;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 
@@ -27,8 +25,6 @@ import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
-import java.util.jar.JarFile;
 
 public class Launch {
    public static Map<String, Object> blackboard = new HashMap<>();
@@ -51,16 +47,17 @@ public class Launch {
       minecraftHome = System.getProperty("user.dir");
 
       StartupProfiler.mark("bootstrap");
-      Path mappedJar = remapGame(gameJarPath);
+      var game = MappedGame.prepare(gameJarPath, Path.of(minecraftHome), FishLoader.getRuntimeNamespace());
+      StartupProfiler.mappingCache(game.cacheHit());
       StartupProfiler.mark("gameMapping");
-      knotInterface.addCodeSource(mappedJar);
+      knotInterface.addCodeSource(game.jar());
       ClassLoader gameLoader = knotInterface.getClassLoader();
       Thread.currentThread().setContextClassLoader(gameLoader);
       if (!server) {
          VideoOption.initialize();
          Lwjgl3Transformer.Selection.initialize(gameLoader);
       }
-      FishLoader.setup(mappedJar);
+      FishLoader.setup(game.jar());
       ModEntrypoints.discovered();
       onEnvironmentChanged();
       FishLoader.freeze();
@@ -86,27 +83,6 @@ public class Launch {
             throw new IllegalStateException("Missing " + resource + ". Install org.moddedmite:fishloader:" + FishLoader.VERSION
                     + ":lwjgl3 and the client libraries listed in META-INF/fishloader/runtime.json.");
          }
-      }
-   }
-
-   private static Path remapGame(Path gameJarPath) throws IOException {
-      if (FishLoader.getRuntimeNamespace() == RuntimeNamespace.NAMED) {
-         String release = MITEReleaseReader.fromJar(gameJarPath);
-         try (var jar = new JarFile(gameJarPath.toFile())) {
-            if (jar.getJarEntry("net/minecraft/client/MinecraftClient.class") == null
-                    || jar.getJarEntry("net/minecraft/server/MinecraftServer.class") == null
-                    || jar.getJarEntry("atv.class") != null || jar.getJarEntry("net/minecraft/Minecraft.class") != null
-                    || !java.util.Set.of("195", "196").contains(release)
-                    || !release.equals(System.getProperty("fish.gameRelease", "196"))) {
-               throw new IOException("Fish Loom requires the named MITE game JAR for the selected release: " + gameJarPath);
-            }
-         }
-         return gameJarPath;
-      }
-
-      try (InputStream mappings = Objects.requireNonNull(Launch.class.getResourceAsStream("/mappings.tiny"),
-              "FishLoader is missing mappings.tiny")) {
-         return CachedMappedJar.fromTiny(gameJarPath, mappings, Path.of(minecraftHome)).ensureJarMapped();
       }
    }
 

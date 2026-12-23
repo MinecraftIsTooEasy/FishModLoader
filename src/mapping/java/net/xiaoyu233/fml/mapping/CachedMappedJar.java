@@ -6,12 +6,11 @@ import net.fabricmc.tinyremapper.NonClassCopyMode;
 import net.fabricmc.tinyremapper.OutputConsumerPath;
 import net.fabricmc.tinyremapper.TinyRemapper;
 import net.fabricmc.tinyremapper.TinyUtils;
-import net.xiaoyu233.fml.util.Constants;
-import net.xiaoyu233.fml.relaunch.StartupProfiler;
-import net.xiaoyu233.fml.util.FileSystemUtil;
 import net.xiaoyu233.fml.util.MITEReleaseReader;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.moddedmite.fishloader.config.FileReplacement;
+import org.moddedmite.fishloader.mapping.MappedGame;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
@@ -45,7 +44,7 @@ public class CachedMappedJar {
         this.jarSource = jarSource;
         this.mappings = mappings;
         this.fingerprint = fingerprint;
-        this.cacheDir = home.resolve(Constants.CACHE_DIR).resolve("remappedJars");
+        this.cacheDir = home.resolve(MappedGame.CACHE_DIR).resolve("remappedJars");
         Files.createDirectories(cacheDir);
     }
 
@@ -63,6 +62,10 @@ public class CachedMappedJar {
     }
 
     public Path ensureJarMapped() {
+        return map().jar();
+    }
+
+    public MappedGame map() {
         try (InputStream tools = CachedMappedJar.class.getResourceAsStream("remap-tools.txt")) {
             if (tools == null) throw new IOException("Missing remap-tools.txt");
             var sourceHash = com.google.common.io.Files.asByteSource(jarSource.toFile()).hash(Hashing.sha256());
@@ -72,9 +75,8 @@ public class CachedMappedJar {
             String release = MITEReleaseReader.fromJar(jarSource);
             Path mappedJar = cacheDir.resolve(release + "-" + key.toString().substring(0, 12) + ".jar");
             if (isUsable(mappedJar)) {
-                StartupProfiler.mappingCache(true);
                 LOGGER.info("Found mapped jar cache");
-                return mappedJar;
+                return new MappedGame(mappedJar, true);
             }
 
             // TinyRemapper opens its output as a ZIP filesystem. Publish only after it has closed.
@@ -83,8 +85,8 @@ public class CachedMappedJar {
             try {
                 remap(temporary);
                 if (!isUsable(temporary)) throw new IOException("Invalid remap output for " + jarSource);
-                FileSystemUtil.replaceFile(temporary, mappedJar);
-                return mappedJar;
+                FileReplacement.replace(temporary, mappedJar);
+                return new MappedGame(mappedJar, false);
             } finally {
                 Files.deleteIfExists(temporary);
                 Files.deleteIfExists(staging);

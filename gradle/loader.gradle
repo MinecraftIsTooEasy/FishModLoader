@@ -3,7 +3,9 @@ def config = project(':config')
 def api = project(':loader-api')
 def core = project(':loader')
 def compat = project(':loader-compat')
-def components = [config, api, core, compat]
+def mapping = project(':mapping')
+def startup = [mapping]
+def components = [config, api, core, compat] + startup
 components.each { component ->
     component.pluginManager.apply('java-library')
     component.layout.buildDirectory.set(layout.buildDirectory.dir(component.name))
@@ -18,7 +20,7 @@ components.each { component ->
 }
 ext.loaderJavaSources = components.collect { it.sourceSets.main.java }
 // Assembly and unpacked launches include the old facades. Builtins and index code cannot import them.
-ext.loaderCoreClasses = files([config, api, core].collect { it.sourceSets.main.output.classesDirs })
+ext.loaderCoreClasses = files((components - compat).collect { it.sourceSets.main.output.classesDirs })
 ext.loaderClasses = files(loaderCoreClasses, compat.sourceSets.main.output.classesDirs)
 
 // These four direct dependencies are also supplied by the locked shaded distribution.
@@ -46,9 +48,33 @@ api.dependencies.add('api', config)
     }
 }
 
+// Select exact modules from the distribution lock without pulling the full shaded classpath into startup.
+def shadedModules = { String... modules ->
+    configurations.shaded.incoming.artifactView {
+        componentFilter { id -> id instanceof ModuleComponentIdentifier && modules.contains(id.module) }
+    }.files
+}
+def startupLibraries = [
+        (mapping): files(api.sourceSets.main.output.classesDirs, config.sourceSets.main.output.classesDirs,
+                shadedModules('asm', 'guava', 'log4j-api', 'mapping-io', 'tiny-remapper'))
+]
+startupLibraries.each { component, classpath -> component.dependencies.add('compileOnly', classpath) }
+
+def checkStartup = tasks.register('checkStartupComponents') {
+    group = 'verification'
+    description = 'Compile startup components without the loader, builtins, game or graphics libraries.'
+    dependsOn startup.collect { it.tasks.named('compileJava') }
+    doLast {
+        startupLibraries.each { component, libraries ->
+            def extras = component.tasks.named('compileJava').get().classpath.files - libraries.files
+            if (extras) throw new GradleException("Unexpected ${component.path} compile dependencies: $extras")
+        }
+    }
+}
+
 core.sourceSets.main.java.srcDir(tasks.named('generateLoaderVersion'))
 def coreLibraries = files(sourceSets.bootstrap.output, configurations.shaded, config.sourceSets.main.output.classesDirs,
-        api.sourceSets.main.output.classesDirs)
+        api.sourceSets.main.output.classesDirs, startup.collect { it.sourceSets.main.output.classesDirs })
 core.dependencies.add('compileOnly', coreLibraries)
 def compatLibraries = files(loaderCoreClasses, configurations.shaded)
 compat.dependencies.add('compileOnly', compatLibraries)
@@ -56,14 +82,10 @@ compat.dependencies.add('compileOnly', compatLibraries)
 def checkLoaderCore = tasks.register('checkLoaderCore') {
     group = 'verification'
     description = 'Compile the loader and its libraries without game or builtin dependencies.'
-    dependsOn core.tasks.named('compileJava')
-    def publicLibraries = configurations.shaded.filter {
-        it.name.startsWith('gson-') || it.name.startsWith('commons-lang3-')
-    }
+    dependsOn checkStartup, core.tasks.named('compileJava')
+    def publicLibraries = shadedModules('gson', 'commons-lang3')
     def allowed = [
-            (config): files(publicLibraries, configurations.shaded.filter {
-                it.name.startsWith('jsr305-') || it.name.startsWith('log4j-api-')
-            }),
+            (config): files(publicLibraries, shadedModules('jsr305', 'log4j-api')),
             (api): files(config.sourceSets.main.output.classesDirs, publicLibraries),
             (core): coreLibraries,
             (compat): compatLibraries

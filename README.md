@@ -10,6 +10,7 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 | --- | --- |
 | `bash gradlew :config:test` | Test configuration storage and registration in isolation from the loader |
 | `bash gradlew :loader-api:test compileApiProbeJava` | Test the public API and compile an external entrypoint without the loader implementation |
+| `bash gradlew checkStartupComponents` | Compile [startup components](docs/p9-startup.md) without the loader implementation or game libraries |
 | `bash gradlew checkLoaderCore` | Compile `:loader` independently and verify its classpath excludes game and graphics APIs |
 | `bash gradlew shadowJar lwjgl3Jar` | Build the loader and client bridge in `build/libs/` |
 | `bash gradlew runClient` | Launch the MITE client |

@@ -5,7 +5,7 @@ import net.fabricmc.tinyremapper.OutputConsumerPath;
 import net.fabricmc.tinyremapper.TinyRemapper;
 import net.fabricmc.tinyremapper.TinyUtils;
 import net.fabricmc.tinyremapper.extension.mixin.MixinExtension;
-import net.xiaoyu233.fml.FishLoader;
+import org.apache.logging.log4j.LogManager;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -47,7 +47,7 @@ public class ModRemapper {
             } finally {
                 remapper.finish();
             }
-            FishLoader.LOGGER.info("Remapped mod to {}", output);
+            LogManager.getLogger("fishloader").info("Remapped mod to {}", output);
         }
     }
 }

@@ -16,7 +16,6 @@ import net.fabricmc.loader.impl.util.SystemProperties;
 import net.xiaoyu233.fml.config.ConfigRegistry;
 import net.xiaoyu233.fml.config.LoaderConfig;
 import net.xiaoyu233.fml.config.ModConfig;
-import net.xiaoyu233.fml.mapping.FishMappingResolver;
 import net.xiaoyu233.fml.mapping.RuntimeNamespace;
 import net.xiaoyu233.fml.relaunch.Launch;
 import net.xiaoyu233.fml.relaunch.ModEntrypoints;
@@ -27,6 +26,7 @@ import org.apache.logging.log4j.Logger;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.moddedmite.fishloader.builtin.BuiltinPlan;
 import org.moddedmite.fishloader.config.ConfigRegistries;
+import org.moddedmite.fishloader.mapping.RuntimeMappings;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -52,18 +52,14 @@ public final class FishLoader {
    private static Path gameJarPath;
    private static boolean frozen;
    private static final boolean IS_DEVELOPMENT = Boolean.parseBoolean(System.getProperty(SystemProperties.DEVELOPMENT, "false"));
-   private static final RuntimeNamespace RUNTIME_NAMESPACE = RuntimeNamespace.current();
+   private static final RuntimeNamespace RUNTIME_NAMESPACE = RuntimeMappings.namespace();
 
    public static RuntimeNamespace getRuntimeNamespace() {
       return RUNTIME_NAMESPACE;
    }
 
-   private static class Mappings {
-      static final MappingResolver RESOLVER = new FishMappingResolver(RUNTIME_NAMESPACE);
-   }
-
    public static MappingResolver getMappingResolver() {
-      return Mappings.RESOLVER;
+      return RuntimeMappings.resolver();
    }
 
    /** @deprecated Use ModConfig.register() or ModInitializer.createModConfig(). */
