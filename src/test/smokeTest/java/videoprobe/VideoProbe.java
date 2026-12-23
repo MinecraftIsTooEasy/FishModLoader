@@ -37,9 +37,25 @@ public final class VideoProbe {
         GuiScreen screen = mc.currentScreen;
         GuiButton b = button(screen, id);
         if (!b.enabled) throw new AssertionError("Disabled " + b.displayString);
+        mouseClick(screen, b);
+    }
+
+    private static void mouseClick(GuiScreen screen, GuiButton b) throws Exception {
         var click = GuiScreen.class.getDeclaredMethod("mouseClicked", int.class, int.class, int.class);
         click.setAccessible(true);
         click.invoke(screen, b.xPosition + 3, b.yPosition + 3, 0);
+    }
+
+    private static void checkAdvancedOpenGL(Minecraft mc) throws Exception {
+        GuiButton b = button(mc.currentScreen, EnumOptions.ADVANCED_OPENGL.returnEnumOrdinal());
+        if (!b.drawButton || b.enabled == Display.isVulkan())
+            throw new AssertionError("Wrong Advanced OpenGL availability");
+        boolean before = mc.gameSettings.advancedOpengl;
+        mouseClick(mc.currentScreen, b);
+        if (mc.gameSettings.advancedOpengl == before && b.enabled)
+            throw new AssertionError("Advanced OpenGL click ignored on OpenGL");
+        if (b.enabled) mouseClick(mc.currentScreen, b);
+        if (mc.gameSettings.advancedOpengl != before) throw new AssertionError("Advanced OpenGL value changed");
     }
 
     private static void page(Minecraft mc, int id) throws Exception {
@@ -119,10 +135,18 @@ public final class VideoProbe {
                 if (gamma.enabled || !(gamma instanceof GuiSlider)) throw new AssertionError("Gamma lock changed");
             }
             case 4 -> page(mc, 212);
-            case 5 -> page(mc, 213);
+            case 5 -> {
+                click(mc, 230); // Pending renderer choice must not change the running backend's controls.
+                page(mc, 213);
+                checkAdvancedOpenGL(mc);
+            }
             case 6 -> {
                 click(mc, 203);
-                if (mc.currentScreen.getClass() != GuiVideoSettings.class) throw new AssertionError("Classic entry");
+                if (!(mc.currentScreen instanceof GuiVideoSettings) || mc.currentScreen instanceof VideoScreen)
+                    throw new AssertionError("Classic entry");
+                checkAdvancedOpenGL(mc);
+                mc.currentScreen.initGui();
+                checkAdvancedOpenGL(mc);
                 var expected = new HashSet<Integer>();
                 for (GuiButton b : buttons(mc.currentScreen)) if (b.id < 100) expected.add(b.id);
                 if (expected.size() != 14 || !expected.equals(seen)) throw new AssertionError("Option mismatch " + seen);

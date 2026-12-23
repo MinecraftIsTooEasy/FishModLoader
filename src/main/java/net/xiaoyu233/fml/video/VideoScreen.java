@@ -61,8 +61,18 @@ public final class VideoScreen extends GuiVideoSettings {
 
     private static String tr(String key) { return I18n.getString("fish.video." + key); }
 
+    // Use the running backend, even after a pending renderer change or automatic fallback.
+    private static void restrictOpenGL(List<?> buttons) {
+        if (!Display.isVulkan()) return;
+        for (Object item : buttons) {
+            if (item instanceof GuiButton button && button.id == ADVANCED_OPENGL.returnEnumOrdinal())
+                button.enabled = false;
+        }
+    }
+
     @Override public void initGui() {
         super.initGui();
+        restrictOpenGL(buttonList);
         original.clear();
         for (Object item : buttonList) {
             GuiButton button = (GuiButton) item;
@@ -202,7 +212,13 @@ public final class VideoScreen extends GuiVideoSettings {
                 return;
             }
             case CLASSIC -> {
-                mc.displayGuiScreen(new GuiVideoSettings(this, settings));
+                mc.displayGuiScreen(!Display.isVulkan() ? new GuiVideoSettings(this, settings)
+                        : new GuiVideoSettings(this, settings) {
+                            @Override public void initGui() {
+                                super.initGui();
+                                restrictOpenGL(buttonList);
+                            }
+                        });
                 return;
             }
             case FPS -> {
