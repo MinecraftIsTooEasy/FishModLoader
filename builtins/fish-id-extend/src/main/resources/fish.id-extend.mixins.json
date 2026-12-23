@@ -1,0 +1,36 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "org.moddedmite.fishloader.builtin.id_extend.game.mixin",
+  "mixins": [
+    "FixAntiCheat",
+    "NBTTagCompoundMixin",
+    "ServerPlayerMixin",
+    "WorldInfoSharedMixin",
+    "BlockFireMixin",
+    "BlockMixin",
+    "ChunkMixin",
+    "ChunkRegionLoaderMixin",
+    "ChunkSectionMixin",
+    "EndermanMixin",
+    "EntityItemMixin",
+    "ItemMapMixin",
+    "PacketMultiBlockChangeMixin",
+    "PotionMixin",
+    "RecipeHelperMixin",
+    "StatisticMixin",
+    "WorldMixin",
+    "WorldInfoMixin"
+  ],
+  "client": [
+    "FixNetHandler",
+    "BipedRendererMixin",
+    "NetClientHandlerMixin",
+    "PlayerRendererMixin",
+    "SnowManRendererMixin",
+    "WitchRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

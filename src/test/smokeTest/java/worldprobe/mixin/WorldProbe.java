@@ -87,6 +87,10 @@ public class WorldProbe {
                 return;
             }
             mc.gameSettings.pauseOnLostFocus = false;
+            if (BlockIdProbe.PERSIST) {
+                if (probeRuns == 0) BlockIdProbe.install();
+                else Scenario.requested = 5;
+            }
             mc.launchIntegratedServer("WorldProbe", "WorldProbe",
                     new WorldSettings(7837L, EnumGameType.SURVIVAL, true, false, WorldType.DEFAULT, false));
             return;
@@ -102,6 +106,9 @@ public class WorldProbe {
             mc.take_screenshot_next_tick = true;
         }
         if (probeFrames == 110) {
+            if (BlockIdProbe.PERSIST && (step == 1 || step == 5)) {
+                BlockIdProbe.checkBoundary(mc.theWorld, step == 1 ? "client update" : "client re-entry");
+            }
             if (Scenario.STRESS && (step == 1 || step == 2)) {
                 int x = Scenario.baseX + 15, z = Scenario.baseZ + 22;
                 int lamp = mc.theWorld.getBlockId(x, 150, z);

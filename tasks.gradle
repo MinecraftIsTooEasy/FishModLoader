@@ -397,6 +397,8 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
         if (!video && !world && !auto && vulkan) systemProperty 'fish.vulkan.menu', 'true'
         systemProperty 'probe.expectVulkan', vulkan
         if (stress) systemProperty 'probe.stress', 'true'
+        if (world && !profile && providers.gradleProperty('extendedIds').isPresent())
+            systemProperty 'probe.extendedIds', 'true'
         systemProperty 'fish.lwjgl3.hidpi', providers.gradleProperty('hidpi').getOrElse(world ? 'false' : 'true')
         args runConfig.gameArgs.collect { it == runDir ? folder : it }
         timeout = java.time.Duration.ofSeconds(profile ? 300 : world ? 150 : 75)

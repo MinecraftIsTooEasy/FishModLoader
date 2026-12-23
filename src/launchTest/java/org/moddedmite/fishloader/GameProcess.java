@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -24,8 +25,14 @@ final class GameProcess {
         return System.getProperty("probe." + side + "Classpath");
     }
 
-    static String unpackedClasspath(String side) {
-        return classpath(side).replace(System.getProperty("probe.loader"), System.getProperty("probe.unpacked"));
+    static String runUnpacked(Path dir, String side, Map<String, ?> properties, String main, String... args)
+            throws IOException, InterruptedException {
+        var options = new HashMap<String, Object>(properties);
+        options.put("fishloader.builtinResources", System.getProperty("probe.resources"));
+        // Parent-owned APIs such as FMLClientProtocol live in separate project outputs.
+        options.put("fabric.systemLibraries", System.getProperty("probe.classes"));
+        String cp = classpath(side).replace(System.getProperty("probe.loader"), System.getProperty("probe.unpacked"));
+        return run(dir, cp, options, main, args);
     }
 
     static String run(Path dir, String classpath, Map<String, ?> properties, String main, String... args)

@@ -1,6 +1,6 @@
 # FishLoader 内置模块拆分设计
 
-P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用的 `fish-legacy`。P2 已接入可执行内置 Mod 的运行时和测试装配。P3 已拆出 `fish-video` 和 `fish-terrain`。P4 已拆出游戏入口、资源与配置界面，并移除 Loader 自身的 Mixin 包扫描。P5 及以后为设计提案。
+P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用的 `fish-legacy`。P2 已接入可执行内置 Mod 的运行时和测试装配。P3 已拆出 `fish-video` 和 `fish-terrain`。P4 已拆出游戏入口、资源与配置界面，并移除 Loader 自身的 Mixin 包扫描。P5 已迁移皮肤、修复、优化、菜单、调试、握手和 ID 存储。P6 为下一阶段。
 
 ## 1. 要解决的问题
 
@@ -33,6 +33,13 @@ P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用�
     fish-mite/             客户端和专服的游戏启动注入
     fish-resource/         资源包、语言和资源校验
     fish-config-ui/        配置编辑器和客户端命令
+    fish-skin/             客户端皮肤下载和旧 Accessor
+    fish-fixes/            游戏与界面修复
+    fish-menu/             主菜单版本显示
+    fish-performance/      纹理复用、帧率上限、区块哈希
+    fish-debug/            游戏日志和调试
+    fish-handshake/        登录包读写与模组校验
+    fish-id-extend/        ID 分配、区块、网络更新和存档
   gradle/builtins.gradle   工程登记、生成索引、装配和边界检查
 ```
 
@@ -70,16 +77,23 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 
 沿用现有 [Launch](../src/main/java/net/xiaoyu233/fml/relaunch/Launch.java) 和 [ModEntrypoints](../src/main/java/net/xiaoyu233/fml/relaunch/ModEntrypoints.java) 的顺序及公开生命周期。早期读取的渲染参数由启动组件拥有，关闭视频设置界面不会更改渲染后端。启动组件没有通过普通 Mod 回调更改发现结果的机会。
 
-索引是构建生成的文件清单。以下示例对应 P4 的发布模块，路径相对索引所在目录。
+索引是构建生成的文件清单。以下示例对应 P5 的发布模块，路径相对索引所在目录。
 
 ```json
 {
   "schema": 1,
   "modules": [
     "fish-config-ui/builtin.json",
+    "fish-debug/builtin.json",
+    "fish-fixes/builtin.json",
+    "fish-handshake/builtin.json",
+    "fish-id-extend/builtin.json",
     "fish-legacy/discovery.json",
+    "fish-menu/builtin.json",
     "fish-mite/builtin.json",
+    "fish-performance/builtin.json",
     "fish-resource/builtin.json",
+    "fish-skin/builtin.json",
     "fish-terrain/builtin.json",
     "fish-video/builtin.json"
   ]
@@ -191,7 +205,7 @@ Loader 通过自身元数据声明 [fishloader.mixins.json](../src/main/resource
 ### 配置与公共 API
 
 - `ModConfig`、`ConfigRegistry` 和兼容字段参与启动及 `ModInitializer` 公共签名，先作为共享库维护。只迁出编辑器与游戏命令。保持旧配置键、文件名、默认值、迁移顺序，配置值只有一个持有者。
-- `VideoOption.initialize()` 在后端选择前读配置并迁移旧帧率上限，留在启动组件。`fish-video` 首批仅接管设置页面。关闭页面后已保存帧率继续生效，可编辑配置文件。FPS Mixin 暂留原适用范围。
+- `VideoOption.initialize()` 在后端选择前读配置并迁移旧帧率上限，留在启动组件。`fish-video` 首批仅接管设置页面。关闭页面后已保存帧率继续生效，可编辑配置文件。客户端帧率注入由 `fish-performance` 提供。
 - 保留 `FishLoader`、`FishModLoader`、旧 `IdUtil`、`ModResourceManager` 等公开签名。对旧方法和静态字段做二进制链接测试。需要游戏类型的旧实现可保留原包名、仅改变源码归属。共享状态不可在两个加载器中各初始化一份。
 
 ## 7. 迁移清单
@@ -205,12 +219,12 @@ Loader 通过自身元数据声明 [fishloader.mixins.json](../src/main/resource
 | entrypoint、必要 MITE 启动适配 | fish-mite | 必需，保证 main 与对应端入口各一次 |
 | network、LoginPayload、LoginModCheck | fish-handshake | 必需，包读写和校验同批迁移 |
 | id_extend、MultiBlockChanges、save_version | fish-id-extend | 必需，将区块存储和网络编解码一起迁移 |
-| reload/utils/id、IdUtil | ID 分配库 | 保留配置路径和旧门面，先不增加开关 |
+| reload/utils/id、IdUtil | fish-id-extend 内的 ID 分配库 | 保留配置路径和旧门面，与存储一起强制启用 |
 | 资源包、语言、资源校验 Mixin | fish-resource | 客户端必需，保留 languageReload 入口 |
 | ConfigEditor、ClientPlayerMixin | fish-config-ui | 客户端，配置读取能力独立可用 |
 | 皮肤下载、皮肤 Accessor | fish-skin | 客户端，关闭时不启动下载 |
-| 修复、优化、主菜单 | fish-fixes、fish-performance、界面功能 | 按共同目标类复核覆盖顺序，先拆主菜单纹理复用与版本显示 |
-| DebugAttackTrans、MinecraftTrans、LogTransform | 游戏调试和日志适配 | 启动日志、类导出和 profiler 仍由启动组件管理 |
+| 修复、优化、主菜单 | fish-fixes、fish-performance、fish-menu | 按共同目标类复核覆盖顺序，先拆主菜单纹理复用与版本显示 |
+| DebugAttackTrans、MinecraftTrans、LogTransform | fish-debug | 启动日志、类导出和 profiler 仍由启动组件管理 |
 | 旧 Accessor、EnumExtends | 由调用模块持有，公共桥保留 | 枚举收尾仍在 preLaunch 之后，核对 RIC 调用方 |
 | SDL3、LWJGL3、Vulkan、映射 | 独立启动组件 | 保留客户端 classifier 和专服隔离 |
 
@@ -241,11 +255,11 @@ Loader 通过自身元数据声明 [fishloader.mixins.json](../src/main/resource
 | 检查 | 固定预期 |
 | --- | --- |
 | [DiscoveryTest](../src/integrationTest/java/org/moddedmite/fishloader/DiscoveryTest.java) | 显式目录、普通 Jar、分组 classpath、嵌套 Jar 各测三种胜出文件的有效和损坏输入，共 24 例。校验旧别名依赖、迁移告警、父路径和错误文件名。 |
-| [Mixin 清单](../src/test/smokeTest/resources/org/moddedmite/fishloader/smoke/mixins.tsv) | P0 记录 77 对注入关系。P4 把其中 7 对改为按端或配置开关生效，剩余 68 对公共目标及视频和地形两项保持原适用条件。核对编译目录与 Jar、字节码声明、实际应用及 Accessor 代理。报告位于 `build/reports/mixins/`。变更清单要逐项审查，不从当前扫描结果自动更新。 |
+| [Mixin 清单](../src/test/smokeTest/resources/org/moddedmite/fishloader/smoke/mixins.tsv) | P0 记录 77 对注入关系。P5 把主菜单拆成两对，清单共有 78 对，根据端和模块启停筛选。核对编译目录与 Jar、字节码声明、实际应用及 Accessor 代理。报告位于 `build/reports/mixins/`。变更清单要逐项审查，不从当前扫描结果自动更新。 |
 | [LaunchProbe](../src/test/smokeTest/java/smoke/LaunchProbe.java) | 两端的门面、配置和协议接口共享父加载器身份。游戏类型、Accessor、游戏实现使用 Knot。旧 `net.xiaoyu233.fml.util.IdUtil` 由 RIC 提供。 |
 | [LoginProbe](../src/test/smokeTest/java/smoke/LoginProbe.java) | 独立列出登录校验 ID、JSON 顺序、旧线上 ID 及包字段，逐字节比较并验证客户端专用 Mod 的两种策略。仅 Loader、Java 和外部 RIC 的版本随输入变化。 |
 | [ResourceProbe](../src/test/smokeTest/java/smoke/ResourceProbe.java) | 每次重载先挂默认包，再依次挂载 fishloader、test_assets、test_override，玩家包最后覆盖。 |
-| [SaveBaseline](../src/test/smokeTest/java/org/moddedmite/fishloader/smoke/SaveBaseline.java) | 在内存中压缩并回读世界元数据。新档及缺少 `fml_version` 的旧档写入 1，已有非默认值保持原样。完整世界重进留给 P5。 |
+| [SaveBaseline](../src/test/smokeTest/java/org/moddedmite/fishloader/smoke/SaveBaseline.java) | 在内存中压缩并回读世界元数据。新档及缺少 `fml_version` 的旧档写入 1，已有非默认值保持原样。完整世界重进见 P5 的桌面验证。 |
 
 ### P1 发现规则
 
@@ -280,7 +294,7 @@ Loader 通过自身元数据声明 [fishloader.mixins.json](../src/main/resource
 
 为兼容已编译的调用方，`net.xiaoyu233.fml.video.VideoScreen` 和 `net.xiaoyu233.fml.terrain.TerrainBudget` 及其内部类保留原名，源码随模块编译。构建按所属项目对这些类族放行旧包名，待允许破坏二进制兼容时再迁移。新 Mixin 均在各自的 `org.moddedmite.fishloader.builtin.<name>.game.mixin` 下。
 
-`bash gradlew launchTest --tests MixinTest` 覆盖客户端、专服、自动模式开启预算、OpenGL、Vulkan、单独关闭视频、地形或配置界面，以及同时关闭视频与地形共九种场景。各场景的注入清单在 `build/reports/mixins/`。桌面验证运行 `bash gradlew testVulkanVideo testFallbackVideo`，同时覆盖 OpenGL 和 Vulkan 不可用时的回退。
+`bash gradlew launchTest --tests MixinTest` 覆盖客户端、专服、自动模式开启预算、OpenGL、Vulkan、单独关闭视频、地形或配置界面，同时关闭视频与地形，以及 P5 的各项独立开关。各场景的注入清单在 `build/reports/mixins/`。桌面验证运行 `bash gradlew testVulkanVideo testFallbackVideo`，同时覆盖 OpenGL 和 Vulkan 不可用时的回退。
 
 ### P4 游戏入口、资源与配置界面
 
@@ -294,7 +308,23 @@ Loader 通过自身元数据声明 [fishloader.mixins.json](../src/main/resource
 
 模块可将游戏资源放在 `src/main/assets/<namespace>/`。根工程将其放入模块声明旁的 `assets/`。只有已启用且带资源的模块会挂载私有包。[测试资源](../src/test/builtins/fish-probe/src/main/assets/fish-probe/marker.txt) 在 `BuiltinLaunchTest` 中验证启停、包顺序及文件内容，普通发布物不包含它。
 
-运行 `bash gradlew checkMixins smokeResources`，在打包与目录启动中分别加载分离的游戏类和资源，逐字节比较两端注入报告。开启预算时客户端应用 76 项，专服应用 69 项。目录模式由 Gradle 设置 `fishloader.builtinResources`，索引、AW 和共享资源均从生成的资源目录读取。打包模式始终使用 Loader 自身的 Jar。
+运行 `bash gradlew checkMixins smokeResources`，在打包与目录启动中分别加载分离的游戏类和资源，逐字节比较两端注入报告。目录模式由 Gradle 设置 `fishloader.builtinResources`，索引、AW 和共享资源均从生成的资源目录读取。通过 `fabric.systemLibraries` 将各模块的类目录加入父加载器可见范围，确保握手接口只有一个类身份。打包模式始终使用 Loader 自身的 Jar。
+
+### P5 功能、握手与存档
+
+| 模块 | 适用端 | 边界 |
+| --- | --- | --- |
+| [fish-skin](../builtins/fish-skin/builtin.json) | 客户端可选 | 皮肤下载线程与旧 Accessor 一起启停。关闭后保留游戏原始下载逻辑 |
+| [fish-menu](../builtins/fish-menu/builtin.json) | 客户端可选 | 仅显示主菜单版本号 |
+| [fish-performance](../builtins/fish-performance/builtin.json) | 双端可选 | 保持区块哈希和查找函数一致。纹理复用与帧率控制只注入客户端 |
+| [fish-fixes](../builtins/fish-fixes/builtin.json) | 双端可选 | 游戏修复与客户端界面修复分组注册 |
+| [fish-debug](../builtins/fish-debug/builtin.json) | 双端可选 | 游戏日志、开发模式和攻击诊断。启动期日志及类导出仍在 Loader |
+| [fish-handshake](../builtins/fish-handshake/builtin.json) | 双端必需 | 登录签名、字符串读取、模组列表与版本校验。保留旧包名和线上的 `fishmodloader` |
+| [fish-id-extend](../builtins/fish-id-extend/builtin.json) | 双端必需 | ID 分配、NBT、区块与方块更新包、`fml_version` 一起迁移。客户端解码器和渲染注入只在客户端生效 |
+
+核心配置只保留 7 个公开 Accessor 或 Invoker。启用全部可选功能和地形预算时，客户端应用 77 项，默认专服应用 52 项。客户端手持物品渲染的两个注入使用可重映射的方法引用限定查找范围。named 和 intermediary 下都应命中一次。
+
+`bash gradlew testOpenGLWorld testVulkanWorld -PworldFixture=/path/to/save -PextendedIds` 分别复制测试世界，在区块边界两侧写入 513 和 770，检查客户端收到的更新。切换维度并保存退出，重启集成服务端，在写入新方块之前读取原区块，并核对客户端重进后的结果。仅测试 Mod 注册这两个方块，测试产物保存在 `build/world/` 下。性能基准不启用此选项。
 
 ### 验证入口
 

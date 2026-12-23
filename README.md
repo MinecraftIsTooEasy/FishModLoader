@@ -24,6 +24,7 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 | `bash gradlew testVulkanVideo testFallbackVideo` | Open all five R196 video tabs, compare the 14 MITE controls, save a preset on OpenGL, and relaunch with and without Vulkan libraries |
 | `bash gradlew testVulkanMenu testOpenGLMenu` | Reload resources and verify mixed Chinese and English text, panorama orientation and F2 screenshots on both backends |
 | `bash gradlew testVulkanWorld` | Verify terrain, a cross-chunk scene, dimension changes, saving and re-entry on a desktop |
+| `bash gradlew testOpenGLWorld testVulkanWorld -PworldFixture=/path/to/save -PextendedIds` | Check extended block IDs across chunk boundaries and after re-opening separate copies of a save |
 | `bash gradlew compareWorldFrames -PworldFixture=/path/to/save` | Compare six screenshots from Vulkan and OpenGL using copies of the same save |
 | `bash gradlew testAutoMenu testAutoFallbackMenu` | Verify the actual menu on Vulkan and after automatic OpenGL fallback |
 | `bash gradlew compareWorldFrames -PworldFixture=/path/to/save -PautoWorld` | Exercise both paths of automatic selection with and without the Vulkan libraries |
@@ -47,8 +48,10 @@ See [builtin modules](docs/builtin-modules.md) for packaging and tests.
 
 ## Built-in game modules
 
-`fish-mite` starts the mod entrypoints on both sides. Clients also require `fish-resource`
-for mod resource packs, language reloads and asset checks. Disabling either required module
+`fish-mite` starts the mod entrypoints on both sides. Both sides require `fish-handshake`
+for login compatibility and `fish-id-extend` for ID allocation, block updates and save data.
+Clients also require `fish-resource` for mod resource packs, language reloads and asset checks.
+Disabling a required module
 on its applicable side stops startup before external mod discovery.
 
 Pass `-Dfabric.debug.disableModIds=fish-config-ui` to disable local handling of

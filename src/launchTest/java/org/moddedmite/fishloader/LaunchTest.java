@@ -69,9 +69,8 @@ class LaunchTest {
         String output = run(BUILD.resolve("smoke/resources"), classpath("client"),
                 Map.of("minecraft.path", GAME, "fabric.addMods", mods), "smoke.ResourceProbe");
         assertTrue(output.contains("Resource probe passed"));
-        String unpacked = run(BUILD.resolve("smoke/resources-unpacked"), unpackedClasspath("client"),
+        String unpacked = runUnpacked(BUILD.resolve("smoke/resources-unpacked"), "client",
                 Map.of("minecraft.path", GAME, "fabric.addMods", mods,
-                        "fishloader.builtinResources", System.getProperty("probe.resources"),
                         "fabric.debug.disableModIds", "fish-config-ui"), "smoke.ResourceProbe");
         assertTrue(unpacked.contains("Resource probe passed"));
         assertTrue(unpacked.contains("Builtin mod fish-config-ui: disabled"));

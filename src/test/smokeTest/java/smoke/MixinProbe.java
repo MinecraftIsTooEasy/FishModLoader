@@ -115,7 +115,7 @@ public final class MixinProbe {
     }
 
     public static final class Target {
-        public static void main(String[] args) throws IOException {
+        public static void main(String[] args) throws IOException, ClassNotFoundException {
             String side = args[0];
             var env = MixinEnvironment.getCurrentEnvironment();
             if (!env.getSide().name().equalsIgnoreCase(side) || FishLoader.isServer() != side.equals("server")
@@ -124,6 +124,14 @@ public final class MixinProbe {
             }
             Mixins.registerErrorHandlerClass(LoaderProbe.StrictMixins.class.getName());
             var loader = Launch.knotLoader.getClassLoader();
+            for (String name : List.of("net.xiaoyu233.fml.network.FMLClientProtocol", "net.xiaoyu233.fml.network.LoginModCheck")) {
+                if (Class.forName(name, false, loader) != Class.forName(name, false, FishLoader.class.getClassLoader())) {
+                    throw new AssertionError("Duplicate handshake API " + name);
+                }
+            }
+            if (Class.forName("net.xiaoyu233.fml.reload.utils.LoginPayload", false, loader).getClassLoader() != loader) {
+                throw new AssertionError("Login payload bypassed Knot");
+            }
             var pending = List.copyOf(Mixins.getConfigs());
             FishLoader.registerModloaderMixin(loader);
             FishModLoader.registerModloaderMixin(loader);
@@ -133,8 +141,9 @@ public final class MixinProbe {
                     .map(row -> row.mixin() + " -> " + row.target() + (row.accessor() ? " (accessor)" : ""))
                     .toList(), discover(loader));
             var modules = expectedModules();
-            for (var id : List.of("fish-mite", "fish-resource", "fish-config-ui", "fish-video", "fish-terrain",
-                    "fish-skin", "fish-fixes", "fish-debug", "fish-performance", "fish-menu")) {
+            for (var id : List.of("fish-mite", "fish-handshake", "fish-id-extend", "fish-resource",
+                    "fish-config-ui", "fish-video", "fish-terrain", "fish-skin", "fish-fixes",
+                    "fish-debug", "fish-performance", "fish-menu")) {
                 verifyModule(id, modules.contains(id));
             }
             Integer cap = Integer.getInteger("probe.expectCap");

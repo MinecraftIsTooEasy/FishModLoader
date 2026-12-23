@@ -60,7 +60,8 @@ class MixinTest {
         var properties = new HashMap<String, Object>();
         properties.put("minecraft.path", GAME);
         properties.put("mixin.debug.countInjections", true);
-        var modules = new LinkedHashSet<>(List.of("fish-mite", "fish-fixes", "fish-debug", "fish-performance"));
+        var modules = new LinkedHashSet<>(List.of("fish-mite", "fish-handshake", "fish-id-extend",
+                "fish-fixes", "fish-debug", "fish-performance"));
         if (side.equals("client")) modules.addAll(List.of("fish-resource", "fish-config-ui", "fish-skin", "fish-menu"));
         modules.removeAll(List.of(disabled.split(",")));
         if (video) modules.add("fish-video");
@@ -81,8 +82,7 @@ class MixinTest {
         if (variant.equals("terrain") || variant.equals("server")) {
             var unpacked = report.resolveSibling(variant + "-unpacked.tsv");
             properties.put("probe.report", unpacked);
-            properties.put("fishloader.builtinResources", System.getProperty("probe.resources"));
-            run(dir.resolveSibling(variant + "-unpacked"), unpackedClasspath(side), properties, "smoke.MixinProbe", side);
+            runUnpacked(dir.resolveSibling(variant + "-unpacked"), side, properties, "smoke.MixinProbe", side);
             assertEquals(-1L, Files.mismatch(report, unpacked), "Packaged and unpacked Mixin results differ");
         }
     }

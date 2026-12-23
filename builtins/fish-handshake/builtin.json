@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "fish-handshake",
+  "kind": "mod",
+  "required": true,
+  "environment": "*",
+  "depends": {"fish-mite": "*"},
+  "mixins": ["fish.handshake.mixins.json"],
+  "entrypoints": {}
+}

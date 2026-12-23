@@ -16,7 +16,7 @@ import java.util.Set;
 /** Drive the real Options -> Video entry on the render thread in a disposable game directory. */
 public final class VideoProbe {
     private static final Set<Integer> seen = new HashSet<>();
-    private static int frames, worldFrames, sync, saved, mode;
+    private static int frames, sync, saved, mode;
     private static final boolean WORLD = Boolean.getBoolean("probe.videoWorld");
     private static long diagnosticStart;
     private static boolean bob;
@@ -89,7 +89,8 @@ public final class VideoProbe {
                 + " for MITE mode " + mc.gameSettings.limitFramerate + ", cap " + LoaderConfig.FPS_LIMIT.get());
         sync = 0;
         if (WORLD && frames == 6) {
-            if (mc.thePlayer == null || mc.theWorld == null || mc.currentScreen != null || ++worldFrames < 120) return;
+            // Rendering can run far ahead of player initialization on a copied world.
+            if (mc.thePlayer == null || mc.theWorld == null || mc.currentScreen != null || mc.thePlayer.ticksExisted < 60) return;
             parent = new GuiOptions(new GuiIngameMenu(), mc.gameSettings);
             mc.displayGuiScreen(parent);
         }
@@ -124,6 +125,7 @@ public final class VideoProbe {
                 mc.displayGuiScreen(parent);
             }
             case 2 -> {
+                if (mc.currentScreen != parent) throw new AssertionError("Options screen closed before entering video settings");
                 click(mc, 101);
                 page(mc, 210);
                 if (vulkan && (!button(mc.currentScreen, 210).displayString.contains("常规")

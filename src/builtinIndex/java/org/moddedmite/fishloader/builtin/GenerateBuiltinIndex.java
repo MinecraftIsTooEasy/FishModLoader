@@ -60,6 +60,16 @@ public final class GenerateBuiltinIndex {
                 case "fish-skin" -> matches(path, "reload/utils/SkinDownloadThread") ||
                         matches(path, "reload/utils/MojangAPI") ||
                         matches(path, "reload/transform/fix/skin/ThreadDownloadImageDataAccessor");
+                case "fish-handshake" -> matches(path, "network/FMLClientProtocol") ||
+                        matches(path, "network/LoginModCheck") ||
+                        matches(path, "reload/utils/LoginPayload");
+                case "fish-id-extend" -> matches(path, "reload/utils/MultiBlockChanges") ||
+                        matches(path, "reload/utils/IdUtil") ||
+                        matches(path, "reload/utils/id/IdAllocator") ||
+                        matches(path, "reload/utils/id/IdRangeAllocator") ||
+                        matches(path, "reload/utils/id/IdStorage") ||
+                        matches(path, "reload/utils/id/IdType") ||
+                        matches(path, "reload/utils/id/ModRange");
                 default -> false;
             };
         }

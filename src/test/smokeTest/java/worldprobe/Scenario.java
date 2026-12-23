@@ -64,6 +64,7 @@ public final class Scenario {
                 BlockIdProbe.verify(world);
                 baseX = (int)Math.floor(player.posX / 16) * 16;
                 baseZ = (int)Math.floor(player.posZ / 16) * 16;
+                if (BlockIdProbe.PERSIST) BlockIdProbe.place(world);
                 // A checkerboard straddles both X and Z chunk boundaries at 16.
                 for (int x = 8; x <= 23; x++) for (int z = 9; z <= 24; z++) {
                     world.setBlock(baseX + x, 149, baseZ + z, ((x + z) % 2 == 0 ? Block.stone : Block.planks).blockID);
@@ -103,6 +104,11 @@ public final class Scenario {
             }
             case 3 -> players.transferPlayerToDimension(player, -1);
             case 4 -> players.transferPlayerToDimension(player, 0);
+            case 5 -> {
+                // Read the original chunks after the integrated server has restarted, before any new writes.
+                BlockIdProbe.checkBoundary(player.worldObj, "server re-entry");
+                player.playerNetServerHandler.setPlayerLocation(baseX + 15.5, 150, baseZ + 15.5, 0, 0);
+            }
             default -> throw new AssertionError("Unknown step " + step);
         }
         System.out.println("Server step " + step + " dimension " + player.dimension);
