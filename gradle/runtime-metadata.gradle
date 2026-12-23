@@ -56,6 +56,7 @@ def generate = tasks.register('generateFishLoaderRuntimeMetadata') {
                 loaderVersion: loaderVersion,
                 javaVersion: javaVersion,
                 game: [version: release.toString(), minecraft: installer.group(1), release: release],
+                // R196 and R195 share one codebase. 195 is supported by default.
                 compatibleGames: [[version: '195', minecraft: '1.6.4', release: 195]],
                 mappings: [path: 'mappings.tiny', namespace: 'mcp'],
                 accessWidener: 'fishmodloader.accesswidener',
@@ -139,6 +140,7 @@ def verify = tasks.register('checkFishLoaderRuntimeMetadata') {
             def data = jar.getInputStream(entry).withCloseable { new JsonSlurper().parse(it, 'UTF-8') }
             assert data.schemaVersion == 1 && data.loaderVersion == loaderVersion && data.javaVersion == 25
             assert data.game == [version: '196', minecraft: '1.6.4', release: 196]
+            assert data.compatibleGames == [[version: '195', minecraft: '1.6.4', release: 195]]
             assert data.capabilities == [namedDevelopment: true, intermediaryAccessWidener: true, headlessServer: true]
             assert data.graphics == [backend: 'lwjgl3', windowSystem: 'sdl3']
             assert data.mixin == [group: 'org.spongepowered', version: mixinVersion.get()]

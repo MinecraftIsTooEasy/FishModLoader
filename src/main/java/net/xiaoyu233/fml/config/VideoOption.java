@@ -11,7 +11,7 @@ import java.util.Set;
 
 import static net.xiaoyu233.fml.config.LoaderConfig.VIDEO;
 
-/** R196 client settings read before the transformer and LWJGL select their backends. */
+/** Client settings read before the transformer and LWJGL select their backends. */
 public enum VideoOption {
     VULKAN("preferVulkan", "fish.renderer", true),
     BATCH("terrainBatch", "fish.vulkan.terrainBatch", false),

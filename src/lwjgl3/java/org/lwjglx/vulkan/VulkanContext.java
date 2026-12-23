@@ -29,9 +29,8 @@ final class VulkanContext implements AutoCloseable {
     private boolean loaded;
     boolean metalObjects, supportsMetal, supportsBatch;
     int maxBatch, vertexAlignment;
-    static final boolean BATCH = org.lwjglx.graphics.RendererMode.isR196() && Boolean.getBoolean("fish.vulkan.terrainBatch");
-    static final boolean MAC = org.lwjglx.graphics.RendererMode.isR196()
-            && org.lwjgl.system.Platform.get() == org.lwjgl.system.Platform.MACOSX;
+    static final boolean BATCH = Boolean.getBoolean("fish.vulkan.terrainBatch");
+    static final boolean MAC = org.lwjgl.system.Platform.get() == org.lwjgl.system.Platform.MACOSX;
     static final boolean LAYER = MAC && Boolean.getBoolean("fish.vulkan.macPresenter");
     static final boolean COPY = MAC && Boolean.getBoolean("fish.vulkan.offscreen");
     private VkInstance instance;

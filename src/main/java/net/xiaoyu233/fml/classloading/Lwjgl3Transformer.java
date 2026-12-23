@@ -34,15 +34,7 @@ public final class Lwjgl3Transformer {
         static final String MODE = System.getProperty("fish.renderer", "opengl").strip();
 
         public static void initialize(ClassLoader client) throws ClassNotFoundException {
-            var mode = Class.forName("org.lwjglx.graphics.RendererMode", true, client);
-            if (Boolean.getBoolean("fish.vulkan.macPresenter") || Boolean.getBoolean("fish.vulkan.offscreen")
-                    || Boolean.getBoolean("fish.vulkan.terrainBatch")) {
-                try {
-                    mode.getMethod("configureRelease", int.class).invoke(null, net.xiaoyu233.fml.util.MITEReleaseAccess.miteRelease);
-                } catch (ReflectiveOperationException e) {
-                    throw new IllegalStateException("Incompatible LWJGL client bridge", e);
-                }
-            }
+            Class.forName("org.lwjglx.graphics.RendererMode", true, client);
         }
     }
 

@@ -7,7 +7,7 @@ import org.lwjgl.sdl.SDL_Event;
 import static org.lwjgl.sdl.SDLEvents.*;
 import static org.lwjgl.sdl.SDLScancode.*;
 
-/** Drive the real R196 screenshot listener after the first menu frames. */
+/** Drive the game's screenshot listener after the first menu frames. */
 public final class MenuProbe {
     // Load through Knot so events reach the same SDL instance as the game window.
     public static class Keys {
@@ -40,7 +40,7 @@ public final class MenuProbe {
     public static void main(String[] args) throws Exception {
         boolean fresh = Boolean.getBoolean("probe.defaultRenderer");
         if (fresh && (System.getProperty("fish.renderer") != null || Files.exists(Path.of("config/fish-video.json"))))
-            throw new AssertionError("Expected clean R196 startup");
+            throw new AssertionError("Expected clean client startup");
         var main = Thread.currentThread();
         Thread.ofPlatform().daemon().start(() -> {
             try {
@@ -54,6 +54,9 @@ public final class MenuProbe {
                     if (fresh && (!"auto".equals(System.getProperty("fish.renderer"))
                             || (display.getMethod("fallbackReason").invoke(null) != null) == Boolean.getBoolean("probe.expectVulkan")))
                         throw new AssertionError("Default Auto selection or fallback failed");
+                    if (fresh && (Boolean.getBoolean("fish.vulkan.terrainBudget") || Boolean.getBoolean("fish.vulkan.terrainBatch")
+                            || Boolean.getBoolean("fish.vulkan.macPresenter") || Boolean.getBoolean("fish.vulkan.offscreen")))
+                        throw new AssertionError("Optional Vulkan features must be off by default");
                     var mc = Class.forName("net.minecraft.Minecraft", false, loader);
                     var client = mc.getMethod("getMinecraft").invoke(null);
                     var screen = mc.getField("currentScreen").get(client);

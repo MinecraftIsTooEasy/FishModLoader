@@ -520,8 +520,8 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
     def stress = world && !terrain && providers.gradleProperty('stressWorld').isPresent()
     def mode = world ? 'world' : 'menu'
     def folder = layout.buildDirectory.dir("${mode}/${taskName}").get().asFile
-    def game = world ? providers.gradleProperty('worldGameJar').map { file(it) }.getOrElse(namedGame) : namedGame
-    def pack = world ? providers.gradleProperty('worldPackDir').map { file(it) }.getOrElse(packDir) : packDir
+    def game = providers.gradleProperty('worldGameJar').map { file(it) }.getOrElse(namedGame)
+    def pack = providers.gradleProperty('worldPackDir').map { file(it) }.getOrElse(packDir)
     def save = providers.gradleProperty('worldFixture').map { file(it) }
     tasks.register(taskName, JavaExec) {
         group = 'verification'
@@ -536,7 +536,7 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
         jvmArgs '--enable-native-access=ALL-UNNAMED'
         if (platform == 'macos') jvmArgs '-XstartOnFirstThread', '-Djava.awt.headless=true'
         if (auto && !world) {
-            // Exercise fresh R196 startup without a launcher override or saved renderer.
+            // Exercise fresh startup without a launcher override or saved renderer.
             systemProperty 'probe.defaultRenderer', 'true'
             doFirst { project.delete(new File(folder, 'config/fish-video.json')) }
         } else if (!video) systemProperty 'fish.renderer', auto ? 'auto' : vulkan ? 'vulkan' : 'opengl'

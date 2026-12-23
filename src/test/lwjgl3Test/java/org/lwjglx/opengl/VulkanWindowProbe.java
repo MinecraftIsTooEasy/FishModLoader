@@ -12,7 +12,6 @@ import java.nio.file.Path;
 /** Standalone SDL window. No game classes, GL context or legacy rendering calls. */
 public final class VulkanWindowProbe {
     public static void main(String[] args) throws Exception {
-        RendererMode.configureRelease(196);
         Display.setDisplayMode(new DisplayMode(640, 400));
         Display.setTitle("FishLoader · Vulkan 1.4");
         Display.setResizable(true);

@@ -16,7 +16,6 @@ import net.xiaoyu233.fml.mapping.RuntimeNamespace;
 import net.xiaoyu233.fml.util.MITEReleaseReader;
 import net.xiaoyu233.fml.config.LoaderConfig;
 import net.xiaoyu233.fml.config.VideoOption;
-import net.xiaoyu233.fml.util.MITEReleaseAccess;
 import net.xiaoyu233.fml.util.EnumExtends;
 import net.xiaoyu233.fml.util.LogProxy;
 import org.spongepowered.asm.launch.MixinBootstrap;
@@ -56,8 +55,7 @@ public class Launch {
       ClassLoader gameLoader = knotInterface.getClassLoader();
       Thread.currentThread().setContextClassLoader(gameLoader);
       if (!server) {
-         if (MITEReleaseAccess.miteRelease == 196) VideoOption.initialize();
-         else LoaderConfig.useLegacyFrameLimit();
+         VideoOption.initialize();
          Lwjgl3Transformer.Selection.initialize(gameLoader);
       }
       FishLoader.setup(mappedJar);

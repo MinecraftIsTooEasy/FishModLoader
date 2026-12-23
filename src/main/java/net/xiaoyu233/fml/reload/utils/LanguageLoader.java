@@ -9,7 +9,6 @@ import net.minecraft.ResourceLocation;
 import net.minecraft.ResourceManager;
 import net.minecraft.ResourcePack;
 import net.xiaoyu233.fml.FishLoader;
-import net.xiaoyu233.fml.util.MITEReleaseAccess;
 
 import java.io.BufferedReader;
 import java.io.FileNotFoundException;
@@ -42,10 +41,10 @@ public final class LanguageLoader {
         String enhanced = null;
         for (String language : languages) {
             // MITE.lang loads last and ships an English-only name for this additional mode.
-            if ("MITE".equals(language) && languages.contains("zh_CN") && MITEReleaseAccess.miteRelease == 196)
+            if ("MITE".equals(language) && languages.contains("zh_CN"))
                 enhanced = translations.get("performance.enhanced");
-            // Some R196 installations omit the legacy language assets. Keep pack and mod overrides.
-            if ("zh_CN".equals(language) && MITEReleaseAccess.miteRelease == 196) {
+            // Some installations omit the legacy language assets. Keep pack and mod overrides.
+            if ("zh_CN".equals(language)) {
                 var file = new ResourceLocation("fishloader", "video/zh_CN.lang", false);
                 try (var input = LanguageLoader.class.getResourceAsStream("/net/xiaoyu233/fml/video/zh_CN.lang")) {
                     if (input != null) read(input, file, translations);

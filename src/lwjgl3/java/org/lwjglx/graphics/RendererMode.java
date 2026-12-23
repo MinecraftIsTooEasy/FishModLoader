@@ -10,11 +10,6 @@ public enum RendererMode {
 
     private static final String REQUEST = System.getProperty("fish.renderer", "opengl");
 
-    private static boolean r196;
-
-    public static void configureRelease(int release) { r196 = release == 196; }
-    public static boolean isR196() { return r196; }
-
     public static RendererMode requested() {
         return parse(REQUEST);
     }

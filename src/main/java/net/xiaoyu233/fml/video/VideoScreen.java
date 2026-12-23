@@ -266,7 +266,7 @@ public final class VideoScreen extends GuiVideoSettings {
     private void drawControl(Control control, int mouseX, int mouseY) {
         GuiButton button = control.button;
         if (!button.drawButton) return;
-        // R196 locks its only slider. Leave live sliders to the native drag implementation.
+        // MITE locks its only slider. Leave live sliders to the native drag implementation.
         if (button instanceof GuiSlider && button.enabled) {
             button.drawButton(mc, mouseX, mouseY);
             return;

@@ -42,11 +42,6 @@ public final class LoaderConfig {
         INSTANCE.category("Debug.DumpClass").withComment("类导出").addEntry(DumpStage.makeExportCategory());
     }
 
-    /** Older clients still use the original configuration editor and storage location. */
-    public static void useLegacyFrameLimit() {
-        INSTANCE.category("Client").withComment("客户端").addEntry(FPS_LIMIT.entry.withComment("FPS最大值"));
-    }
-
     @Deprecated(since = "4.0.0")
     public static ConfigRegistry legacyRegistry() { return INSTANCE.registry(); }
 }
