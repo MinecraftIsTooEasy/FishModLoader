@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "fish-fixes",
+  "kind": "mod",
+  "required": false,
+  "environment": "*",
+  "depends": {"fish-mite": "*"},
+  "mixins": ["fish.fixes.mixins.json"],
+  "entrypoints": {}
+}

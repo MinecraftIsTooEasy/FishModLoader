@@ -1,0 +1,35 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "org.moddedmite.fishloader.builtin.fixes.game.mixin",
+  "mixins": [
+    "MinecraftServerTrans",
+    "EnchantmentPiercingTranslationFix",
+    "FixAnvilStackCrash",
+    "FixBoundingBoxCheck",
+    "FixCurse",
+    "FixFallingSand",
+    "FixMinecart",
+    "FixServerCrash",
+    "FixTNT",
+    "FixVoid",
+    "ItemReachTranslationFix",
+    "RedstoneTorchFix",
+    "WeaponDamageTranslationFix",
+    "EntityMinecartChestTrans",
+    "EntityMinecartContainerMixin",
+    "ItemMixin",
+    "RecipeHelperMixin"
+  ],
+  "client": [
+    "ChatFix",
+    "FixCrash2",
+    "FixRender",
+    "ContainerCreativeMixin",
+    "GuiCreativeMixin",
+    "SlotCreativeInvMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

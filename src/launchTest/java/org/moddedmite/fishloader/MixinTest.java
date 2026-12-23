@@ -30,6 +30,11 @@ class MixinTest {
         verify("terrain", "client", "auto", true, "", true, true);
     }
 
+    @Test
+    void minimalServer() throws Exception {
+        verify("minimalServer", "server", "auto", false, "fish-fixes,fish-debug,fish-performance", false, false);
+    }
+
     @ParameterizedTest
     @CsvSource({
             "opengl, opengl, '', true, false",
@@ -38,6 +43,10 @@ class MixinTest {
             "noTerrain, vulkan, fish-terrain, true, false",
             "noConfig, auto, fish-config-ui, true, true",
             "noSkin, auto, fish-skin, true, true",
+            "noMenu, auto, fish-menu, true, true",
+            "noPerformance, auto, fish-performance, true, true",
+            "noFixes, auto, fish-fixes, true, true",
+            "noDebug, auto, fish-debug, true, true",
             "classic, auto, 'fish-video,fish-terrain', false, false"
     })
     void clientModules(String variant, String renderer, String disabled, boolean video, boolean terrain) throws Exception {
@@ -51,8 +60,8 @@ class MixinTest {
         var properties = new HashMap<String, Object>();
         properties.put("minecraft.path", GAME);
         properties.put("mixin.debug.countInjections", true);
-        var modules = new LinkedHashSet<>(List.of("fish-mite"));
-        if (side.equals("client")) modules.addAll(List.of("fish-resource", "fish-config-ui", "fish-skin"));
+        var modules = new LinkedHashSet<>(List.of("fish-mite", "fish-fixes", "fish-debug", "fish-performance"));
+        if (side.equals("client")) modules.addAll(List.of("fish-resource", "fish-config-ui", "fish-skin", "fish-menu"));
         modules.removeAll(List.of(disabled.split(",")));
         if (video) modules.add("fish-video");
         if (terrain) modules.add("fish-terrain");

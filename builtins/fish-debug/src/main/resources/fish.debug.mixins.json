@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "org.moddedmite.fishloader.builtin.debug.game.mixin",
+  "mixins": [
+    "MinecraftTrans",
+    "DebugAttackTrans",
+    "LogTransform"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

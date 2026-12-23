@@ -59,6 +59,11 @@ priority with both the packaged loader and separate class and resource directori
 The client-only `fish-skin` module replaces the game’s skin download thread.
 Use `-Dfabric.debug.disableModIds=fish-skin` to keep the original game behavior.
 
+The optional `fish-menu` module displays the loader version on the client.
+`fish-performance` owns menu texture reuse, FPS control and the matching chunk hash functions.
+`fish-fixes` groups gameplay and interface fixes. `fish-debug` handles game logging,
+development mode and attack diagnostics. Disable any of these by ID for troubleshooting.
+
 ## Client renderer
 
 Two built-in client mods can be disabled independently with the game JVM option

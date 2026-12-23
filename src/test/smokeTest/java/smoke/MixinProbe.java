@@ -133,7 +133,8 @@ public final class MixinProbe {
                     .map(row -> row.mixin() + " -> " + row.target() + (row.accessor() ? " (accessor)" : ""))
                     .toList(), discover(loader));
             var modules = expectedModules();
-            for (var id : List.of("fish-mite", "fish-resource", "fish-config-ui", "fish-video", "fish-terrain", "fish-skin")) {
+            for (var id : List.of("fish-mite", "fish-resource", "fish-config-ui", "fish-video", "fish-terrain",
+                    "fish-skin", "fish-fixes", "fish-debug", "fish-performance", "fish-menu")) {
                 verifyModule(id, modules.contains(id));
             }
             Integer cap = Integer.getInteger("probe.expectCap");
