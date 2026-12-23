@@ -2,6 +2,8 @@
 
 P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用的 `fish-legacy`。P2 已接入可执行内置 Mod 的运行时和测试装配。P3 已拆出 `fish-video` 和 `fish-terrain`。P4 已拆出游戏入口、资源与配置界面，并移除 Loader 自身的 Mixin 包扫描。P5 已迁移皮肤、修复、优化、菜单、调试、握手和 ID 存储。P6 已将核心编译移入 `:loader`，由 `fish-mite` 持有旧 Accessor 和枚举扩展。
 
+下一阶段的 [P7 配置归属设计](p7-builtin-config.md) 仍在规划中，范围限于内置业务配置、视频启动设置和旧字段兼容。
+
 ## 1. 要解决的问题
 
 玩家继续安装同一套 FishLoader。开发者增加一项游戏功能时，应该只需提交该模块的源码、声明和测试，无需修改 `Launch`、`FishLoader` 或 `MixinBootstrapper`。关闭一个可选模块后，它的入口、Mixin 和资源都不应生效。移除一个模块的源码后，核心仍应能独立编译。
