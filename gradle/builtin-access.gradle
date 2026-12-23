@@ -1,0 +1,104 @@
+// Only public API trees are shared. Select from the owning project, even for split packages.
+def shared = tasks.register('prepareBuiltinApi', Sync) {
+    into layout.buildDirectory.dir('builtin-api')
+    from(project(':loader-api').sourceSets.main.output.classesDirs) {
+        include 'net/fabricmc/api/**', 'net/fabricmc/loader/api/**',
+                'org/moddedmite/fishloader/api/Loader.class', 'net/xiaoyu233/fml/LifecyclePhase.class'
+        exclude '**/internal/**'
+    }
+    from(project(':config').sourceSets.main.output.classesDirs) {
+        include 'net/xiaoyu233/fml/util/FieldReference.class'
+        ['Codec', 'Config', 'Config$ReadResult', 'ConfigCategory', 'ConfigEntry', 'ConfigLoadResult',
+         'ConfigRegistry', 'ConfigRoot', 'ConfigValue', 'ModConfig', 'RangedConfigEntry', 'ValueCodec'].each {
+            include "net/xiaoyu233/fml/config/${it}.class"
+        }
+    }
+    from(project(':loader').sourceSets.main.output.classesDirs) {
+        def mixin = 'org/spongepowered/asm/mixin/'
+        ['Final', 'Intrinsic', 'Mixin', 'Overwrite', 'Shadow', 'Unique', 'Mutable', 'Pseudo',
+         'gen/Accessor', 'gen/Invoker', 'injection/At', 'injection/Constant', 'injection/Desc',
+         'injection/Inject', 'injection/ModifyArg', 'injection/ModifyArgs', 'injection/ModifyConstant',
+         'injection/ModifyVariable', 'injection/Redirect', 'injection/Slice', 'injection/callback/CallbackInfo',
+         'injection/callback/CallbackInfoReturnable', 'injection/callback/Cancellable',
+         'injection/callback/CancellationException', 'injection/callback/LocalCapture'].each { name ->
+            include mixin + name + '.class', mixin + name + '$*.class'
+        }
+    }
+}
+sourceSets { builtinChecker }
+def checker = tasks.register('builtinCheckerJar', Jar) {
+    archiveClassifier = 'builtin-checker'
+    destinationDirectory = layout.buildDirectory.dir('builtin-tools')
+    from sourceSets.builtinChecker.output
+}
+
+// Loader exceptions and their removal conditions are tracked in docs/p11-builtin-boundaries.md.
+// Each grant names an exact consumer, declaring class and member (erased parameter types).
+def fml = 'net.xiaoyu233.fml.'
+def loader = fml + 'FishLoader'
+def settings = 'org.moddedmite.fishloader.builtin.BuiltinSettings'
+def video = 'org.moddedmite.fishloader.config.VideoSettings'
+def grants = [:].withDefault { [] }
+def allow = { String id, String owner, String... members ->
+    members.each { member -> grants[id] << (owner + '#' + member) }
+}
+
+['fish-config-ui', 'fish-debug', 'fish-id-extend', 'fish-resource', 'fish-video'].each {
+    allow it, loader, 'LOGGER'
+}
+['fish-fixes', 'fish-handshake', 'fish-debug'].each {
+    allow it, settings, 'flag(java.lang.String,java.lang.String)'
+}
+['fish-fixes', 'fish-skin'].each { allow it, fml + 'util.ReflectHelper', 'dyCast(java.lang.Object)' }
+['fish-video', 'fish-terrain', 'fish-performance'].each { allow it, video, 'FPS_LIMIT' }
+
+allow 'fish-config-ui', loader, 'getAllConfigRegistries()', 'reloadAllConfigs()'
+allow 'fish-debug', loader, 'isDevelopmentEnvironment()'
+allow 'fish-debug', fml + 'config.LoaderConfig', 'DEBUG'
+allow 'fish-debug', fml + 'util.LogProxy', 'logger'
+allow 'fish-id-extend', loader, 'CONFIG_DIR'
+allow 'fish-id-extend', fml + 'util.Constants', 'FML_SAVE_VERSION'
+allow 'fish-id-extend', fml + 'util.RangedIncrementNumber', 'create(int,int)', 'getNext()'
+allow 'fish-menu', fml + 'util.Constants', 'VERSION'
+allow 'fish-mite', loader, 'getRuntimeNamespace()', 'getMappingResolver()'
+allow 'fish-mite', fml + 'mapping.RuntimeNamespace', 'NAMED'
+allow 'fish-mite', fml + 'relaunch.ModEntrypoints', 'initializeClient()', 'initializeServer()'
+allow 'fish-mite', 'com.chocohead.mm.api.ClassTinkerers',
+        'enumBuilder(java.lang.String)', 'enumBuilder(java.lang.String,java.lang.Class[])', 'enumBuilder(java.lang.String,java.lang.Object[])'
+allow 'fish-mite', 'com.chocohead.mm.api.EnumAdder', 'build()'
+allow 'fish-resource', loader, 'invokeEntrypoints(java.lang.String,java.lang.Class,java.util.function.Consumer)'
+allow 'fish-resource', fml + 'ModResourceManager', 'getNamespaces()', 'resourceSources()',
+        'assetDirectory(net.fabricmc.loader.api.ModContainer)'
+allow 'fish-resource', fml + 'relaunch.StartupProfiler', 'active()', 'resourceQuery(long)'
+allow 'fish-skin', fml + 'relaunch.Launch', 'knotLoader'
+allow 'fish-skin', fml + 'classloading.KnotClassLoaderInterface', 'getClassLoader()'
+allow 'fish-video', fml + 'config.VideoOption', 'VULKAN', 'BATCH', 'BUDGET', 'METAL',
+        'values()', 'saved()', 'defaults()', 'locked()', 'requested()', 'forcedVulkan()', 'save(java.util.Set,int)'
+
+allow 'fish-handshake', loader, 'getModsMapForLoginCheck()', 'getModsJson()'
+allow 'fish-handshake', fml + 'util.Constants', 'MOD_ID', 'LEGACY_MOD_ID', 'LOGIN_SIGNATURE'
+allow 'fish-handshake', fml + 'util.RemoteModInfo', '<init>(net.fabricmc.loader.impl.metadata.LoaderModMetadata)',
+        'readFromJson(com.google.gson.JsonArray)', 'getModid()', 'getModVer()', 'canBeUsedAt(net.fabricmc.api.EnvType)'
+allow 'fish-handshake', 'net.fabricmc.loader.impl.ModContainerImpl', 'getMetadata()'
+// Required only for resolving the legacy container hierarchy and constructor descriptor.
+allow 'fish-handshake', 'net.fabricmc.loader.ModContainer', '-'
+allow 'fish-handshake', 'net.fabricmc.loader.impl.metadata.LoaderModMetadata', '-'
+allow 'fish-handshake', 'net.fabricmc.loader.metadata.LoaderModMetadata', '-'
+
+ext.configureBuiltinAccess = { Project mod, boolean fixture ->
+    def inputs = mod.fishBuiltin
+    inputs.compileLibraries.from(shared, configurations.shaded, configurations.gameCompile, sourceSets.lwjgl3.output.classesDirs)
+    inputs.internalClasses.from(loaderCoreClasses)
+    inputs.checker.from(checker)
+    if (fixture && mod.name == 'fish-probe') {
+        allow mod.name, fml + 'relaunch.Launch', 'knotLoader', 'blackboard'
+        allow mod.name, fml + 'classloading.KnotClassLoaderInterface', 'getClassLoader()'
+    }
+    // The public VersionParsingException still extends this deprecated type.
+    inputs.grants.set(grants[mod.name] + ['net.fabricmc.loader.util.version.VersionParsingException#-'])
+    // Module build scripts may add test dependencies, but cannot expand the production policy.
+    inputs.grants.disallowChanges()
+    inputs.compileLibraries.disallowChanges()
+    inputs.internalClasses.disallowChanges()
+    inputs.checker.disallowChanges()
+}

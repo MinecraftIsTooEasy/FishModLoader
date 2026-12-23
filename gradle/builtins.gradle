@@ -9,18 +9,39 @@ def runtimeProjects = modules.collect { project(":builtins:$it") }.findAll { it.
 def fixtures = testModules.collect { project(":builtinTests:$it") }
 def implementations = (runtimeProjects + fixtures).collectEntries { [(it.name): it] }
 if (modules.intersect(testModules)) throw new GradleException('Test builtin IDs must be distinct from shipped modules')
-def moduleCompile = files(loaderCoreClasses, sourceSets.main.compileClasspath, configurations.gameCompile,
-        sourceSets.lwjgl3.output.classesDirs)
+apply from: 'gradle/builtin-access.gradle'
 implementations.values().each { mod ->
     mod.pluginManager.apply('org.moddedmite.fishloader.builtin')
     mod.fishBuiltin.modulesDirectory.set(layout.buildDirectory.dir('modules'))
-    mod.fishBuiltin.compileLibraries.from(moduleCompile)
+    configureBuiltinAccess(mod, fixtures.contains(mod))
     if (mod.file('src/test/java').isDirectory()) {
         mod.fishBuiltin.testLibraries.from(loaderCoreClasses)
         configureModuleTests(mod)
     }
 }
 ext.builtinSources = runtimeProjects.collect { it.sourceSets.main.java }
+
+// Exercise the actual plugin and policy in tiny offline builds, without modifying module sources.
+def logic = gradle.includedBuild('build-logic')
+sourceSets.builtinPluginTest.java.srcDirs = ['tests/boundaries/java']
+dependencies {
+    builtinPluginTestImplementation gradleTestKit()
+    builtinPluginTestRuntimeOnly files(new File(logic.projectDir, 'build/pluginUnderTestMetadata'))
+            .builtBy(logic.task(':pluginUnderTestMetadata'))
+}
+def pluginTests = tasks.named('builtinPluginTest', Test) {
+    def shared = files(tasks.named('prepareBuiltinApi'))
+    def checker = files(tasks.named('builtinCheckerJar'))
+    inputs.files(shared, checker, loaderCoreClasses)
+    inputs.dir(new File(logic.projectDir, 'src/main'))
+    systemProperty 'builtin.shared', shared.asPath
+    systemProperty 'builtin.checker', checker.asPath
+    systemProperty 'builtin.internal', loaderCoreClasses.asPath
+    implementations.each { id, mod ->
+        systemProperty "builtin.grants.$id", mod.fishBuiltin.grants.get().join(' ')
+    }
+}
+
 def builtinOutputs = files(runtimeProjects.collect { it.sourceSets.main.output })
 sourceSets.smokeTest.compileClasspath += builtinOutputs
 probeLoaderClasses.from(loaderClasses, runtimeProjects.collect { it.sourceSets.main.output.classesDirs })
@@ -156,6 +177,13 @@ def stage = tasks.register('stageBuiltinTestDeclarations', Sync) {
     into(staged)
 }
 def testIndex = generateIndex('generateBuiltinTestIndex', (modules + testModules).sort(), staged.get().asFile, stage)
+def boundaries = tasks.register('checkBuiltinBoundaries') {
+    group = 'verification'
+    description = 'Compile both builtin catalogs with restricted APIs and run the plugin boundary tests.'
+    dependsOn index, testIndex, pluginTests
+}
+tasks.named('check') { dependsOn boundaries }
+
 def bundle = tasks.named('shadowJar', Jar).flatMap { it.archiveFile }
 def testJar = tasks.register('builtinTestJar', Jar) {
     destinationDirectory = layout.buildDirectory.dir('builtinTests')

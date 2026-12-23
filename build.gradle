@@ -125,6 +125,7 @@ testing {
         withType(JvmTestSuite).configureEach { useJUnitJupiter(libs.versions.junit.get()) }
         integrationTest(JvmTestSuite)
         launchTest(JvmTestSuite)
+        builtinPluginTest(JvmTestSuite)
     }
 }
 
@@ -133,6 +134,7 @@ ext.lockedConfigurations = ['miteInstaller', 'miteMappings', 'miteTools', 'shade
                             'runtimeClasspath', 'launchLibs', 'legacyRuntime',
                             'testCompileClasspath', 'testRuntimeClasspath', 'apiProbeCompileClasspath',
                             'integrationTestCompileClasspath', 'integrationTestRuntimeClasspath',
+                            'builtinPluginTestCompileClasspath', 'builtinPluginTestRuntimeClasspath',
                             'launchTestCompileClasspath', 'launchTestRuntimeClasspath',
                             'lwjgl3CompileClasspath', 'lwjgl3RuntimeClasspath', 'lwjgl3Natives',
                             'vulkanLibraries', 'vulkanNatives', 'shaderCompilerCompileClasspath',

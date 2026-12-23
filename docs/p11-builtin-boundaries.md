@@ -1,6 +1,6 @@
 # P11 内置模块编译边界
 
-P11a 已抽出编译和测试约定，保留 P10d（`9a1178e`）的类路径。P11b 至 P11d 计划在编译单个模块时检查越界依赖，并让正式装配和测试装配执行同样的检查。玩家安装方式、发布坐标、旧 Mod 二进制接口和启停规则保持原样。
+P11a 已抽出编译和测试约定。P11b 已限制正式模块与测试模块的生产源码对 Loader 的静态访问。P11c、P11d 的跨模块 API 导出、装配期字节码检查和握手清理仍在规划中。玩家安装方式、发布坐标、旧 Mod 二进制接口和启停规则保持原样。
 
 ## P11a 使用方式
 
@@ -16,11 +16,22 @@ bash gradlew :builtins:fish-legacy:tasks --all
 bash gradlew build checkLaunchClasspath checkReproducibility
 ```
 
-## 现状
+## P11b 编译检查
 
-[builtins.gradle](../gradle/builtins.gradle) 给 12 个内置 Mod 和测试模块 `fish-probe` 提供相同的 `compileOnly`。它们能访问 `loaderCoreClasses`、根工程编译依赖、游戏和 LWJGL3 桥。旧门面工程 `:loader-compat` 和其他内置 Mod 的实现目前都不在这条类路径上。独立的 `fish-legacy` 通过 `discovery.json` 提供发现规则，没有 Java 编译任务。
+修改内置模块时可直接运行 `bash gradlew :builtins:fish-menu:compileJava`。运行 `bash gradlew checkBuiltinBoundaries` 可编译两套索引并执行 [TestKit 回归](../tests/boundaries/java/org/moddedmite/fishloader/gradle/BuiltinPluginTest.java)。根工程 `check` 已包含该任务。
 
-九个模块声明依赖 `fish-mite`。对 P10d 的 13 份 main 编译输出执行 `jdeps -verbose:class -filter:none`，并按实际产出目录核对引用，未发现内置模块之间的直接字节码引用。现有依赖用于保证启用和排序。例如 `fish-menu` 需要游戏入口，但没有理由访问 `fish-mite` 的 Accessor。主要缺口在于任何模块今天都能导入 `Launch`、`ModRegistry` 和 Fabric 实现类。
+- [共享接口与授权清单](../gradle/builtin-access.gradle) 从各自的生产工程筛选 API、配置类型和 Mixin 注解及回调，放入 `build/builtin-api`。游戏、LWJGL3 桥和第三方编译库单独提供。模块的单元测试继续使用 P10 的独立测试类路径。
+- `prepareBuiltinInternals` 将清单中该模块需要的类同步到 `build/modules/<id>/internal-api`。删掉授权后重新编译会移除旧文件。未提供的类型由 javac 报错。插件还会拒绝额外的生产编译依赖。
+- [FishAccess](../src/builtinChecker/java/org/moddedmite/fishloader/checker/BuiltinAccess.java) 在 javac 类型分析后按声明类、成员名和擦除后的参数类型检查引用。例如 `fish-menu` 可读取 `Constants.VERSION`，读取 `Constants.LOGIN_SIGNATURE` 会报出模块、字段和源码位置。检查器只放在编译器的插件搜索路径。
+- `#-` 标记仅用于解析类型签名的类。例如公开的 `net.fabricmc.loader.api.VersionParsingException` 继承了旧异常类。编译器可解析该父类，模块源码不能直接使用它。测试探针的黑板访问只在测试项目登记。
+
+新增内部访问前先检查已有公共 API。如果确需临时授权，登记消费者、完整类名、精确成员和下表中的撤销条件，并增加反例。不要把根工程编译类路径或完整 Loader Jar 加回模块。
+
+## P11a 时的依赖盘点
+
+[builtins.gradle](../gradle/builtins.gradle) 原先给 12 个内置 Mod 和测试模块 `fish-probe` 提供相同的 `compileOnly`。它们能访问 `loaderCoreClasses`、根工程编译依赖、游戏和 LWJGL3 桥。旧门面工程 `:loader-compat` 和其他内置 Mod 的实现都不在这条类路径上。独立的 `fish-legacy` 通过 `discovery.json` 提供发现规则，没有 Java 编译任务。
+
+九个模块声明依赖 `fish-mite`。对 P10d 的 13 份 main 编译输出执行 `jdeps -verbose:class -filter:none`，并按实际产出目录核对引用，未发现内置模块之间的直接字节码引用。现有依赖用于保证启用和排序。例如 `fish-menu` 需要游戏入口，但没有理由访问 `fish-mite` 的 Accessor。
 
 ## 约定插件负责什么
 

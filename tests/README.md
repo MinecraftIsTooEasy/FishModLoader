@@ -5,6 +5,7 @@
 | 目录 | 用途 | 常用 Gradle 入口 |
 | --- | --- | --- |
 | fixtures | 只依赖 JDK 的共享构造工具，通过 `testFixtures(project(":test-fixtures"))` 引用 | 由使用方编译 |
+| boundaries | 在离线 Gradle TestKit 工程检查模块可见性、成员授权和增量编译 | `builtinPluginTest`、`checkBuiltinBoundaries` |
 | integration | JUnit 直接加载发行 Jar，按测试类隔离进程 | `integrationTest`、`smokeDiscovery`、`smokeStorage` |
 | launch | JUnit 控制游戏子进程和检查输出 | `launchTest`、`checkMixins` |
 | probes | 在游戏 JVM 中运行的探针及 Mixin 基准 | `smokeClient`、`smokeServer` |
