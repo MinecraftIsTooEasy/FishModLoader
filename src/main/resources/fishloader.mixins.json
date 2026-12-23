@@ -39,8 +39,6 @@
     "fix.fix_nbt.WorldInfoSharedMixin",
     "fix.fix_recipe.ItemMixin",
     "fix.fix_recipe.RecipeHelperMixin",
-    "fix.skin.SkinFixTransform",
-    "fix.skin.ThreadDownloadImageDataAccessor",
     "id_extend.BipedRendererMixin",
     "id_extend.BlockFireMixin",
     "id_extend.BlockMixin",

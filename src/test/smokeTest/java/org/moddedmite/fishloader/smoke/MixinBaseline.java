@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeSet;
 
 /** Recorded from the packaged loader before extracting any built-ins. */
@@ -29,15 +30,17 @@ public record MixinBaseline(String scope, String mixin, String target, boolean a
         return List.copyOf(rows);
     }
 
-    public boolean active(String side, boolean video, boolean terrain, boolean configUi) {
+    public boolean active(String side, Set<String> modules) {
         return switch (scope) {
             case "common" -> true;
-            case "client", "resource" -> side.equals("client");
-            case "server" -> side.equals("server");
-            case "config-ui" -> side.equals("client") && configUi;
-            case "video" -> side.equals("client") && video;
-            case "terrain" -> side.equals("client") && terrain;
-            default -> throw new AssertionError("Unknown Mixin scope " + scope);
+            case "client", "server" -> side.equals(scope);
+            default -> {
+                if (!scope.startsWith("fish-")) throw new AssertionError("Unknown Mixin scope " + scope);
+                if (scope.endsWith("-client")) {
+                    yield side.equals("client") && modules.contains(scope.substring(0, scope.length() - "-client".length()));
+                }
+                yield modules.contains(scope);
+            }
         };
     }
 

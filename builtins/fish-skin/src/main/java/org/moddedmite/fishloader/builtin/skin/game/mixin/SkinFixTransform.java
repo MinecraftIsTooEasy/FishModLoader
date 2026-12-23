@@ -1,4 +1,4 @@
-package net.xiaoyu233.fml.reload.transform.fix.skin;
+package org.moddedmite.fishloader.builtin.skin.game.mixin;
 
 import net.minecraft.AbstractTexture;
 import net.minecraft.ResourceManager;

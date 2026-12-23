@@ -26,6 +26,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
@@ -33,7 +34,7 @@ import java.util.TreeSet;
 public final class MixinProbe {
     public static void main(String[] args) throws Exception {
         Path report = Path.of(System.getProperty("probe.report"));
-        if (Boolean.getBoolean("probe.expectTerrain")) TerrainBudgetProbe.verify();
+        if (expectedModules().contains("fish-terrain")) TerrainBudgetProbe.verify();
         Files.createDirectories(report.getParent());
         Files.deleteIfExists(report);
         Bootstrap.launch("smoke.MixinProbe$Target", args, args[0].equals("server"));
@@ -99,6 +100,10 @@ public final class MixinProbe {
         return declarations;
     }
 
+    private static Set<String> expectedModules() {
+        return Set.of(System.getProperty("probe.modules").split(","));
+    }
+
     private static void verifyModule(String id, boolean active) {
         if (FishLoader.hasMod(id) != active || FishLoader.getModContainer(id).isPresent() != active
                 || FishLoader.getModsMap().containsKey(id) != active
@@ -127,14 +132,10 @@ public final class MixinProbe {
             MixinBaseline.check("Compiled declarations", baseline.stream()
                     .map(row -> row.mixin() + " -> " + row.target() + (row.accessor() ? " (accessor)" : ""))
                     .toList(), discover(loader));
-            boolean video = Boolean.getBoolean("probe.expectVideo");
-            boolean terrain = Boolean.getBoolean("probe.expectTerrain");
-            boolean configUi = Boolean.getBoolean("probe.expectConfigUi");
-            verifyModule("fish-mite", true);
-            verifyModule("fish-resource", side.equals("client"));
-            verifyModule("fish-config-ui", configUi);
-            verifyModule("fish-video", video);
-            verifyModule("fish-terrain", terrain);
+            var modules = expectedModules();
+            for (var id : List.of("fish-mite", "fish-resource", "fish-config-ui", "fish-video", "fish-terrain", "fish-skin")) {
+                verifyModule(id, modules.contains(id));
+            }
             Integer cap = Integer.getInteger("probe.expectCap");
             if (cap != null && !cap.equals(LoaderConfig.FPS_LIMIT.get())) {
                 throw new AssertionError("Closing video settings disabled the saved frame cap");
@@ -143,7 +144,7 @@ public final class MixinProbe {
             for (var row : baseline) {
                 // Load even targets with no active entry to catch unwanted client injections.
                 var expected = targets.computeIfAbsent(row.target(), key -> new ArrayList<>());
-                if (row.active(side, video, terrain, configUi)) expected.add(new Declaration(row.mixin(), row.accessor()));
+                if (row.active(side, modules)) expected.add(new Declaration(row.mixin(), row.accessor()));
             }
             var rows = new ArrayList<String>();
             int passed = 0, failed = 0, uncovered = 0;

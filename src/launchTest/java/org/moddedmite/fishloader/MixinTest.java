@@ -6,6 +6,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.nio.file.Files;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,6 +37,7 @@ class MixinTest {
             "noVideo, auto, fish-video, false, true",
             "noTerrain, vulkan, fish-terrain, true, false",
             "noConfig, auto, fish-config-ui, true, true",
+            "noSkin, auto, fish-skin, true, true",
             "classic, auto, 'fish-video,fish-terrain', false, false"
     })
     void clientModules(String variant, String renderer, String disabled, boolean video, boolean terrain) throws Exception {
@@ -49,9 +51,12 @@ class MixinTest {
         var properties = new HashMap<String, Object>();
         properties.put("minecraft.path", GAME);
         properties.put("mixin.debug.countInjections", true);
-        properties.put("probe.expectVideo", video);
-        properties.put("probe.expectTerrain", terrain);
-        properties.put("probe.expectConfigUi", side.equals("client") && !List.of(disabled.split(",")).contains("fish-config-ui"));
+        var modules = new LinkedHashSet<>(List.of("fish-mite"));
+        if (side.equals("client")) modules.addAll(List.of("fish-resource", "fish-config-ui", "fish-skin"));
+        modules.removeAll(List.of(disabled.split(",")));
+        if (video) modules.add("fish-video");
+        if (terrain) modules.add("fish-terrain");
+        properties.put("probe.modules", String.join(",", modules));
         properties.put("probe.report", report);
         properties.put("fish.vulkan.terrainBudget", budget);
         properties.put("fish.renderer", renderer);

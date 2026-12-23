@@ -56,6 +56,9 @@ Pass `-Dfabric.debug.disableModIds=fish-config-ui` to disable local handling of
 Use `bash gradlew checkMixins smokeResources` to check injection targets and resource
 priority with both the packaged loader and separate class and resource directories.
 
+The client-only `fish-skin` module replaces the game’s skin download thread.
+Use `-Dfabric.debug.disableModIds=fish-skin` to keep the original game behavior.
+
 ## Client renderer
 
 Two built-in client mods can be disabled independently with the game JVM option

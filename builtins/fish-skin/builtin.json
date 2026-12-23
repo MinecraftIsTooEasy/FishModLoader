@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "fish-skin",
+  "kind": "mod",
+  "required": false,
+  "environment": "client",
+  "depends": {"fish-mite": "*"},
+  "mixins": ["fish.skin.mixins.json", "fish.skin.accessors.mixins.json"],
+  "entrypoints": {}
+}

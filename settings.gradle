@@ -16,6 +16,7 @@ rootProject.name = 'fishloader'
 include 'builtins:fish-mite', 'builtins:fish-resource', 'builtins:fish-config-ui'
 include 'builtins:fish-legacy', 'builtins:fish-video', 'builtins:fish-terrain'
 
+include 'builtins:fish-skin'
 // Test-only modules use the same compilation convention, with a separate assembly.
 include 'builtinTests:fish-probe'
 project(':builtinTests').projectDir = file('src/test/builtins')

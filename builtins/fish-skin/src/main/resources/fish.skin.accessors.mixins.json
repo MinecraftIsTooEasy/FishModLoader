@@ -1,0 +1,8 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "net.xiaoyu233.fml.reload.transform.fix.skin",
+  "client": [
+    "ThreadDownloadImageDataAccessor"
+  ]
+}

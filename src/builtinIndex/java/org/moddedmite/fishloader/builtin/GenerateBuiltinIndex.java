@@ -57,6 +57,9 @@ public final class GenerateBuiltinIndex {
                 case "fish-terrain" -> matches(path, "terrain/TerrainBudget");
                 case "fish-config-ui" -> matches(path, "config/editor/ConfigEditor");
                 case "fish-resource" -> matches(path, "reload/utils/ModResourcePack") || matches(path, "reload/utils/LanguageLoader");
+                case "fish-skin" -> matches(path, "reload/utils/SkinDownloadThread") ||
+                        matches(path, "reload/utils/MojangAPI") ||
+                        matches(path, "reload/transform/fix/skin/ThreadDownloadImageDataAccessor");
                 default -> false;
             };
         }
