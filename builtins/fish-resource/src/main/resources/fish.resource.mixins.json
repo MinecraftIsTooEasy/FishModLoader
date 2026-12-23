@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "org.moddedmite.fishloader.builtin.resource.game.mixin",
+  "client": [
+    "LanguageLoaderTrans",
+    "DefaultResourcePackMixin",
+    "ResourceLocationMixin",
+    "SimpleResourceManagerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

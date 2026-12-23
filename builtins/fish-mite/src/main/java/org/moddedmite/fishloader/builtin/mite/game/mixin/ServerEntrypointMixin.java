@@ -1,4 +1,4 @@
-package net.xiaoyu233.fml.reload.transform.entrypoint;
+package org.moddedmite.fishloader.builtin.mite.game.mixin;
 
 import net.minecraft.server.MinecraftServer;
 import net.xiaoyu233.fml.relaunch.ModEntrypoints;

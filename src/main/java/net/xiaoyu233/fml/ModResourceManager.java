@@ -5,6 +5,7 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.loader.api.ModContainer;
 import net.xiaoyu233.fml.util.Constants;
 
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
@@ -24,10 +25,21 @@ public class ModResourceManager {
 
     private static List<ModContainer> sources = List.of();
 
-    static void initialize(List<? extends ModContainer> mods) {
-        sources = List.copyOf(mods.stream().filter(mod -> !mod.getMetadata().getType().equals("builtin")
-                || mod.getMetadata().getId().equals(Constants.MOD_ID)).toList());
+    static void initialize(ModRegistry registry) {
+        // Shared assets first, then active private packs in plan order, then external mods.
+        sources = List.copyOf(registry.registrationOrder().stream().filter(mod -> {
+            if (registry.isBundled(mod)) return mod.findPath(assetDirectory(mod)).filter(Files::isDirectory).isPresent();
+            return !mod.getMetadata().getType().equals("builtin") || mod.getMetadata().getId().equals(Constants.MOD_ID);
+        }).toList());
         for (var mod : sources) registerNamespace(mod.getMetadata().getId());
+    }
+
+    public static String assetDirectory(ModContainer mod) {
+        String id = mod.getMetadata().getId();
+        if (mod.getMetadata().getType().equals("builtin") && !id.equals(Constants.MOD_ID)) {
+            return "META-INF/fishloader/builtins/" + id + "/assets";
+        }
+        return "assets";
     }
 
     public static List<ModContainer> resourceSources() {

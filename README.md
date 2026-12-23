@@ -45,6 +45,17 @@ For Gradle launches, use `bash gradlew runServer -Dfabric.debug.disableModIds=fi
 same option with `runClient`. The `fishmodloader` dependency alias and login protocol remain available.
 See [builtin modules](docs/builtin-modules.md) for packaging and tests.
 
+## Built-in game modules
+
+`fish-mite` starts the mod entrypoints on both sides. Clients also require `fish-resource`
+for mod resource packs, language reloads and asset checks. Disabling either required module
+on its applicable side stops startup before external mod discovery.
+
+Pass `-Dfabric.debug.disableModIds=fish-config-ui` to disable local handling of
+`/configs edit` and `/configs reload`. Saved settings and mod configuration still load.
+Use `bash gradlew checkMixins smokeResources` to check injection targets and resource
+priority with both the packaged loader and separate class and resource directories.
+
 ## Client renderer
 
 Two built-in client mods can be disabled independently with the game JVM option

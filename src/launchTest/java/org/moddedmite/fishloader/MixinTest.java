@@ -6,7 +6,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.nio.file.Files;
 import java.util.HashMap;
+import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.moddedmite.fishloader.GameProcess.*;
 
@@ -19,7 +21,7 @@ class MixinTest {
     @Test
     void server() throws Exception {
         // Request both features to prove they cannot activate on a server.
-        verify("server", "server", "auto", true, "", false, false);
+        verify("server", "server", "auto", true, "fish-resource", false, false);
     }
 
     @Test
@@ -33,6 +35,7 @@ class MixinTest {
             "vulkan, vulkan, '', true, true",
             "noVideo, auto, fish-video, false, true",
             "noTerrain, vulkan, fish-terrain, true, false",
+            "noConfig, auto, fish-config-ui, true, true",
             "classic, auto, 'fish-video,fish-terrain', false, false"
     })
     void clientModules(String variant, String renderer, String disabled, boolean video, boolean terrain) throws Exception {
@@ -48,6 +51,7 @@ class MixinTest {
         properties.put("mixin.debug.countInjections", true);
         properties.put("probe.expectVideo", video);
         properties.put("probe.expectTerrain", terrain);
+        properties.put("probe.expectConfigUi", side.equals("client") && !List.of(disabled.split(",")).contains("fish-config-ui"));
         properties.put("probe.report", report);
         properties.put("fish.vulkan.terrainBudget", budget);
         properties.put("fish.renderer", renderer);
@@ -60,5 +64,12 @@ class MixinTest {
         }
         run(dir, classpath(side), properties, "smoke.MixinProbe", side);
         assertTrue(Files.isRegularFile(report), "Missing Mixin report " + report);
+        if (variant.equals("terrain") || variant.equals("server")) {
+            var unpacked = report.resolveSibling(variant + "-unpacked.tsv");
+            properties.put("probe.report", unpacked);
+            properties.put("fishloader.builtinResources", System.getProperty("probe.resources"));
+            run(dir.resolveSibling(variant + "-unpacked"), unpackedClasspath(side), properties, "smoke.MixinProbe", side);
+            assertEquals(-1L, Files.mismatch(report, unpacked), "Packaged and unpacked Mixin results differ");
+        }
     }
 }

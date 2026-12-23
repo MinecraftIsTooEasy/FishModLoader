@@ -46,7 +46,7 @@ public final class ModResourcePack implements ResourcePack {
         for (var mod : ModResourceManager.resourceSources()) {
             // The first root on a grouped development classpath has lookup priority.
             for (Path root : mod.getRootPaths().reversed()) {
-                Path assets = root.toAbsolutePath().normalize().resolve("assets");
+                Path assets = root.toAbsolutePath().normalize().resolve(ModResourceManager.assetDirectory(mod));
                 if (!Files.isDirectory(assets)) continue;
                 var pack = new ModResourcePack(mod.getMetadata().getId(), assets, registered);
                 if (!pack.domains.isEmpty()) result.add(pack);

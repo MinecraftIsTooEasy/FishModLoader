@@ -21,13 +21,8 @@ ext.builtinSources = runtimeProjects.collect { it.sourceSets.main.java }
 def builtinOutputs = files(runtimeProjects.collect { it.sourceSets.main.output })
 sourceSets.smokeTest.compileClasspath += builtinOutputs
 sourceSets.test.runtimeClasspath += builtinOutputs
-def classRoots = files(sourceSets.main.output.classesDirs, runtimeProjects.collect { it.sourceSets.main.output.classesDirs })
-tasks.withType(Test).configureEach {
-    if (name == 'launchTest' || name in ['smokeClient', 'smokeServer']) {
-        inputs.files(classRoots).withPropertyName('loaderClassRoots')
-        systemProperty 'probe.classes', classRoots.asPath
-    }
-}
+probeLoaderClasses.from(sourceSets.main.output.classesDirs, runtimeProjects.collect { it.sourceSets.main.output.classesDirs })
+probeUnpackedLoader.from(sourceSets.main.output, sourceSets.bootstrap.output, builtinOutputs, configurations.shaded)
 ['jar', 'shadowJar'].each { name ->
     tasks.named(name, Jar) {
         runtimeProjects.each { mod ->
@@ -46,6 +41,10 @@ sourceSets {
 }
 
 def catalog = 'META-INF/fishloader/builtins'
+dependencies {
+    testImplementation sourceSets.builtinIndex.output
+}
+
 def generateIndex = { String taskName, List ids, File root, inputsTree ->
     tasks.register(taskName, JavaExec) {
         group = 'build'
@@ -56,7 +55,11 @@ def generateIndex = { String taskName, List ids, File root, inputsTree ->
         inputs.files(inputsTree).withPathSensitivity(PathSensitivity.RELATIVE)
         def output = layout.buildDirectory.file("generated/$taskName/$catalog/index.json")
         outputs.file(output)
-        args root, output.get().asFile, ids.size()
+        def coreClasses = sourceSets.main.output.classesDirs.singleFile
+        def coreResources = file('src/main/resources')
+        inputs.files(sourceSets.main.output.classesDirs, new File(coreResources, 'fishloader.mixins.json'))
+                .withPropertyName('platformMixins').withPathSensitivity(PathSensitivity.RELATIVE)
+        args root, output.get().asFile, coreClasses, coreResources, ids.size()
         args ids
         ids.each { id ->
             def mod = implementations[id]
@@ -69,11 +72,13 @@ def generateIndex = { String taskName, List ids, File root, inputsTree ->
     }
 }
 def index = generateIndex('generateBuiltinIndex', modules, file('builtins'), declarations)
+def assets = runtimeProjects.collectEntries { [(it.name): it.fileTree('src/main/assets')] }
 
 tasks.named('processResources') {
     into(catalog) {
         from(index)
         from(declarations)
+        assets.each { id, tree -> from(tree) { into "${id}/assets" } }
         duplicatesStrategy = DuplicatesStrategy.FAIL
     }
 }
@@ -82,13 +87,18 @@ def checkIndex = tasks.register('checkBuiltinIndex') {
     group = 'verification'
     description = 'Compare builtin resources in both loader archives with the validated inputs.'
     def archives = ['jar', 'shadowJar'].collect { tasks.named(it, Jar).flatMap { it.archiveFile } }
-    inputs.files(archives, declarations, index)
+    inputs.files(archives, declarations, index, assets.values())
     def testOutput = fixtures.collect { it.sourceSets.main.output.asFileTree }
     inputs.files(testOutput)
     doLast {
         def expected = ["index.json": index.get().outputs.files.singleFile]
         declarations.visit { entry ->
             if (!entry.directory) expected[entry.relativePath.pathString] = entry.file
+        }
+        assets.each { id, tree ->
+            tree.visit { entry ->
+                if (!entry.directory) expected["$id/assets/${entry.relativePath.pathString}".toString()] = entry.file
+            }
         }
         archives.each { archive ->
             new java.util.jar.JarFile(archive.get().asFile).withCloseable { jar ->
@@ -132,6 +142,7 @@ def staged = layout.buildDirectory.dir('builtinTests/declarations')
 def stage = tasks.register('stageBuiltinTestDeclarations', Sync) {
     from(declarations)
     from('src/test/builtins') { testModules.each { id -> include "$id/*.json" } }
+    implementations.each { id, mod -> from(mod.file('src/main/assets')) { into "$id/assets" } }
     into(staged)
 }
 def testIndex = generateIndex('generateBuiltinTestIndex', (modules + testModules).sort(), staged.get().asFile, stage)

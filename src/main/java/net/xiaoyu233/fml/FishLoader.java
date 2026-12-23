@@ -218,7 +218,7 @@ public final class FishLoader {
       var platform = BuiltinMods.create(gameJarPath);
       var plan = BuiltinPlan.load(getEnvironmentType(), platform);
       mods = new ModRegistry(discovery.resolve(Launch.knotLoader, Launch.arguments, platform, plan), plan);
-      if (!isServer) ModResourceManager.initialize(mods.all());
+      if (!isServer) ModResourceManager.initialize(mods);
       MixinBootstrapper.prepare();
       StartupProfiler.mark("registryAndMixinBootstrap");
    }

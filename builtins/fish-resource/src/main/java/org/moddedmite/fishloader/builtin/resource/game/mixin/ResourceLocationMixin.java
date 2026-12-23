@@ -1,4 +1,4 @@
-package net.xiaoyu233.fml.reload.transform.client;
+package org.moddedmite.fishloader.builtin.resource.game.mixin;
 
 import net.minecraft.ResourceLocation;
 import net.xiaoyu233.fml.reload.utils.ModResourcePack;

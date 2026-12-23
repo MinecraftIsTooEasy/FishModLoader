@@ -10,7 +10,7 @@ import net.fabricmc.loader.impl.metadata.ModDependencyImpl;
 import net.xiaoyu233.fml.relaunch.JavaVersionCheck;
 import net.xiaoyu233.fml.util.Constants;
 import net.xiaoyu233.fml.util.MITEReleaseAccess;
-import net.xiaoyu233.fml.util.UrlUtil;
+import org.moddedmite.fishloader.builtin.BuiltinPlan;
 
 import java.nio.file.Path;
 import java.util.Collections;
@@ -33,12 +33,10 @@ final class BuiltinMods {
 
       return Lists.newArrayList(
               new ModCandidate.BuiltinMod(
-                      Collections.singletonList(UrlUtil.asPath(FishLoader.class
-                              .getProtectionDomain()
-                              .getCodeSource()
-                              .getLocation())),
+                      BuiltinPlan.loaderPaths(),
                       new BuiltinModMetadata.Builder(Constants.MOD_ID, Constants.VERSION)
                               .addProvides(Constants.LEGACY_MOD_ID)
+                              .addMixinConfig(Constants.LOADER_MIXINS)
                               .setEnvironment(ModEnvironment.UNIVERSAL)
                               .setName("FishLoader")
                               .setDescription("A mod loader for Minecraft is Too Easy Mod")

@@ -1,4 +1,4 @@
-package net.xiaoyu233.fml.reload.transform;
+package org.moddedmite.fishloader.builtin.resource.game.mixin;
 
 import net.minecraft.Locale;
 import net.minecraft.ResourceManager;

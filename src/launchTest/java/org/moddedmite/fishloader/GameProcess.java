@@ -24,6 +24,10 @@ final class GameProcess {
         return System.getProperty("probe." + side + "Classpath");
     }
 
+    static String unpackedClasspath(String side) {
+        return classpath(side).replace(System.getProperty("probe.loader"), System.getProperty("probe.unpacked"));
+    }
+
     static String run(Path dir, String classpath, Map<String, ?> properties, String main, String... args)
             throws IOException, InterruptedException {
         Files.createDirectories(dir);

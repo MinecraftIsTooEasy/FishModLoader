@@ -1,6 +1,6 @@
 # FishLoader 内置模块拆分设计
 
-P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用的 `fish-legacy`。P2 已接入可执行内置 Mod 的运行时和测试装配。P3 已拆出 `fish-video` 和 `fish-terrain`。P4 及以后为设计提案。
+P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用的 `fish-legacy`。P2 已接入可执行内置 Mod 的运行时和测试装配。P3 已拆出 `fish-video` 和 `fish-terrain`。P4 已拆出游戏入口、资源与配置界面，并移除 Loader 自身的 Mixin 包扫描。P5 及以后为设计提案。
 
 ## 1. 要解决的问题
 
@@ -30,7 +30,9 @@ P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用�
     fish-legacy/           discovery.json，发现矩阵由根工程执行
     fish-video/            builtin.json + src/main/{java,resources}
     fish-terrain/          builtin.json + src/main/{java,resources}
-    fish-mite/             同上，按迁移批次加入
+    fish-mite/             客户端和专服的游戏启动注入
+    fish-resource/         资源包、语言和资源校验
+    fish-config-ui/        配置编辑器和客户端命令
   gradle/builtins.gradle   工程登记、生成索引、装配和边界检查
 ```
 
@@ -68,13 +70,16 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 
 沿用现有 [Launch](../src/main/java/net/xiaoyu233/fml/relaunch/Launch.java) 和 [ModEntrypoints](../src/main/java/net/xiaoyu233/fml/relaunch/ModEntrypoints.java) 的顺序及公开生命周期。早期读取的渲染参数由启动组件拥有，关闭视频设置界面不会更改渲染后端。启动组件没有通过普通 Mod 回调更改发现结果的机会。
 
-索引是构建生成的文件清单。以下示例对应前两批模块，路径相对索引所在目录。
+索引是构建生成的文件清单。以下示例对应 P4 的发布模块，路径相对索引所在目录。
 
 ```json
 {
   "schema": 1,
   "modules": [
+    "fish-config-ui/builtin.json",
     "fish-legacy/discovery.json",
+    "fish-mite/builtin.json",
+    "fish-resource/builtin.json",
     "fish-terrain/builtin.json",
     "fish-video/builtin.json"
   ]
@@ -162,7 +167,7 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 
 保留 RIC 的旧包白名单和已公开 Accessor 的类名。专服读取声明时只处理字符串，不加载视频 UI 或 LWJGL 类。主 Jar 已由 `LaunchDelegate` 加入 Knot，`FishLoader.freeze()` 继续跳过 builtin 代码源，避免重复注入。目录运行检查全部编译输出和资源根都已加入开发类路径。
 
-当前 `InjectionConfig` 会扫描整个 `reload.transform`。先把旧集合固化为显式清单并核对每个端的实际目标，再逐项转交模块。每次移动在同一个提交中删除原注册。保留旧包名的公开 Accessor 也只能有一个归属。最后移除 Loader 自身的包扫描和 `MinecraftServerTrans.class` 锚点，保留现有公开方法作为幂等兼容入口。构建扫描字节码，将每个内置 `@Mixin` 与唯一声明核对，防止移走文件后测试覆盖一起消失。
+Loader 通过自身元数据声明 [fishloader.mixins.json](../src/main/resources/fishloader.mixins.json)，在其他模块之前注册。公开的 `registerModloaderMixin` 兼容方法将同一配置交给 Mixin 按名去重。旧的 `InjectionConfig` 和 `PackageLoader` 仍供外部调用。构建时 [MixinOwnership](../src/builtinIndex/java/org/moddedmite/fishloader/builtin/MixinOwnership.java) 读取每个项目的类文件，对照该项目配置中的 `mixins`、`client` 和 `server` 清单，拒绝漏报、重报和跨项目引用。
 
 首版 AW 继续使用 `fishmodloader.accesswidener`。只将强制启用的公共规则汇入该文件，禁止可选模块引入关闭后仍生效的专属扩权。若后续确需条件 AW，先让 Loom 和运行时基于同一规则集合完成双命名空间验证。
 
@@ -181,7 +186,7 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 
 与存档或线上协议相关的模块必须随 Loader 同版本且强制启用。允许独立开关的模块不得产生对端必需的新数据。将来若允许双方自由组合协议功能，要先引入能力协商。首版保持区块、NBT、ID 表、`fml_version` 及包布局原样。
 
-共享 Jar 根的 `assets/` 只能放始终可用的公共资源。可选模块私有资源放在 `META-INF/fishloader/builtins/<id>/assets/`，由资源模块只挂载活动模块的子根，按计划顺序插入 Loader 公共包之后、外部 Mod 之前。启用前禁止向全局命名空间表写入。若该挂载机制尚未实现，首批可选模块不得携带游戏资源。
+共享 Jar 根的 `assets/` 只能放始终可用的公共资源。可选模块私有资源放在 `META-INF/fishloader/builtins/<id>/assets/`，由资源模块只挂载活动模块的子根，按计划顺序插入 Loader 公共包之后、外部 Mod 之前。启用前禁止向全局命名空间表写入。仅当资源目录存在时注册模块命名空间。
 
 ### 配置与公共 API
 
@@ -236,7 +241,7 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 | 检查 | 固定预期 |
 | --- | --- |
 | [DiscoveryTest](../src/integrationTest/java/org/moddedmite/fishloader/DiscoveryTest.java) | 显式目录、普通 Jar、分组 classpath、嵌套 Jar 各测三种胜出文件的有效和损坏输入，共 24 例。校验旧别名依赖、迁移告警、父路径和错误文件名。 |
-| [Mixin 清单](../src/test/smokeTest/resources/org/moddedmite/fishloader/smoke/mixins.tsv) | 75 对公共目标、1 对客户端目标、1 对地形预算目标。核对编译目录与 Jar、字节码声明、实际应用及 Accessor 代理。报告位于 `build/reports/mixins/`。变更清单要逐项审查，不从当前扫描结果自动更新。 |
+| [Mixin 清单](../src/test/smokeTest/resources/org/moddedmite/fishloader/smoke/mixins.tsv) | P0 记录 77 对注入关系。P4 把其中 7 对改为按端或配置开关生效，剩余 68 对公共目标及视频和地形两项保持原适用条件。核对编译目录与 Jar、字节码声明、实际应用及 Accessor 代理。报告位于 `build/reports/mixins/`。变更清单要逐项审查，不从当前扫描结果自动更新。 |
 | [LaunchProbe](../src/test/smokeTest/java/smoke/LaunchProbe.java) | 两端的门面、配置和协议接口共享父加载器身份。游戏类型、Accessor、游戏实现使用 Knot。旧 `net.xiaoyu233.fml.util.IdUtil` 由 RIC 提供。 |
 | [LoginProbe](../src/test/smokeTest/java/smoke/LoginProbe.java) | 独立列出登录校验 ID、JSON 顺序、旧线上 ID 及包字段，逐字节比较并验证客户端专用 Mod 的两种策略。仅 Loader、Java 和外部 RIC 的版本随输入变化。 |
 | [ResourceProbe](../src/test/smokeTest/java/smoke/ResourceProbe.java) | 每次重载先挂默认包，再依次挂载 fishloader、test_assets、test_override，玩家包最后覆盖。 |
@@ -256,7 +261,7 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 
 [fish-probe](../src/test/builtins/fish-probe/builtin.json) 是可运行的最小示例。它在 `:builtinTests` 下单独编译，只有 `builtinTestJar` 将它与发布 Jar 合并到 `build/builtinTests/loader-with-builtins.jar`。普通 Jar 和发布 Jar 都检查测试文件泄漏。测试模块启停不需要安装 RIC。
 
-接入正式模块时，在 `settings.gradle` 登记 `:builtins:<id>`，在 `builtins/<id>/` 放置 `builtin.json`、Java 源码和声明列出的 Mixin 配置。声明按第 5 节填写。包名以 `org.moddedmite.fishloader.builtin.<name>` 开头，`<name>` 取 ID 去掉开头的 `fish-` 后将连字符替换成下划线。入口类位于该包的 `game.` 子包，随同其他游戏侧实现交给 Knot。构建检查类归属、入口类文件、Mixin 配置和依赖图。当前禁止附带未声明资源，私有游戏资源挂载留待资源模块迁移。
+接入正式模块时，在 `settings.gradle` 登记 `:builtins:<id>`，在 `builtins/<id>/` 放置 `builtin.json`、Java 源码和声明列出的 Mixin 配置。声明按第 5 节填写。包名以 `org.moddedmite.fishloader.builtin.<name>` 开头，`<name>` 取 ID 去掉开头的 `fish-` 后将连字符替换成下划线。入口类位于该包的 `game.` 子包，随同其他游戏侧实现交给 Knot。构建检查类归属、入口类文件、Mixin 配置和依赖图。Mixin 配置放在 `src/main/resources/`，私有资源按 P4 约定单独存放。
 
 启动时先按端、版本和开关确定活动模块，再按依赖深度和 ID 排序。所有内置 ID 在关闭和跨端时仍保留。解析外部元数据时校验 ID 和别名，预选阶段校验已选中模块之间的版本约束。入口和 Mixin 采用计划顺序，登录数据保留原求解顺序并过滤新增内置容器。客户端只枚举一次 Loader 共享资源根。
 
@@ -273,9 +278,23 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 
 两个模块分别拥有自己的 Mixin 配置，按启动计划注册。自动回退到 OpenGL 时，已注册的地形注入通过 `Display.isVulkan()` 走原逻辑。可通过 `-Dfabric.debug.disableModIds=fish-video,fish-terrain` 同时禁用，或只列出其中一个 ID。专服跳过两者。两者都不增加登录条目或资源包。
 
-为兼容已编译的调用方，`net.xiaoyu233.fml.video.VideoScreen` 和 `net.xiaoyu233.fml.terrain.TerrainBudget` 及其内部类保留原名，源码随模块编译。构建只对这两个类族放行旧包名，待允许破坏二进制兼容时再迁移。新 Mixin 均在各自的 `org.moddedmite.fishloader.builtin.<name>.game.mixin` 下。
+为兼容已编译的调用方，`net.xiaoyu233.fml.video.VideoScreen` 和 `net.xiaoyu233.fml.terrain.TerrainBudget` 及其内部类保留原名，源码随模块编译。构建按所属项目对这些类族放行旧包名，待允许破坏二进制兼容时再迁移。新 Mixin 均在各自的 `org.moddedmite.fishloader.builtin.<name>.game.mixin` 下。
 
-`bash gradlew launchTest --tests MixinTest` 覆盖客户端、专服、自动模式开启预算、OpenGL、Vulkan、单独关闭两项及同时关闭共八种场景。各场景的注入清单在 `build/reports/mixins/`。桌面验证运行 `bash gradlew testVulkanVideo testFallbackVideo`，同时覆盖 OpenGL 和 Vulkan 不可用时的回退。
+`bash gradlew launchTest --tests MixinTest` 覆盖客户端、专服、自动模式开启预算、OpenGL、Vulkan、单独关闭视频、地形或配置界面，以及同时关闭视频与地形共九种场景。各场景的注入清单在 `build/reports/mixins/`。桌面验证运行 `bash gradlew testVulkanVideo testFallbackVideo`，同时覆盖 OpenGL 和 Vulkan 不可用时的回退。
+
+### P4 游戏入口、资源与配置界面
+
+| 模块 | 适用端 | 归属和验证 |
+| --- | --- | --- |
+| [fish-mite](../builtins/fish-mite/builtin.json) | 双端必需 | 按端向游戏主方法注入启动入口。`ModEntrypoints` 继续管理生命周期并防止重复调用 |
+| [fish-resource](../builtins/fish-resource/builtin.json) | 客户端必需 | 管理资源包、语言重载和 MITE 资源校验。保留 `languageReload` 和旧资源包优先级 |
+| [fish-config-ui](../builtins/fish-config-ui/builtin.json) | 客户端可选 | 用 `-Dfabric.debug.disableModIds=fish-config-ui` 关闭客户端对 `/configs edit` 和 `/configs reload` 的拦截。Mod 配置仍会加载 |
+
+资源和编辑器模块依赖 `fish-mite`。在适用端关闭必需模块会在扫描外部 Mod 前失败。为兼容旧调用方，`ModResourcePack`、`LanguageLoader`、`ConfigEditor` 及内部类保留原包名。共享配置和 `ModResourceManager` 由父加载器持有，游戏资源实现由 Knot 加载。
+
+模块可将游戏资源放在 `src/main/assets/<namespace>/`。根工程将其放入模块声明旁的 `assets/`。只有已启用且带资源的模块会挂载私有包。[测试资源](../src/test/builtins/fish-probe/src/main/assets/fish-probe/marker.txt) 在 `BuiltinLaunchTest` 中验证启停、包顺序及文件内容，普通发布物不包含它。
+
+运行 `bash gradlew checkMixins smokeResources`，在打包与目录启动中分别加载分离的游戏类和资源，逐字节比较两端注入报告。开启预算时客户端应用 76 项，专服应用 69 项。目录模式由 Gradle 设置 `fishloader.builtinResources`，索引、AW 和共享资源均从生成的资源目录读取。打包模式始终使用 Loader 自身的 Jar。
 
 ### 验证入口
 

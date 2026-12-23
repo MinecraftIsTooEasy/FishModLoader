@@ -29,9 +29,12 @@ public record MixinBaseline(String scope, String mixin, String target, boolean a
         return List.copyOf(rows);
     }
 
-    public boolean active(String side, boolean video, boolean terrain) {
+    public boolean active(String side, boolean video, boolean terrain, boolean configUi) {
         return switch (scope) {
             case "common" -> true;
+            case "client", "resource" -> side.equals("client");
+            case "server" -> side.equals("server");
+            case "config-ui" -> side.equals("client") && configUi;
             case "video" -> side.equals("client") && video;
             case "terrain" -> side.equals("client") && terrain;
             default -> throw new AssertionError("Unknown Mixin scope " + scope);

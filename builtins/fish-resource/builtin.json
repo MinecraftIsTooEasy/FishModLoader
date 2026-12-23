@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "fish-resource",
+  "kind": "mod",
+  "required": true,
+  "environment": "client",
+  "depends": {"fish-mite": "*"},
+  "mixins": ["fish.resource.mixins.json"],
+  "entrypoints": {}
+}

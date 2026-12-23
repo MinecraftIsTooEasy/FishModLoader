@@ -1,0 +1,11 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "org.moddedmite.fishloader.builtin.config_ui.game.mixin",
+  "client": [
+    "ClientPlayerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

@@ -178,6 +178,21 @@ class BuiltinPlanTest {
     }
 
     @Test
+    void enforcesShippedModuleRequirementsOnTheApplicableSide() {
+        var catalog = BuiltinCatalog.load();
+        for (var side : EnvType.values()) {
+            assertThrows(IllegalArgumentException.class, () -> plan(catalog, side, "fish-mite"));
+        }
+        assertThrows(IllegalArgumentException.class, () -> plan(catalog, CLIENT, "fish-resource"));
+        var server = plan(catalog, SERVER, "fish-resource");
+        assertEquals("wrong-side", server.decisions().get("fish-resource"));
+        assertEquals("wrong-side", server.decisions().get("fish-config-ui"));
+        var client = plan(catalog, CLIENT, "fish-config-ui");
+        assertEquals("disabled", client.decisions().get("fish-config-ui"));
+        assertTrue(client.activeIds().containsAll(List.of("fish-mite", "fish-resource")));
+    }
+
+    @Test
     void rejectsInvalidDeclarations() {
         var valid = module("sample", "java");
         for (String invalid : List.of(valid.replace("\"mod\"", "\"discovery\""),
@@ -188,5 +203,6 @@ class BuiltinPlanTest {
         }
         var duplicate = valid.replace("[]", "[\"duplicate.json\"]");
         assertThrows(IOException.class, () -> catalog(duplicate, duplicate.replace("sample", "second")));
+        assertThrows(IOException.class, () -> catalog(duplicate.replace("duplicate.json", Constants.LOADER_MIXINS)));
     }
 }

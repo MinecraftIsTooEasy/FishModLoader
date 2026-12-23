@@ -1,6 +1,7 @@
 package org.moddedmite.fishloader.builtin;
 
 import com.google.gson.Gson;
+import net.xiaoyu233.fml.util.Constants;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -15,8 +16,10 @@ public final class GenerateBuiltinIndex {
         Path root = Path.of(args[0]);
         Path index = Path.of(args[1]);
         var modules = new ArrayList<String>();
-        int end = 3 + Integer.parseInt(args[2]);
-        for (int i = 3; i < end; i++) {
+        var mixins = new MixinOwnership();
+        mixins.verify(Constants.MOD_ID, Path.of(args[2]), Path.of(args[3]), List.of(Constants.LOADER_MIXINS));
+        int end = 5 + Integer.parseInt(args[4]);
+        for (int i = 5; i < end; i++) {
             Path dir = root.resolve(args[i]);
             try (var files = Files.list(dir)) {
                 var declarations = files.filter(path -> path.toString().endsWith(".json")).toList();
@@ -36,6 +39,7 @@ public final class GenerateBuiltinIndex {
             var output = outputs.remove(mod.id());
             if (output == null) throw new IOException("Missing project for " + mod.id() + "/builtin.json");
             output.verify(mod);
+            mixins.verify(mod.id(), output.classes(), output.resources(), mod.mixins());
             states.put(mod.id(), "active");
         }
         if (!outputs.isEmpty()) throw new IOException("Missing declarations for " + outputs.keySet());
@@ -47,13 +51,19 @@ public final class GenerateBuiltinIndex {
     private record Output(Path classes, Path resources) {
         // These public types predate the split. Keep their binary names, including nested UI classes.
         private boolean legacyClass(BuiltinModule mod, Path file) {
-            String name = switch (mod.id()) {
-                case "fish-video" -> "net/xiaoyu233/fml/video/VideoScreen";
-                case "fish-terrain" -> "net/xiaoyu233/fml/terrain/TerrainBudget";
-                default -> null;
-            };
             String path = classes.relativize(file).toString().replace('\\', '/');
-            return name != null && (path.equals(name + ".class") || path.startsWith(name + "$"));
+            return switch (mod.id()) {
+                case "fish-video" -> matches(path, "video/VideoScreen");
+                case "fish-terrain" -> matches(path, "terrain/TerrainBudget");
+                case "fish-config-ui" -> matches(path, "config/editor/ConfigEditor");
+                case "fish-resource" -> matches(path, "reload/utils/ModResourcePack") || matches(path, "reload/utils/LanguageLoader");
+                default -> false;
+            };
+        }
+
+        private boolean matches(String path, String type) {
+            String name = "net/xiaoyu233/fml/" + type;
+            return path.equals(name + ".class") || path.startsWith(name + "$");
         }
 
         void verify(BuiltinModule mod) throws IOException {
@@ -72,11 +82,6 @@ public final class GenerateBuiltinIndex {
                     if (!Files.isRegularFile(classes.resolve(name.replace('.', '/') + ".class"))) {
                         throw new IOException(mod.id() + "/builtin.json: missing entrypoint " + name);
                     }
-                }
-            }
-            for (String config : mod.mixins()) {
-                if (!Files.isRegularFile(resources.resolve(config))) {
-                    throw new IOException(mod.id() + "/builtin.json: missing Mixin config " + config);
                 }
             }
             if (Files.isDirectory(resources)) {

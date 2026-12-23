@@ -5,6 +5,7 @@ import net.fabricmc.loader.impl.discovery.ModCandidate.BuiltinMod;
 import net.fabricmc.loader.impl.util.UrlUtil;
 import net.xiaoyu233.fml.util.Constants;
 
+import java.nio.file.Path;
 import java.util.*;
 
 /** Frozen before external discovery. Only active modules become solver candidates. */
@@ -83,11 +84,19 @@ public final class BuiltinPlan {
         return level;
     }
 
+    /** In an unpacked build, the index, access widener and assets share a separate resource root. */
+    public static List<Path> loaderPaths() {
+        Path source = UrlUtil.LOADER_CODE_SOURCE;
+        Path root = BuiltinCatalog.resourceRoot();
+        return source.equals(root) ? List.of(source) : List.of(source, root);
+    }
+
     public List<BuiltinMod> candidates(List<BuiltinMod> platform) {
         var result = new ArrayList<BuiltinMod>();
         // A public getBuiltinMods() snapshot may already contain a previous plan's modules.
         for (var mod : platform) if (!decisions.containsKey(mod.metadata.getId())) result.add(mod);
-        for (var mod : active) result.add(new BuiltinMod(List.of(UrlUtil.LOADER_CODE_SOURCE), mod.metadata()));
+        var paths = loaderPaths();
+        for (var mod : active) result.add(new BuiltinMod(paths, mod.metadata()));
         return List.copyOf(result);
     }
 

@@ -6,6 +6,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.impl.ModContainerImpl;
 import net.fabricmc.loader.impl.discovery.ModCandidate;
+import net.xiaoyu233.fml.util.Constants;
 import net.xiaoyu233.fml.util.RemoteModInfo;
 import org.moddedmite.fishloader.builtin.BuiltinPlan;
 
@@ -42,11 +43,14 @@ final class ModRegistry {
       mods = List.copyOf(ordered);
       byId = ImmutableMap.copyOf(index);
 
-      // Keep the resolver order for public enumeration and login. Only callbacks use plan order.
+      // Public enumeration and login retain resolver order. Callbacks and resources use plan order.
       var callbacks = new ArrayList<ModContainerImpl>();
       if (plan != null) plan.activeIds().forEach(id -> callbacks.add(byId.get(id)));
       bundled = Set.copyOf(callbacks);
-      for (var mod : mods) if (!bundled.contains(mod)) callbacks.add(mod);
+      // The platform configuration must stay ahead of built-ins and third-party Mixins.
+      var loader = byId.get(Constants.MOD_ID);
+      if (loader != null) callbacks.addFirst(loader);
+      for (var mod : mods) if (mod != loader && !bundled.contains(mod)) callbacks.add(mod);
       registrationOrder = List.copyOf(callbacks);
    }
 
@@ -58,8 +62,8 @@ final class ModRegistry {
       return registrationOrder;
    }
 
-   private boolean visibleToPeers(ModContainerImpl mod) {
-      return !bundled.contains(mod);
+   boolean isBundled(ModContainerImpl mod) {
+      return bundled.contains(mod);
    }
 
    private static void addId(Map<String, ModContainerImpl> byId, String id, ModContainerImpl container) {
@@ -87,14 +91,14 @@ final class ModRegistry {
 
    JsonElement toJson() {
       return RemoteModInfo.writeToJson(mods.stream()
-              .filter(this::visibleToPeers)
+              .filter(mod -> !isBundled(mod))
               .map(ModContainerImpl::getMetadata)
               .map(RemoteModInfo::new)
               .toList());
    }
 
    void registerForLogin(ModContainerImpl mod) {
-      if (visibleToPeers(mod) && mod.getMetadata().getEnvironment().matches(EnvType.CLIENT)) {
+      if (!isBundled(mod) && mod.getMetadata().getEnvironment().matches(EnvType.CLIENT)) {
          loginMods.put(mod.getMetadata().getId(), mod);
       }
    }

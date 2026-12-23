@@ -16,8 +16,13 @@ def configureIntegration = { Test task ->
     task.doFirst { task.workingDir.mkdirs() }
 }
 
+// The builtin projects contribute their outputs after task registration.
+ext.probeLoaderClasses = objects.fileCollection()
+ext.probeUnpackedLoader = objects.fileCollection()
 def configureLaunch = { Test task ->
     task.inputs.files(probeClasspaths.values()).withPropertyName('gameClasspaths')
+    task.inputs.files(probeUnpackedLoader).withPropertyName('unpackedLoader')
+    task.systemProperty 'probe.resources', sourceSets.main.output.resourcesDir.absolutePath
     task.inputs.dir(fixtures).withPropertyName('fixtures')
     task.systemProperty 'probe.fixtures', fixtures.absolutePath
     task.systemProperty 'probe.game', gameJar.get().asFile.absolutePath
@@ -32,6 +37,8 @@ def configureLaunch = { Test task ->
     // Each run must observe the current machine and recreate the per-side Mixin reports.
     task.doNotTrackState('Launch probes use isolated JVMs and game caches')
     task.doFirst {
+        task.systemProperty 'probe.classes', probeLoaderClasses.asPath
+        task.systemProperty 'probe.unpacked', probeUnpackedLoader.asPath
         probeClasspaths.each { side, paths -> task.systemProperty "probe.${side}Classpath", paths.asPath }
     }
 }

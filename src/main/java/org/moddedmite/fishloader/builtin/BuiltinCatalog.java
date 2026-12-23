@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.Strictness;
 import net.fabricmc.loader.impl.util.UrlUtil;
+import net.xiaoyu233.fml.util.Constants;
 
 import java.io.IOException;
 import java.nio.file.FileSystems;
@@ -24,12 +25,17 @@ record BuiltinCatalog(List<Fallback> rules, List<BuiltinModule> modules) {
 
     record Fallback(String module, String name, int priority, String warning) {}
 
+    static Path resourceRoot() {
+        Path source = UrlUtil.LOADER_CODE_SOURCE;
+        String resources = System.getProperty("fishloader.builtinResources");
+        return resources != null && Files.isDirectory(source) ? Path.of(resources).toAbsolutePath().normalize() : source;
+    }
+
     static BuiltinCatalog load() {
         Path source = UrlUtil.LOADER_CODE_SOURCE;
         try {
             if (Files.isDirectory(source)) {
-                String resources = System.getProperty("fishloader.builtinResources");
-                return read(resources == null ? source : Path.of(resources));
+                return read(resourceRoot());
             }
             try (var jar = FileSystems.newFileSystem(source)) {
                 return read(jar.getPath("/"));
@@ -52,6 +58,7 @@ record BuiltinCatalog(List<Fallback> rules, List<BuiltinModule> modules) {
         var ids = new HashSet<String>();
         var packages = new HashSet<String>();
         var configs = new HashMap<String, String>();
+        configs.put(Constants.LOADER_MIXINS, Constants.MOD_ID);
         for (String path : declarations(index)) {
             Path file = root.resolve(path);
             String id = path.substring(0, path.indexOf('/'));

@@ -156,9 +156,33 @@ public final class LaunchProbe {
                 throw new AssertionError("Builtin did not share loader origin and version");
             }
             var sources = ModResourceManager.resourceSources().stream().map(m -> m.getMetadata().getId()).toList();
-            if (ModResourceManager.getNamespaces().contains(id)
-                    || !sources.equals(FishLoader.isServer() ? List.of() : List.of("fishloader", "fishloader_lifecycle_probe"))) {
+            boolean mounted = enabled && !FishLoader.isServer();
+            var expected = new ArrayList<String>();
+            if (!FishLoader.isServer()) {
+                expected.add("fishloader");
+                if (mounted) expected.add(id);
+                expected.add("fishloader_lifecycle_probe");
+            }
+            if (ModResourceManager.getNamespaces().contains(id) != mounted || !sources.equals(expected)) {
                 throw new AssertionError("Unexpected builtin resource source " + sources);
+            }
+            if (!FishLoader.isServer()) checkPrivatePack(mounted);
+        }
+
+        private static void checkPrivatePack(boolean mounted) throws Exception {
+            var packs = net.xiaoyu233.fml.reload.utils.ModResourcePack.discover();
+            var names = packs.stream().map(net.xiaoyu233.fml.reload.utils.ModResourcePack::getPackName).toList();
+            var marker = new net.minecraft.ResourceLocation("fish-probe", "marker.txt", false);
+            if (!names.equals(mounted ? List.of("fishloader", "fish-probe") : List.of("fishloader"))
+                    || marker.exists() != mounted || packs.getFirst().resourceExists(marker)) {
+                throw new AssertionError("Unexpected private packs " + names);
+            }
+            if (mounted) {
+                try (var input = packs.getLast().getInputStream(marker)) {
+                    if (!new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).strip().equals("private asset")) {
+                        throw new AssertionError("Wrong private resource");
+                    }
+                }
             }
         }
 

@@ -1,4 +1,4 @@
-package net.xiaoyu233.fml.reload.transform.client;
+package org.moddedmite.fishloader.builtin.config_ui.game.mixin;
 
 import net.minecraft.*;
 import net.xiaoyu233.fml.FishLoader;

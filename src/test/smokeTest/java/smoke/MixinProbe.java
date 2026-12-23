@@ -1,6 +1,7 @@
 package smoke;
 
 import net.xiaoyu233.fml.FishLoader;
+import net.xiaoyu233.fml.FishModLoader;
 import net.xiaoyu233.fml.ModResourceManager;
 import net.xiaoyu233.fml.config.LoaderConfig;
 import net.xiaoyu233.fml.relaunch.Bootstrap;
@@ -68,9 +69,14 @@ public final class MixinProbe {
     private static List<String> discover(ClassLoader loader) throws IOException {
         var declarations = new ArrayList<String>();
         var source = FishLoader.class.getProtectionDomain().getCodeSource().getLocation();
+        boolean unpacked = Files.isDirectory(net.fabricmc.loader.impl.util.UrlUtil.LOADER_CODE_SOURCE);
+        if (unpacked != (System.getProperty("fishloader.builtinResources") != null)) {
+            throw new AssertionError("Unexpected loader source " + source);
+        }
         var classes = new ArrayList<String>();
         for (String root : MixinBaseline.ROOTS) {
-            classes.addAll(PackageLoader.findClassInJar(root, source, Mixin.class));
+            classes.addAll(unpacked ? PackageLoader.getClasses(root, FishLoader.class.getClassLoader(), Mixin.class)
+                    : PackageLoader.findClassInJar(root, source, Mixin.class));
         }
         for (String name : classes) {
             var node = new ClassNode();
@@ -113,12 +119,20 @@ public final class MixinProbe {
             }
             Mixins.registerErrorHandlerClass(LoaderProbe.StrictMixins.class.getName());
             var loader = Launch.knotLoader.getClassLoader();
+            var pending = List.copyOf(Mixins.getConfigs());
+            FishLoader.registerModloaderMixin(loader);
+            FishModLoader.registerModloaderMixin(loader);
+            if (!pending.equals(List.copyOf(Mixins.getConfigs()))) throw new AssertionError("Repeated platform registration");
             var baseline = MixinBaseline.read();
-            MixinBaseline.check("Packaged declarations", baseline.stream()
+            MixinBaseline.check("Compiled declarations", baseline.stream()
                     .map(row -> row.mixin() + " -> " + row.target() + (row.accessor() ? " (accessor)" : ""))
                     .toList(), discover(loader));
             boolean video = Boolean.getBoolean("probe.expectVideo");
             boolean terrain = Boolean.getBoolean("probe.expectTerrain");
+            boolean configUi = Boolean.getBoolean("probe.expectConfigUi");
+            verifyModule("fish-mite", true);
+            verifyModule("fish-resource", side.equals("client"));
+            verifyModule("fish-config-ui", configUi);
             verifyModule("fish-video", video);
             verifyModule("fish-terrain", terrain);
             Integer cap = Integer.getInteger("probe.expectCap");
@@ -129,7 +143,7 @@ public final class MixinProbe {
             for (var row : baseline) {
                 // Load even targets with no active entry to catch unwanted client injections.
                 var expected = targets.computeIfAbsent(row.target(), key -> new ArrayList<>());
-                if (row.active(side, video, terrain)) expected.add(new Declaration(row.mixin(), row.accessor()));
+                if (row.active(side, video, terrain, configUi)) expected.add(new Declaration(row.mixin(), row.accessor()));
             }
             var rows = new ArrayList<String>();
             int passed = 0, failed = 0, uncovered = 0;

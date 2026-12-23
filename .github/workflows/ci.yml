@@ -123,7 +123,7 @@ jobs:
             echo "### Built-in Mixin checks ($RUNNER_OS / $RUNNER_ARCH)"
             echo '| Scenario | Targets | Passed | Failed | Uncovered |'
             echo '| --- | ---: | ---: | ---: | ---: |'
-            for side in client server terrain opengl vulkan noVideo noTerrain classic; do
+            for side in client server terrain opengl vulkan noVideo noTerrain noConfig classic server-unpacked terrain-unpacked; do
               report="build/reports/mixins/$side.tsv"
               if [[ -s "$report" ]]; then
                 awk -F '\t' -v side="$side" '{ sub(/\r$/, "") } NR > 1 { if (!seen[$3]++) total++; counts[$1]++ }
