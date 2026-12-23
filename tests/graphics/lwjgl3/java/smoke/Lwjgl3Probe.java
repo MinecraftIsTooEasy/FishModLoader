@@ -33,6 +33,8 @@ public final class Lwjgl3Probe {
     private static int panoramaCalls, windowCalls, screenshotWidths, screenshotHeights;
 
     public static void main(String[] args) throws Exception {
+        java.awt.Canvas parent = org.lwjglx.opengl.Display.getParent();
+        if (parent != null) throw new AssertionError("Unexpected AWT parent for SDL window");
         if (LOADER.getResource("org/lwjgl/opengl/Display.class") != null
                 || LOADER.getResource("org/lwjgl/util/glu/GLU.class") != null) {
             throw new AssertionError("LWJGL 2 leaked onto the client classpath");

@@ -86,6 +86,8 @@ public final class Display {
         }
     }
 
+    /** SDL owns a standalone window, so LWJGL 2 callers have no parent canvas. */
+    public static java.awt.Canvas getParent() { return null; }
     public static DisplayMode getDisplayMode() { return mode; }
     public static int getWidth() { return width; }
     public static int getHeight() { return height; }
