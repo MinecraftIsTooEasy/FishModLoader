@@ -78,15 +78,10 @@ allow 'fish-skin', fml + 'classloading.KnotClassLoaderInterface', 'getClassLoade
 allow 'fish-video', fml + 'config.VideoOption', 'VULKAN', 'BATCH', 'BUDGET', 'METAL',
         'values()', 'saved()', 'defaults()', 'locked()', 'requested()', 'forcedVulkan()', 'save(java.util.Set,int)'
 
-allow 'fish-handshake', loader, 'getModsMapForLoginCheck()', 'getModsJson()'
+allow 'fish-handshake', loader, 'getModInfosForLoginCheck()', 'getModsJson()'
 allow 'fish-handshake', fml + 'util.Constants', 'MOD_ID', 'LEGACY_MOD_ID', 'LOGIN_SIGNATURE'
-allow 'fish-handshake', fml + 'util.RemoteModInfo', '<init>(net.fabricmc.loader.impl.metadata.LoaderModMetadata)',
+allow 'fish-handshake', fml + 'util.RemoteModInfo',
         'readFromJson(com.google.gson.JsonArray)', 'getModid()', 'getModVer()', 'canBeUsedAt(net.fabricmc.api.EnvType)'
-allow 'fish-handshake', 'net.fabricmc.loader.impl.ModContainerImpl', 'getMetadata()'
-// Required only for resolving the legacy container hierarchy and constructor descriptor.
-allow 'fish-handshake', 'net.fabricmc.loader.ModContainer', '-'
-allow 'fish-handshake', 'net.fabricmc.loader.impl.metadata.LoaderModMetadata', '-'
-allow 'fish-handshake', 'net.fabricmc.loader.metadata.LoaderModMetadata', '-'
 
 ext.configureBuiltinAccess = { Project mod, boolean fixture ->
     def inputs = mod.fishBuiltin

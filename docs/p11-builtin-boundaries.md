@@ -1,6 +1,6 @@
 # P11 内置模块编译边界
 
-P11a 已抽出编译和测试约定。P11b 已限制正式模块与测试模块的生产源码对 Loader 的静态访问。P11c 已接入跨模块 API 导出和装配期字节码检查。下一步 P11d 清理握手模块对 Fabric 实现类型的依赖。玩家安装方式、发布坐标、旧 Mod 二进制接口和启停规则保持原样。
+P11a 已抽出编译和测试约定。P11b 已限制正式模块与测试模块的生产源码对 Loader 的静态访问。P11c 已接入跨模块 API 导出和装配期字节码检查。P11d 已移除握手模块对 Fabric 实现类型的直接依赖。玩家安装方式、发布坐标、旧 Mod 二进制接口和启停规则保持原样。
 
 ## P11a 使用方式
 
@@ -89,7 +89,7 @@ bash gradlew launchTest --tests BuiltinLaunchTest.lifecycle
 
 | 消费方 | 现有入口 | 撤销条件 |
 | --- | --- | --- |
-| fish-handshake | `FishLoader.getModsMapForLoginCheck/getModsJson`、`ModContainerImpl`、`LoaderModMetadata`、`RemoteModInfo` | 父侧提供只读登录快照，保留旧 ID、版本、顺序与包字节协议。优先移除两个 Fabric 实现类型 |
+| fish-handshake | `FishLoader.getModInfosForLoginCheck/getModsJson`、`RemoteModInfo` | 登录数据有独立接口，旧构造器、校验顺序和发包字节仍兼容 |
 | fish-skin、fish-probe | `Launch.knotLoader`、`KnotClassLoaderInterface`，仅测试另用 `Launch.blackboard` | 皮肤线程拿到正确的上下文加载器，测试改用独立的调用记录。测试例外仅在测试装配生效 |
 | fish-mite | `ModEntrypoints.initializeClient/initializeServer`、`FishLoader.getRuntimeNamespace/getMappingResolver`、`RuntimeNamespace` | 入口触发与枚举映射有专用接口，映射查询改走 `Loader` |
 | fish-resource | `ModResourceManager`、`StartupProfiler`、`FishLoader.invokeEntrypoints` | 资源来源、查询计时与语言回调有窄接口，资源顺序和重载回归通过 |
@@ -104,11 +104,18 @@ bash gradlew launchTest --tests BuiltinLaunchTest.lifecycle
 
 这张表是迁移盘点。实施时先核对源码、编译器解析和实际字节码，只保留仍有调用的条目。共享接口的新增与旧调用的删除分开审查，不为了清空清单扩大对外 API。
 
-### 第一处实际清理
+## P11d 握手只读快照
 
-[LoginModCheck](../builtins/fish-handshake/src/main/java/net/xiaoyu233/fml/network/LoginModCheck.java) 只需要登录列表中每项的环境、版本和 ID。当前调用 `FishLoader.getModsMapForLoginCheck()` 后，泛型推断把 `ModContainerImpl` 和 `LoaderModMetadata` 带进了握手字节码，即使源码没有显式导入它们。
+[LoginModCheck](../builtins/fish-handshake/src/main/java/net/xiaoyu233/fml/network/LoginModCheck.java) 通过 [FishLoader.getModInfosForLoginCheck()](../src/main/java/net/xiaoyu233/fml/FishLoader.java) 获取只读的 `List<RemoteModInfo>`。父加载器侧每次按 `ModRegistry.loginSnapshot()` 的迭代顺序提取 ID、版本和环境。旧的 `FishLoader` 和 `FishModLoader` 仍返回独立可修改的 Map 副本，`RemoteModInfo(LoaderModMetadata)` 保留原签名。
 
-建议在父侧为握手提供只读的 `List<RemoteModInfo>`，沿用 `ModRegistry.loginSnapshot()` 的过滤和迭代顺序，在父侧完成投影。旧 `getModsMapForLoginCheck()` 与 `RemoteModInfo(LoaderModMetadata)` 保持签名。握手模块继续负责比较、别名和协议编码。验收时同时检查旧二进制调用、列表顺序、包字节以及握手输出中不再出现上述两个实现类型。
+发包仍由 `getModsJson()` 按求解顺序生成列表，`LoginPayload` 负责线上旧 ID 转换。校验快照额外限制为已登记且适用于客户端的模组。两条路径都排除内置模块。
+
+[TestKit 回归](../tests/boundaries/java/org/moddedmite/fishloader/gradle/BuiltinPluginTest.java) 检查握手编译目录中没有 `ModContainerImpl`、旧 `ModContainer` 和两种 `LoaderModMetadata`，并拒绝握手代码回退到旧 Map 方法。正式索引检查实际字节码。[LoginProbe](../tests/probes/java/smoke/LoginProbe.java) 在双端对比旧门面和新快照的内容与顺序，验证只读约束，并用独立样本逐字节核对登录包。
+
+```sh
+bash gradlew :builtins:fish-handshake:test checkBuiltinBoundaries
+bash gradlew launchTest --tests LaunchTest.client --tests LaunchTest.server --tests BuiltinLaunchTest.lifecycle
+```
 
 ## 分阶段交付
 

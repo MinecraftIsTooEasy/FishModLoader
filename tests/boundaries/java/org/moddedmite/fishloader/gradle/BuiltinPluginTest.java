@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -154,6 +155,29 @@ class BuiltinPluginTest {
             "org.spongepowered.asm.mixin.MixinEnvironment"})
     void hiddenClassesAreAbsent(String type) throws IOException {
         rejected(project("fish-menu", "class Consumer { " + type + " value; }", ""), type);
+    }
+
+    @Test
+    void handshakeReadsLoginRequirementsWithoutFabricInternals() throws IOException {
+        var result = project("fish-handshake", """
+                import net.xiaoyu233.fml.FishLoader;
+                class Consumer {
+                    String id = FishLoader.getModInfosForLoginCheck().getFirst().getModid();
+                }
+                """, "").build();
+        assertEquals(TaskOutcome.SUCCESS, result.task(":compileJava").getOutcome());
+        var loader = root.resolve("out/fish-handshake/internal-api/net/fabricmc/loader");
+        for (String type : List.of("impl/ModContainerImpl", "ModContainer",
+                "impl/metadata/LoaderModMetadata", "metadata/LoaderModMetadata")) {
+            assertFalse(Files.exists(loader.resolve(type + ".class")), type);
+        }
+    }
+
+    @Test
+    void handshakeCannotReadTheLegacyContainerMap() throws IOException {
+        rejected(project("fish-handshake", """
+                class Consumer { Object map = net.xiaoyu233.fml.FishLoader.getModsMapForLoginCheck(); }
+                """, ""), "fish-handshake cannot access net.xiaoyu233.fml.FishLoader#getModsMapForLoginCheck()");
     }
 
     @Test

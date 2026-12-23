@@ -23,8 +23,25 @@ import java.util.Set;
 
 final class LoginProbe {
     static void verify() throws Exception {
+        checkLoginSnapshot();
         checkRoundTrip();
         checkInvalidPackets();
+    }
+
+    private static void checkLoginSnapshot() {
+        // Reproduce the pre-split call through the old facade, including the metadata constructor.
+        var legacy = FishModLoader.getModsMapForLoginCheck().values().stream()
+                .map(mod -> new RemoteModInfo(mod.getMetadata())).toList();
+        var snapshot = FishLoader.getModInfosForLoginCheck();
+        if (!RemoteModInfo.writeToJson(snapshot).equals(RemoteModInfo.writeToJson(legacy))) {
+            throw new AssertionError("Login requirements or their iteration order changed");
+        }
+        try {
+            snapshot.clear();
+            throw new AssertionError("Login requirements must be read-only");
+        } catch (UnsupportedOperationException expected) {
+            // The legacy map remains a mutable copy.
+        }
     }
 
     private static void checkEncryptedStream(byte[] packet) throws Exception {

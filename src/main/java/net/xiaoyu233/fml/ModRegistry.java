@@ -43,7 +43,7 @@ final class ModRegistry {
       mods = List.copyOf(ordered);
       byId = ImmutableMap.copyOf(index);
 
-      // Public enumeration and login retain resolver order. Callbacks and resources use plan order.
+      // Public enumeration and outgoing login JSON retain resolver order. Callbacks and resources use plan order.
       var callbacks = new ArrayList<ModContainerImpl>();
       if (plan != null) plan.activeIds().forEach(id -> callbacks.add(byId.get(id)));
       bundled = Set.copyOf(callbacks);

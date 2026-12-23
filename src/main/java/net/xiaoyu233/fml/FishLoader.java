@@ -21,6 +21,7 @@ import net.xiaoyu233.fml.relaunch.Launch;
 import net.xiaoyu233.fml.relaunch.ModEntrypoints;
 import net.xiaoyu233.fml.relaunch.StartupProfiler;
 import net.xiaoyu233.fml.util.Constants;
+import net.xiaoyu233.fml.util.RemoteModInfo;
 import org.apache.logging.log4j.Logger;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.moddedmite.fishloader.builtin.BuiltinPlan;
@@ -171,6 +172,14 @@ public final class FishLoader {
 
    public static Map<String, ModContainerImpl> getModsMapForLoginCheck() {
       return mods.loginSnapshot();
+   }
+
+   /** Read-only login requirements in the iteration order of the legacy map snapshot. */
+   public static List<RemoteModInfo> getModInfosForLoginCheck() {
+      return getModsMapForLoginCheck().values().stream()
+              .map(ModContainerImpl::getMetadata)
+              .map(RemoteModInfo::new)
+              .toList();
    }
 
    public static boolean hasMod(String modid) {

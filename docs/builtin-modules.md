@@ -209,11 +209,11 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 | 消费者 | 处理新增内置 Mod 的方式 |
 | --- | --- |
 | `hasMod`、`getModContainer`、`getModsMap`、求解器、启动日志 | 包含活动内置 Mod，每个 ID 仅一个容器，别名仅供查询 |
-| `getModsJson`、`LoginPayload.local`、`getModsMapForLoginCheck` | 排除新增内置 ID，保留原平台项、外部 Mod 及原有端过滤 |
+| `getModsJson`、`LoginPayload.local`、`getModsMapForLoginCheck`、`getModInfosForLoginCheck` | 排除新增内置 ID，保留原平台项、外部 Mod 及原有端过滤 |
 | `ModResourceManager` | Loader 的共享根只枚举一次，外部包优先级不变 |
 | 故障报告 | 按阶段列出全部声明、开关、跳过原因和生效的 Mixin 配置 |
 
-[ModRegistry](../src/main/java/net/xiaoyu233/fml/ModRegistry.java) 中 `toJson()` 从全量列表生成，`registerForLogin()` 另外维护一张表。两处复用同一个来源谓词，保留两边原有端判断差异。保留 `FishModLoader` 签名及线上 `fishmodloader` 转换。不能只在服务端过滤。用固定旧包样本验证字节和列表顺序，禁止只用新注册表反推期望结果。
+[ModRegistry](../src/main/java/net/xiaoyu233/fml/ModRegistry.java) 的 `toJson()` 按求解顺序生成发包列表，`registerForLogin()` 另外登记适用于客户端的模组。握手模块从[只读快照](p11-builtin-boundaries.md#p11d-握手只读快照)获取校验列表，沿用旧 Map 副本的迭代顺序。保留 `FishModLoader` 签名及线上 `fishmodloader` 转换。用固定旧包样本验证字节和列表顺序，禁止只用新注册表反推期望结果。
 
 与存档或线上协议相关的模块必须随 Loader 同版本且强制启用。允许独立开关的模块不得产生对端必需的新数据。将来若允许双方自由组合协议功能，要先引入能力协商。首版保持区块、NBT、ID 表、`fml_version` 及包布局原样。
 

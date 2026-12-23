@@ -27,9 +27,7 @@ public final class LoginModCheck {
         }
         if (client == null) return Optional.empty();
 
-        var server = FishLoader.getModsMapForLoginCheck().values().stream()
-                .map(mod -> new RemoteModInfo(mod.getMetadata())).toList();
-        var problems = compare(server, client, allowClientMods);
+        var problems = compare(FishLoader.getModInfosForLoginCheck(), client, allowClientMods);
         return problems.isEmpty() ? Optional.empty() : Optional.of(String.join("\n", problems));
     }
 
