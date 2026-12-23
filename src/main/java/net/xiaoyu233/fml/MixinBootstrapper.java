@@ -31,6 +31,7 @@ final class MixinBootstrapper {
    static void initialize(List<ModContainerImpl> mods, EnvType environment) {
       registerModloaderMixin(Launch.knotLoader.getClassLoader());
       if (environment == EnvType.CLIENT && net.xiaoyu233.fml.util.MITEReleaseAccess.miteRelease == 196) {
+         Mixins.addConfiguration("fish.video.mixins.json");
          String renderer = System.getProperty("fish.renderer", "opengl").strip();
          if (Boolean.getBoolean("fish.vulkan.terrainBudget")
                  && ("auto".equalsIgnoreCase(renderer) || "vulkan".equalsIgnoreCase(renderer))) {

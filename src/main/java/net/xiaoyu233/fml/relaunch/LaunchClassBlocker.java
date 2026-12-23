@@ -16,6 +16,7 @@ public class LaunchClassBlocker {
         loader.blockClassPrefix("com.chocohead.mm.");
 
         // These types reference transformed game classes and must share their loader.
+        loader.whitelistClassPrefix("net.xiaoyu233.fml.video.VideoScreen");
         loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.util.");
         loader.whitelistClassPrefix("net.xiaoyu233.fml.reload.utils.");
         // RIC supplies these legacy packages from its mod JAR.

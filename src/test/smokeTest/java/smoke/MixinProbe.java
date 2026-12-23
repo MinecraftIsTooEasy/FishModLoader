@@ -105,6 +105,10 @@ public final class MixinProbe {
             boolean enabled = Boolean.getBoolean("probe.expectTerrain");
             var cameras = targets.computeIfAbsent(camera, key -> new ArrayList<>());
             if (enabled) cameras.add(new Declaration(terrain, false));
+            String video = "net.xiaoyu233.fml.video.mixin.VideoSettingsMixin";
+            String options = "net.minecraft.GuiOptions";
+            var menus = targets.computeIfAbsent(options, key -> new ArrayList<>());
+            if (side.equals("client")) menus.add(new Declaration(video, false));
             var rows = new ArrayList<String>();
             int passed = 0, failed = 0, uncovered = 0;
             for (var entry : targets.entrySet()) {
@@ -125,6 +129,8 @@ public final class MixinProbe {
                     continue;
                 }
                 var applied = Mixins.getMixinsForClass(target);
+                if (options.equals(target) && applied.stream().anyMatch(info -> video.equals(info.getClassName())) != side.equals("client"))
+                    throw new AssertionError("Unexpected video settings configuration on " + side);
                 if (camera.equals(target) && applied.stream().anyMatch(info -> terrain.equals(info.getClassName())) != enabled)
                     throw new AssertionError("Unexpected terrain configuration on " + side);
                 for (var mixin : entry.getValue()) {

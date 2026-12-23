@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "net.xiaoyu233.fml.video.mixin",
+  "client": ["VideoSettingsMixin"],
+  "injectors": { "defaultRequire": 0 }
+}
