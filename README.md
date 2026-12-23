@@ -14,7 +14,7 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 | `bash gradlew runClient` | Launch the MITE client |
 | `bash gradlew runServer` | Launch a dedicated server |
 | `bash gradlew check` | Run the JUnit suites and headless compatibility checks |
-| `bash gradlew checkBuiltinBaseline` | Run the [core tests](tests/README.md) for module loading, compilation boundaries and packaged startup |
+| `bash gradlew checkBuiltinBaseline` | Run the core tests for module loading, compilation boundaries and packaged startup |
 | `bash gradlew launchTest` | Run the packaged client, server, legacy mod and Mixin checks without a display |
 | `bash gradlew checkFishLoaderRuntimeMetadata` | Verify the runtime descriptor and 32 native binaries for x64 and ARM64 on Windows, Linux and macOS |
 | `bash gradlew checkRendererModes smokeLwjgl3 smokeAutoRenderer` | Check renderer selection, legacy GL calls and LWJGL linkage without a window |

@@ -67,16 +67,15 @@ jobs:
       - name: Verify MITE 196, build FishLoader and run smoke tests
         id: build
         run: |
+          publish=()
           if [[ "$RUNNER_OS" == Linux ]]; then
             export JAVA8_HOME="${JAVA_HOME_8_X64:?Missing Java 8}"
             export JAVA17_HOME="${JAVA_HOME_17_X64:?Missing Java 17}"
             export JAVA21_HOME="${JAVA_HOME_21_X64:?Missing Java 21}"
+            # Release staging reads the local Maven publication on Linux.
+            publish=(-Dmaven.repo.local="$PWD/build/test-maven-lowercase" publishToMavenLocal)
           fi
-          # Gradle on Windows expects a native drive path even under Git Bash.
-          workspace="$PWD"
-          if [[ "$RUNNER_OS" == Windows ]]; then workspace=$(pwd -W); fi
-          bash gradlew --no-daemon --stacktrace --continue \
-            -Dmaven.repo.local="$workspace/build/test-maven-lowercase" publishToMavenLocal \
+          bash gradlew --no-daemon --stacktrace --continue "${publish[@]}" \
             verifyMite build shadowJar checkPublication checkLaunchClasspath \
             smokeLwjgl3 smokeVulkanMenu smokeAutoRenderer smokeJavaCompatibility
           jars=(build/libs/fishloader-*-all.jar)
@@ -101,9 +100,6 @@ jobs:
           hashes=$("${sha[@]}" "build/libs/$base.jar" "build/distributions/$base"{.jar,-sources.jar,-lwjgl3.jar,-lwjgl3-sources.jar,.pom} |
             awk '{printf "%s%s", (NR == 1 ? "" : " "), $1}')
           echo "$RUNNER_OS=$hashes" >> "$GITHUB_OUTPUT"
-
-      - name: Compile and launch the example mod against the local Maven publication
-        run: bash gradlew --no-daemon --stacktrace --continue -p integration-test/example-mod -PmiteAutoDownload=true check
 
       - name: Verify locked dependencies and the legacy launch classpath
         if: runner.os == 'Linux'

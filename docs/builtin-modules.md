@@ -261,13 +261,13 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 | P7 配置 | 声明模块设置、独立视频设置、保留旧字段 | 禁用后保留配置、重载同步、启动诊断独立、帧率迁移失败不丢旧值 |
 | P8 公共库与兼容门面 | 独立编译配置库、公共 API 和旧版门面 | 新入口脱离核心编译，旧 Mod 无需重编译，关闭旧格式发现后兼容类仍可用 |
 | P9 启动组件 | 映射与缓存、LWJGL 转换、启动诊断 | 三个组件脱离核心编译，冷启动与缓存命中报告、双端映射、渲染和类导出通过回归 |
-| [P10 测试基础设施](../tests/README.md) | 单元测试跟随模块，双端启动使用独立 JVM | 游戏类路径和发行物均隔离测试依赖 |
+| P10 测试基础设施 | 单元测试跟随模块，双端启动使用独立 JVM | 游戏类路径和发行物均隔离测试依赖 |
 
 ### P0 回归基线
 
 用 JDK 25 运行 `bash gradlew checkBuiltinBaseline`，也可用 `check` 一并执行兼容性检查。三个 Gradle JVM 测试套件使用 JUnit Jupiter，配置见 [testing.gradle](../gradle/testing.gradle)。
 
-- `test` 检查模块计划、配置读写和握手规则。运行目录与筛选命令见[测试说明](../tests/README.md)。
+- `test` 检查模块计划、配置读写和握手规则。按需运行 `:test`、`:config:test` 或 `:builtins:fish-handshake:test`。
 - `builtinPluginTest` 使用 Gradle TestKit 验证内置模块的依赖和访问权限。
 - `launchTest` 在 `tests/launch/java` 中为每个场景启动独立 JVM。子进程只加载游戏侧依赖与 `tests/probes` 中所需的探针。双端使用相同的生命周期测试 Mod。
 
