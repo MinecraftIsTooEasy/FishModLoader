@@ -74,7 +74,7 @@ public final class Example implements ModInitializer {
 
 [FishModLoader](../src/loader-compat/java/net/xiaoyu233/fml/FishModLoader.java) 和 [Configs](../src/loader-compat/java/net/xiaoyu233/fml/config/Configs.java) 只改变编译归属。保留字段描述符、嵌套类、方法、异常和原来的静态初始化语义。验证 `CONFIG_REGISTRY`、`FieldReference`、容器与日志对象身份，覆盖旧门面先访问的情况。旧 Mixin 构造与扫描辅助类一起迁移，保留外部调用能力。
 
-`fish-legacy` 继续只决定是否依次尝试 `fml.mod.json` 和 `fabric.mod.json`。[LaunchTest.jarServer](../src/launchTest/java/org/moddedmite/fishloader/LaunchTest.java) 分别使用两种旧描述文件启动独立服务端，还会在关闭发现规则后使用 `fish.mod.json` 加载同一份字节码，验证旧门面和 `fishmodloader` 别名仍可用。`DiscoveryTest.disablesFallbacks` 覆盖关闭规则后只有旧描述文件的 Mod。P8 不调整旧 AW 头、登录协议、`modfixer` 或 RIC。
+`fish-legacy` 继续只决定是否依次尝试 `fml.mod.json` 和 `fabric.mod.json`。[LaunchTest.jarServer](../tests/launch/java/org/moddedmite/fishloader/LaunchTest.java) 分别使用两种旧描述文件启动独立服务端，还会在关闭发现规则后使用 `fish.mod.json` 加载同一份字节码，验证旧门面和 `fishmodloader` 别名仍可用。`DiscoveryTest.disablesFallbacks` 覆盖关闭规则后只有旧描述文件的 Mod。P8 不调整旧 AW 头、登录协议、`modfixer` 或 RIC。
 
 ## 构建与验收
 

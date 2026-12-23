@@ -36,7 +36,7 @@ R196 的 `EntityRenderer.renderWorld(float,long)` 有一处调用 `RenderGlobal.
 
 - M1 可单独启用。M2 可提前只提供队列读数，此时远处操作无条件交还原版。异步试验需要 M1 的批次上下文和 M2、M3 的配合。用 `try/finally` 清理上下文，重入直接走原路径。
 - 用完整方法描述符与 `rebuild` 区段限定 M2，验证恰好命中一处。检查两种运行命名空间。遇到未知渲染修改、调用链被替换或目标形状不符时禁用对应优化。避免仅凭调用序号猜测远近。
-- 扩展 [MixinProbe](../src/test/smokeTest/java/smoke/MixinProbe.java) 单独核对可选配置、实际命中及关闭时零应用。新增生产类、注入位置、字段访问和测试钩子分开列账。测试探针只打进测试包。
+- 扩展 [MixinProbe](../tests/probes/java/smoke/MixinProbe.java) 单独核对可选配置、实际命中及关闭时零应用。新增生产类、注入位置、字段访问和测试钩子分开列账。测试探针只打进测试包。
 
 ## 实施顺序
 

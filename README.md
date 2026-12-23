@@ -42,7 +42,7 @@ Each root suite writes HTML to `build/reports/tests/<task>/index.html` and JUnit
 
 ## Mod entrypoints
 
-From any mod entrypoint, use [Loader.getInstance()](src/loader-api/java/org/moddedmite/fishloader/api/Loader.java) to query the environment, lifecycle phase, loaded mods and mappings. [ApiProbe](src/apiProbe/java/smoke/ApiProbe.java) shows how to register a configuration before initialization. The API ships in the existing FishLoader JAR. The `:loader-api` and `:config` projects are internal build boundaries.
+From any mod entrypoint, use [Loader.getInstance()](src/loader-api/java/org/moddedmite/fishloader/api/Loader.java) to query the environment, lifecycle phase, loaded mods and mappings. [ApiProbe](tests/compatibility/api/java/smoke/ApiProbe.java) shows how to register a configuration before initialization. The API ships in the existing FishLoader JAR. The `:loader-api` and `:config` projects are internal build boundaries.
 
 ## Mod discovery
 

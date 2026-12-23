@@ -167,16 +167,17 @@ tasks.register('copyLogConfig', Copy) {
 // Exercise the packaged loader in isolation without opening a window or starting a world.
 sourceSets {
     lwjgl3Test {
-        java.srcDirs = ['src/test/lwjgl3Test/java']
-        resources.srcDirs = ['src/test/lwjgl3Test/resources']
+        java.srcDirs = ['tests/graphics/lwjgl3/java']
+        resources.srcDirs = ['tests/graphics/lwjgl3/resources']
         compileClasspath += sourceSets.lwjgl3.runtimeClasspath + sourceSets.main.output + configurations.shaded + configurations.vulkanLibraries
     }
     smokeTest {
-        java.srcDirs = ['src/test/smokeTest/java']
-        resources.srcDirs = ['src/test/smokeTest/resources']
+        java.srcDirs = ['tests/probes/java', 'tests/compatibility/java', 'tests/benchmark/java',
+                        'tests/world/java', 'tests/graphics/video/java']
+        resources.srcDirs = ['tests/probes/resources']
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath + configurations.gameCompile + launchLibraries + sourceSets.lwjgl3.output
         if (project.hasProperty('ricJar')) {
-            java.srcDir 'src/test/smokeTest/ric'
+            java.srcDir 'tests/probes/ric'
             compileClasspath += files(project.property('ricJar'))
         }
     }
@@ -287,7 +288,7 @@ tasks.register('benchmarkStartup', JavaExec) {
     systemProperty 'probe.serverClasspath', files(sourceSets.smokeTest.output, serverFiles).asPath
     mainClass = 'smoke.StartupBenchmark'
     systemProperty 'fishloader.profileStartup', providers.gradleProperty('profileStartup').getOrElse('false')
-    args runConfig.localJar.absolutePath, file('src/test/smokeTest/lifecycle').absolutePath,
+    args runConfig.localJar.absolutePath, file('tests/mods/lifecycle').absolutePath,
             providers.gradleProperty('benchmarkRuns').getOrElse('3')
     doFirst { workingDir.mkdirs() }
 }
@@ -480,7 +481,7 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
                 project.delete(new File(folder, 'frames.csv'), new File(folder, 'profile.txt'), new File(folder, 'trace.csv'))
                 project.sync {
                     from(sourceSets.smokeTest.output.classesDirs) { include 'worldprobe/**' }
-                    from('src/test/smokeTest/world') {
+                    from('tests/world/mod') {
                         if (terrain && providers.gradleProperty('meshCoverage').isPresent()) {
                             filesMatching('worldprobe.mixins.json') {
                                 filter { line -> line.replace('"ChunkProbe"', '"ChunkProbe", "MeshProbe"') }
@@ -515,7 +516,7 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
             doFirst {
                 project.sync {
                     from(sourceSets.smokeTest.output.classesDirs) { include 'videoprobe/**' }
-                    from 'src/test/smokeTest/video'
+                    from 'tests/graphics/video/mod'
                     into probe
                 }
                 def config = new File(folder, 'config')

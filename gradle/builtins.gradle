@@ -151,7 +151,7 @@ tasks.named('test', Test) {
 def staged = layout.buildDirectory.dir('builtinTests/declarations')
 def stage = tasks.register('stageBuiltinTestDeclarations', Sync) {
     from(declarations)
-    from('src/test/builtins') { testModules.each { id -> include "$id/*.json" } }
+    from('tests/mods/builtins') { testModules.each { id -> include "$id/*.json" } }
     implementations.each { id, mod -> from(mod.file('src/main/assets')) { into "$id/assets" } }
     into(staged)
 }

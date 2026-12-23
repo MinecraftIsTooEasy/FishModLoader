@@ -79,6 +79,6 @@ public final class FixSettings {
 | P7b | 迁移握手与游戏调试设置 | 服务端开关影响登录校验。关闭 `fish-debug` 后启动日志与类导出开关仍生效。旧 `DEVENV` 与 `DEV_ENV` 共享状态 |
 | P7c | 收拢视频启动设置，完成双端兼容回归 | 旧 `Client.fpsLimit` 只在目标写入或校验成功后移除。已存在的新值优先。验证 JVM 覆盖、关闭视频界面、重启生效和专服无视频文件 |
 
-复用 Gradle JVM 测试套件。单元测试覆盖声明冲突与无磁盘组装，`integrationTest` 扩展 [StorageTest](../src/integrationTest/java/org/moddedmite/fishloader/StorageTest.java) 覆盖未知字段保留、损坏文件、较新版本防覆盖、重复注册和保存失败后的内存值。启动测试分别以 `Configs`、`LoaderConfig` 和 `FishLoader` 为首次访问点，在独立 JVM 验证初始化顺序。测试专用模块增加一个无旧字段的新键，确认无需改动核心且正式产物不含该键。
+复用 Gradle JVM 测试套件。单元测试覆盖声明冲突与无磁盘组装，`integrationTest` 扩展 [StorageTest](../tests/integration/java/org/moddedmite/fishloader/StorageTest.java) 覆盖未知字段保留、损坏文件、较新版本防覆盖、重复注册和保存失败后的内存值。启动测试分别以 `Configs`、`LoaderConfig` 和 `FishLoader` 为首次访问点，在独立 JVM 验证初始化顺序。测试专用模块增加一个无旧字段的新键，确认无需改动核心且正式产物不含该键。
 
 完成条件包括 `checkLoaderCore` 独立编译、`check`、`checkPublication`、目录与 Jar 启动、Loom named 双端、旧版 Mod 链接和视频回退测试。保持现有通用任务名。RIC、配置库独立发布和按模块拆分磁盘文件不在本阶段范围内。

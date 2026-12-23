@@ -7,13 +7,13 @@ plugins {
 }
 
 sourceSets {
-    apiProbe
+    apiProbe { java.srcDirs = ['tests/compatibility/api/java'] }
     bootstrap
     lwjgl3
     shaderCompiler
     lwjglCheck {
-        java.srcDirs = ['src/test/lwjglCheck/java']
-        resources.srcDirs = ['src/test/lwjglCheck/resources']
+        java.srcDirs = ['tests/compatibility/lwjgl/java']
+        resources.srcDirs = ['tests/compatibility/lwjgl/resources']
         compileClasspath += sourceSets.main.runtimeClasspath
         runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.lwjgl3.runtimeClasspath
     }

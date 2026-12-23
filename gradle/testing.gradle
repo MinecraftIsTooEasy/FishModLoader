@@ -12,7 +12,11 @@ dependencies {
     integrationTestImplementation files(loaderJar, gameJar)
 }
 
-def fixtures = file('src/test/smokeTest')
+sourceSets.integrationTest.java.srcDirs = ['tests/integration/java']
+sourceSets.integrationTest.resources.srcDirs = ['tests/integration/resources']
+sourceSets.launchTest.java.srcDirs = ['tests/launch/java']
+
+def fixtures = file('tests/mods')
 def ric = providers.gradleProperty('ricJar').map { file(it) }
 def configureIntegration = { Test task ->
     task.workingDir = layout.buildDirectory.dir("smoke/${task.name}").get().asFile
