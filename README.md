@@ -19,6 +19,7 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 | `bash gradlew testVulkanGeometry` | Verify MITE-style vertex arrays, matrix transforms, indexed quads and GPU display-list reuse |
 | `bash gradlew runVulkanMenu` | Open the R196 menu in an isolated Vulkan 1.4 client |
 | `bash gradlew smokeVulkanMenu` | Check R196 linkage and detect direct OpenGL calls in Vulkan mode without a window |
+| `bash gradlew testVulkanVideo testFallbackVideo` | Open all five R196 video tabs, compare the 14 MITE controls, save a preset on OpenGL, and relaunch with and without Vulkan libraries |
 | `bash gradlew testVulkanMenu testOpenGLMenu` | Reload resources and verify mixed Chinese and English text, panorama orientation and F2 screenshots on both backends |
 | `bash gradlew runVulkanWorld` | Try single-player world rendering in an isolated Vulkan 1.4 client |
 | `bash gradlew testVulkanWorld` | Verify terrain, a cross-chunk scene, dimension changes, saving and re-entry on a desktop |
@@ -68,12 +69,43 @@ per-platform natives for `auto` and `vulkan`. Resolve the listed coordinates
 without transitive dependencies. Only macOS needs the MoltenVK native JAR.
 Dedicated servers use neither section.
 
+### R196 video settings
+
+Open **Options → Video Settings**. General, Quality and Advanced use MITE's
+original controls and live settings in `options.txt`, including the locked
+brightness slider. **Advanced → Classic MITE settings** opens the full original
+layout. R195 keeps its original screen.
+
+The **Loader cap** on General edits `Client.fpsLimit` in
+`config/fishmodloader.json`. Click to cycle forward or Shift-click to go back.
+Apply updates this cap immediately. The original MITE Performance control
+remains available alongside it.
+
+On **Performance**, choose a preset or change individual options.
+
+| Preset | Renderer and optional features |
+|---|---|
+| Compatible | OpenGL with the optional Vulkan features off |
+| Balanced | Prefer Vulkan with automatic OpenGL fallback and terrain batching where supported |
+| Performance | Balanced plus a terrain update budget and Metal output on supported Macs with VSync off |
+
+Presets leave MITE options and the FPS cap unchanged. **Reset Loader** resets
+the renderer preferences and Loader cap. **Apply** and **Done** save renderer
+preferences to `config/fish-video.json` for the next launch. Escape discards
+unapplied FishLoader edits. Explicit JVM arguments take priority and lock the
+corresponding controls for that launch.
+
+**Details** shows the running renderer, device, presentation path, terrain
+batch state, menu frame time and any Vulkan startup failure. The menu's Vulkan
+choice uses `auto`. If a launcher omits the optional Vulkan libraries, the
+client falls back to OpenGL. The Gradle client includes both sets of libraries.
+
 ### R196 Vulkan experiments
 
 These switches default to off. Add them individually to the client JVM or the
 Gradle command, for example
 `bash gradlew runClient -Dfish.renderer=vulkan -Dfish.vulkan.terrainBudget=true`.
-Restart without the switches to restore normal rendering.
+Restart without the switches to use the saved preferences.
 
 | JVM property | Effect |
 |---|---|

@@ -519,8 +519,9 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
 }
 
 // The previews and verification clients never use the normal game directory.
-['runVulkanMenu', 'testVulkanMenu', 'testOpenGLMenu', 'testAutoMenu', 'testAutoFallbackMenu', 'runVulkanWorld', 'testVulkanWorld', 'testOpenGLWorld',
+['testOpenGLVideo', 'testVulkanVideo', 'testFallbackVideo', 'runVulkanMenu', 'testVulkanMenu', 'testOpenGLMenu', 'testAutoMenu', 'testAutoFallbackMenu', 'runVulkanWorld', 'testVulkanWorld', 'testOpenGLWorld',
  'benchmarkVulkanTerrain', 'benchmarkOpenGLTerrain'].each { taskName ->
+    def video = taskName.endsWith('Video')
     def terrain = taskName.endsWith('Terrain')
     def verify = terrain || taskName.startsWith('test')
     def vulkan = taskName.contains('Vulkan') || taskName == 'testAutoMenu'
@@ -545,8 +546,8 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
         systemProperty 'minecraft.client.jar', game.absolutePath
         jvmArgs '--enable-native-access=ALL-UNNAMED'
         if (platform == 'macos') jvmArgs '-XstartOnFirstThread', '-Djava.awt.headless=true'
-        systemProperty 'fish.renderer', auto ? 'auto' : vulkan ? 'vulkan' : 'opengl'
-        if (!world && !auto && vulkan) systemProperty 'fish.vulkan.menu', 'true'
+        if (!video) systemProperty 'fish.renderer', auto ? 'auto' : vulkan ? 'vulkan' : 'opengl'
+        if (!video && !world && !auto && vulkan) systemProperty 'fish.vulkan.menu', 'true'
         if (verify) systemProperty 'probe.expectVulkan', vulkan
         if (stress) systemProperty 'probe.stress', 'true'
         systemProperty 'fish.lwjgl3.hidpi', providers.gradleProperty('hidpi').getOrElse(world ? 'false' : 'true')
@@ -648,6 +649,26 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
                         project.sync { from save.get(); into target }
                     } else project.delete(target)
                 }
+            } else if (video) {
+                dependsOn smokeTestClasses
+                if (taskName != 'testOpenGLVideo') dependsOn 'testOpenGLVideo'
+                def probe = new File(folder, 'probe')
+                classpath probe
+                systemProperty 'fabric.addMods', probe.absolutePath
+                systemProperty 'probe.expectFallback', taskName == 'testFallbackVideo'
+                doFirst {
+                    project.sync {
+                        from(sourceSets.smokeTest.output.classesDirs) { include 'videoprobe/**' }
+                        from 'src/test/smokeTest/video'
+                        into probe
+                    }
+                    def config = new File(folder, 'config')
+                    project.delete(new File(config, 'fish-video.json'), new File(config, 'fishmodloader.json'))
+                    if (taskName != 'testOpenGLVideo') project.copy {
+                        from layout.buildDirectory.file('menu/testOpenGLVideo/config/fish-video.json')
+                        into config
+                    }
+                }
             } else {
                 dependsOn lwjgl3TestClasses
                 classpath sourceSets.lwjgl3Test.output
@@ -665,6 +686,7 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
                 project.delete(new File(folder, 'screenshots'), new File(folder, 'verified.txt'))
                 def options = new File(folder, 'options.txt')
                 options.text = world ? "lang:en_US\nviewDistance:${profile ? systemProperties['probe.distance'] : 2}\nmusic:0.0\nsound:0.0\n" : "lang:en_US\n"
+                if (video) options.text = "lang:${vulkan ? 'zh_CN' : 'en_US'}\nenableVsync:false\nmusic:0.0\nsound:0.0\n"
                 if (profile || stress) options << "enableVsync:false\nfpsLimit:3\n"
             }
         }
