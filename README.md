@@ -76,10 +76,14 @@ original controls and live settings in `options.txt`, including the locked
 brightness slider. **Advanced → Classic MITE settings** opens the full original
 layout. R195 keeps its original screen.
 
-The **Loader cap** on General edits `Client.fpsLimit` in
-`config/fishmodloader.json`. Click to cycle forward or Shift-click to go back.
-Apply updates this cap immediately. The original MITE Performance control
-remains available alongside it.
+**Max FPS** on General is the only frame cap control on R196. Click to cycle
+through the limits, including Unlimited, or Shift-click to go back. Apply
+changes the cap immediately. MITE's original Performance mode still affects
+terrain scheduling but cannot cap FPS. VSync is independent.
+
+The first R196 client launch moves the previous `Client.fpsLimit` from
+`config/fishmodloader.json` into `config/fish-video.json` unless the video
+file already has a limit. Video preferences are managed in-game.
 
 On **Performance**, choose a preset or change individual options.
 
@@ -90,7 +94,7 @@ On **Performance**, choose a preset or change individual options.
 | Performance | Balanced plus a terrain update budget and Metal output on supported Macs with VSync off |
 
 Presets leave MITE options and the FPS cap unchanged. **Reset Loader** resets
-the renderer preferences and Loader cap. **Apply** and **Done** save renderer
+the renderer preferences and FPS cap. **Apply** and **Done** save renderer
 preferences to `config/fish-video.json` for the next launch. Escape discards
 unapplied FishLoader edits. Explicit JVM arguments take priority and lock the
 corresponding controls for that launch.

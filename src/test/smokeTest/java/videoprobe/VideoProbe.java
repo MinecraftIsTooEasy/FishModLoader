@@ -54,6 +54,20 @@ public final class VideoProbe {
         if (id != 214) mc.take_screenshot_next_tick = true;
     }
 
+    private static void checkPacing(Minecraft mc, int cap) throws Exception {
+        var getter = Minecraft.class.getDeclaredMethod("getLimitFramerate");
+        getter.setAccessible(true);
+        int previous = mc.gameSettings.limitFramerate;
+        for (int mode = 1; mode <= 3; mode++) {
+            mc.gameSettings.limitFramerate = mode;
+            int gate = (int)getter.invoke(mc);
+            int divisor = EntityRenderer.performanceToFps(mode);
+            if (gate != cap || divisor <= 0 || cap > 0 && EntityRenderer.performanceToFps(gate) != cap)
+                throw new AssertionError("MITE mode " + mode + " changed FPS cap " + cap);
+        }
+        mc.gameSettings.limitFramerate = previous;
+    }
+
     public static void frame(Minecraft mc) throws Exception {
         if (frames == 42) {
             if (System.nanoTime() - diagnosticStart < 600_000_000L) return;
@@ -62,6 +76,7 @@ public final class VideoProbe {
         if (++frames % 6 != 0) return;
         boolean vulkan = Boolean.getBoolean("probe.expectVulkan");
         boolean fallback = Boolean.getBoolean("probe.expectFallback");
+        int initialCap = vulkan || fallback ? 144 : 120;
         switch (frames / 6) {
             case 1 -> {
                 if (!(mc.currentScreen instanceof GuiMainMenu) || Display.isVulkan() != vulkan
@@ -70,6 +85,8 @@ public final class VideoProbe {
                     throw new AssertionError("Saved preference did not reach startup");
                 if (vulkan && Display.terrainBatching() != Display.terrainBatchAvailable())
                     throw new AssertionError("Terrain batch selection");
+                if (LoaderConfig.FPS_LIMIT.get() != initialCap)
+                    throw new AssertionError("Saved cap did not reach startup");
                 parent = new GuiOptions(mc.currentScreen, mc.gameSettings);
                 mc.displayGuiScreen(parent);
             }
@@ -115,8 +132,19 @@ public final class VideoProbe {
                 if (!button(mc.currentScreen, 202).enabled) throw new AssertionError("Resize lost draft");
                 click(mc, 202);
                 if (!VideoOption.saved().contains(VideoOption.VULKAN) || !VideoOption.saved().contains(VideoOption.BUDGET)
-                        || LoaderConfig.FPS_LIMIT.get() != 144 || Display.isVulkan() != vulkan)
+                        || LoaderConfig.FPS_LIMIT.get() != (initialCap == 120 ? 144 : 165) || Display.isVulkan() != vulkan)
                     throw new AssertionError("Apply changed running renderer or lost draft");
+                int saved = LoaderConfig.FPS_LIMIT.get();
+                checkPacing(mc, saved);
+                for (int i = 0; i < 12 && !button(mc.currentScreen, 204).displayString.endsWith(I18n.getString("fish.video.unlimited")); i++)
+                    click(mc, 204);
+                click(mc, 202);
+                checkPacing(mc, 0);
+                if (LoaderConfig.FPS_LIMIT.get() != 0) throw new AssertionError("Unlimited FPS missing");
+                for (int i = 0; i < 12 && !button(mc.currentScreen, 204).displayString.endsWith(saved + " FPS"); i++)
+                    click(mc, 204);
+                click(mc, 202);
+                checkPacing(mc, saved);
                 click(mc, 201);
                 if (!button(mc.currentScreen, 202).enabled || bob == mc.gameSettings.viewBobbing)
                     throw new AssertionError("Reset affected MITE");

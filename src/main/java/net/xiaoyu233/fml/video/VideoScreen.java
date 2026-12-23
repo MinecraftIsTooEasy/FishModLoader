@@ -24,7 +24,7 @@ import static net.xiaoyu233.fml.config.VideoOption.*;
 public final class VideoScreen extends GuiVideoSettings {
     private static final int DONE = 200, RESET = 201, APPLY = 202, CLASSIC = 203, FPS = 204;
     private static final int TAB = 210, PRESET = 220, OPTION = 230;
-    private static final int[] CAPS = {30, 60, 75, 90, 120, 144, 165, 180, 240, 360, 480};
+    private static final int[] CAPS = {0, 30, 60, 75, 90, 120, 144, 165, 180, 240, 360, 480};
     private static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
     private static final int GOLD = 0xffdc83, LIGHT = 0xd4d9e0, GREEN = 0x9eea92;
 
@@ -76,7 +76,7 @@ public final class VideoScreen extends GuiVideoSettings {
         switch (page) {
             case GENERAL -> {
                 option(VULKAN, 0, tr("renderer"), tr("renderer.hint"));
-                add(FPS, 160, 50, 150, tr("fps") + ": " + cap + " FPS");
+                add(FPS, 160, 50, 150, tr("fps") + ": " + (cap <= 0 ? tr("unlimited") : cap + " FPS"));
                 tips.put(FPS, tr("fps.hint"));
                 mite(RENDER_DISTANCE, 2, "hint.render_distance");
                 mite(FRAMERATE_LIMIT, 3, "hint.framerate_limit");
@@ -179,8 +179,7 @@ public final class VideoScreen extends GuiVideoSettings {
 
     private boolean apply() {
         try {
-            if (cap != LoaderConfig.FPS_LIMIT.get()) LoaderConfig.INSTANCE.save(LoaderConfig.FPS_LIMIT, cap);
-            VideoOption.save(draft);
+            VideoOption.save(draft, cap);
             failed = false;
             return true;
         } catch (IOException | RuntimeException e) {

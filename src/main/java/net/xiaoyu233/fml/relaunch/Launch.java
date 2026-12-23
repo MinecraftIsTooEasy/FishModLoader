@@ -56,8 +56,8 @@ public class Launch {
       ClassLoader gameLoader = knotInterface.getClassLoader();
       Thread.currentThread().setContextClassLoader(gameLoader);
       if (!server) {
-         if (MITEReleaseAccess.miteRelease == 196)
-            VideoOption.initialize();
+         if (MITEReleaseAccess.miteRelease == 196) VideoOption.initialize();
+         else LoaderConfig.useLegacyFrameLimit();
          Lwjgl3Transformer.Selection.initialize(gameLoader);
       }
       FishLoader.setup(mappedJar);

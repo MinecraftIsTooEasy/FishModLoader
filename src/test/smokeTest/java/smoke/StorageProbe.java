@@ -43,16 +43,28 @@ public final class StorageProbe {
         Files.writeString(file, """
                 {"preferVulkan":true, "terrainBatch":true, "macPresenter":true, "unknown":42}
                 """);
+        var legacy = LoaderConfig.INSTANCE.path();
+        Files.writeString(legacy, """
+                {"Client":{"fpsLimit":{"value":137},"keep":true},"other":7}
+                """);
         System.setProperty("fish.vulkan.terrainBatch", "false");
         System.setProperty("fish.vulkan.offscreen", "true");
         VideoOption.initialize();
+        LoaderConfig.INSTANCE.register();
+        var migrated = JsonParser.parseString(Files.readString(legacy)).getAsJsonObject();
+        var client = migrated.getAsJsonObject("Client");
+        if (client.has("fpsLimit") || !client.get("keep").getAsBoolean() || migrated.get("other").getAsInt() != 7
+                || LoaderConfig.FPS_LIMIT.get() != 137 || FishLoader.getAllConfigRegistries().stream()
+                .anyMatch(reg -> reg.getPathToConfigFile().toPath().equals(file)))
+            throw new AssertionError("Video frame limit migration or editor isolation failed");
         if (!"auto".equals(System.getProperty("fish.renderer")) || !VideoOption.BATCH.locked()
                 || !VideoOption.METAL.locked() || Boolean.getBoolean("fish.vulkan.macPresenter")
                 || !VideoOption.saved().equals(java.util.Set.of(VideoOption.VULKAN)))
             throw new AssertionError("Renderer preference or explicit override lost");
-        VideoOption.save(java.util.Set.of(VideoOption.BUDGET));
+        VideoOption.save(java.util.Set.of(VideoOption.BUDGET), 165);
         var json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
-        if (json.get("unknown").getAsInt() != 42 || !json.get("terrainBatch").getAsBoolean()
+        if (json.get("fpsLimit").getAsInt() != 165 || LoaderConfig.FPS_LIMIT.get() != 165
+                || json.get("unknown").getAsInt() != 42 || !json.get("terrainBatch").getAsBoolean()
                 || !VideoOption.saved().equals(java.util.Set.of(VideoOption.BUDGET))
                 || !VideoOption.VULKAN.requested() || VideoOption.BUDGET.requested())
             throw new AssertionError("Video edit changed runtime or overwrote an override");
@@ -62,10 +74,10 @@ public final class StorageProbe {
     private static void checkVideoWriteFailure(Path file) throws IOException {
         Files.writeString(file, "{");
         try {
-            VideoOption.save(java.util.Set.of());
+            VideoOption.save(java.util.Set.of(), 90);
             throw new AssertionError("Overwrote a damaged video config");
         } catch (IOException | IllegalArgumentException | com.google.gson.JsonParseException expected) {
-            if (!Files.readString(file).equals("{") || !VideoOption.saved().contains(VideoOption.BUDGET))
+            if (LoaderConfig.FPS_LIMIT.get() != 165 || !Files.readString(file).equals("{") || !VideoOption.saved().contains(VideoOption.BUDGET))
                 throw new AssertionError("Failed edit was published", expected);
         }
     }

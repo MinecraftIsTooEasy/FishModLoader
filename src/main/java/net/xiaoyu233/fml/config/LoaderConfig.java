@@ -14,8 +14,9 @@ public final class LoaderConfig {
             .comment("修复TNT刷物品漏洞");
     public static final ConfigValue<Boolean> ALLOW_CLIENT_MODS = INSTANCE.define("Server.allowClientMods", true, ValueCodec.BOOLEAN)
             .comment("允许客户端使用客户端模组(如坐标器)");
-    public static final ConfigValue<Integer> FPS_LIMIT = INSTANCE.define("Client.fpsLimit", 120, ValueCodec.INT)
-            .comment("FPS最大值");
+    // Video settings are edited in-game. Keep the Java handle shared with legacy mods.
+    static final ModConfig VIDEO = ModConfig.create("fish-video.json", 1);
+    public static final ConfigValue<Integer> FPS_LIMIT = VIDEO.define("fpsLimit", 120, ValueCodec.INT);
     public static final ConfigValue<Boolean> DEBUG = INSTANCE.define("Debug.debug", false, ValueCodec.BOOLEAN)
             .comment("开启调试模式");
     public static final ConfigValue<Boolean> PROFILE_STARTUP = INSTANCE.define("Debug.profileStartup", false, ValueCodec.BOOLEAN)
@@ -37,9 +38,13 @@ public final class LoaderConfig {
         INSTANCE.registry().getRoot().withComment("FishLoader配置文件");
         INSTANCE.category("Fix").withComment("修复");
         INSTANCE.category("Server").withComment("服务端");
-        INSTANCE.category("Client").withComment("客户端");
         INSTANCE.category("Debug").withComment("调试");
         INSTANCE.category("Debug.DumpClass").withComment("类导出").addEntry(DumpStage.makeExportCategory());
+    }
+
+    /** Older clients still use the original configuration editor and storage location. */
+    public static void useLegacyFrameLimit() {
+        INSTANCE.category("Client").withComment("客户端").addEntry(FPS_LIMIT.entry.withComment("FPS最大值"));
     }
 
     @Deprecated(since = "4.0.0")

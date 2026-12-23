@@ -595,11 +595,10 @@ if (providers.gradleProperty('vulkanValidation').isPresent()) {
                 systemProperty 'probe.requireRecovery', cap == 120 || providers.gradleProperty('requireRecovery').isPresent()
                 systemProperty 'probe.distance', distance
                 doFirst {
-                    def config = new File(folder, 'config/fishmodloader.json')
+                    def config = new File(folder, 'config/fish-video.json')
                     config.parentFile.mkdirs()
                     def values = config.exists() ? new groovy.json.JsonSlurper().parse(config) : [:]
-                    if (!values.Client) values.Client = [:]
-                    values.Client.fpsLimit = [value:cap]
+                    values.fpsLimit = cap
                     config.text = groovy.json.JsonOutput.toJson(values)
                 }
                 systemProperty 'probe.frames', count
