@@ -2,9 +2,9 @@ package org.moddedmite.fishloader.builtin.handshake.game.mixin;
 
 import net.minecraft.NetLoginHandler;
 import net.minecraft.Packet2ClientProtocol;
-import net.xiaoyu233.fml.config.LoaderConfig;
 import net.xiaoyu233.fml.network.FMLClientProtocol;
 import net.xiaoyu233.fml.network.LoginModCheck;
+import org.moddedmite.fishloader.builtin.handshake.HandshakeSettings;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,7 +17,7 @@ public abstract class PendingConnectionTransform {
 
     @Inject(method = "handleClientProtocol", at = @At("HEAD"), cancellable = true)
     private void checkClientMods(Packet2ClientProtocol packet, CallbackInfo ci) {
-        var reason = LoginModCheck.check((FMLClientProtocol) packet, LoaderConfig.ALLOW_CLIENT_MODS.get());
+        var reason = LoginModCheck.check((FMLClientProtocol) packet, HandshakeSettings.allowClientMods());
         if (reason.isPresent()) {
             raiseErrorAndDisconnect(reason.get());
             ci.cancel();

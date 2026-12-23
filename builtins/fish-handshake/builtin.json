@@ -10,6 +10,9 @@
     "net.xiaoyu233.fml.network.LoginModCheck": "parent",
     "net.xiaoyu233.fml.reload.utils.LoginPayload": "knot"
   },
+  "settings": [
+    {"key": "Server.allowClientMods", "default": true, "comment": "允许客户端使用客户端模组(如坐标器)"}
+  ],
   "mixins": ["fish.handshake.mixins.json"],
   "entrypoints": {}
 }

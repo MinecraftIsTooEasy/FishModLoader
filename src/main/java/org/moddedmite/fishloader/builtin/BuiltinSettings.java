@@ -48,16 +48,13 @@ public final class BuiltinSettings {
 
         // Bind the compatibility fields in their original file and editor order.
         tntFix = bindRequired(pending, "fish-fixes", "Fix.TNTFix");
-        allowClientMods = config.define("Server.allowClientMods", true, ValueCodec.BOOLEAN)
-                .comment("允许客户端使用客户端模组(如坐标器)");
+        allowClientMods = bindRequired(pending, "fish-handshake", "Server.allowClientMods");
         debug = config.define("Debug.debug", false, ValueCodec.BOOLEAN)
                 .comment("开启调试模式");
         profileStartup = config.define("Debug.profileStartup", false, ValueCodec.BOOLEAN)
                 .comment("记录启动阶段和模组入口耗时").requiresRestart();
-        devEnv = config.define("Debug.dev_env", true, ValueCodec.BOOLEAN)
-                .comment("开发环境下自动开启MITE的DEV模式");
-        printEntityDamageInfo = config.define("Debug.print_entity_damage_info", true, ValueCodec.BOOLEAN)
-                .comment("输出实体受到伤害信息");
+        devEnv = bindRequired(pending, "fish-debug", "Debug.dev_env");
+        printEntityDamageInfo = bindRequired(pending, "fish-debug", "Debug.print_entity_damage_info");
         printClassloadInfo = config.define("Debug.printClassloadInfo", false, ValueCodec.BOOLEAN)
                 .comment("输出类加载信息");
         dumpPath = config.define("Debug.DumpClass.dumpPath", new File(".", ".mixin.out"), ValueCodec.FILE)

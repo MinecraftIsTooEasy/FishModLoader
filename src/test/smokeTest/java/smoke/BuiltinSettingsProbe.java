@@ -4,7 +4,9 @@ import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.config.Configs;
 import net.xiaoyu233.fml.config.LoaderConfig;
 import org.moddedmite.fishloader.builtin.BuiltinSettings;
+import org.moddedmite.fishloader.builtin.debug.DebugSettings;
 import org.moddedmite.fishloader.builtin.fixes.FixSettings;
+import org.moddedmite.fishloader.builtin.handshake.HandshakeSettings;
 
 import java.nio.file.Files;
 
@@ -19,14 +21,26 @@ public final class BuiltinSettingsProbe {
             throw new AssertionError("First access initialized inconsistent settings: " + args[0]);
         }
         Files.createDirectories(file.getParent());
-        Files.writeString(file, "{\"Fix\":{\"TNTFix\":false,\"extra\":42}}");
+        Files.writeString(file, """
+                {"Fix":{"TNTFix":false,"extra":42},"Server":{"allowClientMods":false},
+                 "Debug":{"dev_env":false,"print_entity_damage_info":false}}
+                """);
         FishLoader.loadConfig();
         FishLoader.loadConfig();
         if (FixSettings.fixTnt() || Configs.Fix.TNT_FIX.get() || !Files.readString(file).contains("extra")
                 || FishLoader.getAllConfigRegistries().size() != 1) throw new AssertionError("Load or registration");
+        if (DebugSettings.devEnv() || DebugSettings.printEntityDamageInfo() || HandshakeSettings.allowClientMods()
+                || Configs.Debug.DEVENV != Configs.Debug.DEV_ENV) throw new AssertionError("Disconnected module settings");
+        Configs.Debug.DEVENV.set(true);
+        Configs.Debug.PRINT_ENTITY_DAMAGE_INFO.set(true);
+        Configs.Server.ALLOW_CLIENT_MODS.set(true);
+        if (!DebugSettings.devEnv() || !DebugSettings.printEntityDamageInfo() || !HandshakeSettings.allowClientMods()) {
+            throw new AssertionError("Disconnected old settings");
+        }
         Configs.Fix.TNTFix.set(true);
         if (!FixSettings.fixTnt() || !LoaderConfig.TNT_FIX.get()) throw new AssertionError("Disconnected old field");
         FishLoader.reloadAllConfigs();
-        if (FixSettings.fixTnt()) throw new AssertionError("Cached old value");
+        if (FixSettings.fixTnt() || DebugSettings.devEnv() || DebugSettings.printEntityDamageInfo()
+                || HandshakeSettings.allowClientMods()) throw new AssertionError("Cached old value");
     }
 }

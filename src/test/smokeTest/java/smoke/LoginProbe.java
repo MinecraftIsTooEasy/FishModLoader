@@ -3,6 +3,9 @@ package smoke;
 import net.minecraft.CryptManager;
 import net.minecraft.Packet2ClientProtocol;
 import net.xiaoyu233.fml.FishLoader;
+import net.xiaoyu233.fml.FishModLoader;
+import net.xiaoyu233.fml.config.Configs;
+import org.moddedmite.fishloader.builtin.handshake.HandshakeSettings;
 import net.xiaoyu233.fml.network.FMLClientProtocol;
 import net.xiaoyu233.fml.network.LoginModCheck;
 import net.xiaoyu233.fml.util.RemoteModInfo;
@@ -103,9 +106,19 @@ final class LoginProbe {
         String withClient = wire.substring(0, wire.length() - 1) + """
                 ,{"modId":"client_only","version":"1.0.0","env":"CLIENT"}]""";
         read(inbound, legacyPacket(withClient, "FishModLoader"));
-        if (LoginModCheck.check(decoded, true).isPresent()
-                || !LoginModCheck.check(decoded, false).orElseThrow().equals("服务端不允许添加客户端模组 client_only")) {
-            throw new AssertionError("Incorrect client-only login policy");
+        var setting = Configs.Server.ALLOW_CLIENT_MODS;
+        boolean previous = setting.get();
+        try {
+            for (boolean allow : List.of(false, true)) {
+                setting.set(allow);
+                var reason = LoginModCheck.check(decoded, HandshakeSettings.allowClientMods());
+                if (FishModLoader.isAllowsClientMods() != allow || reason.isPresent() == allow
+                        || !allow && !reason.orElseThrow().equals("服务端不允许添加客户端模组 client_only")) {
+                    throw new AssertionError("Incorrect client-only login policy");
+                }
+            }
+        } finally {
+            setting.set(previous);
         }
 
         read(inbound, legacyPacket(local, "FishModLoader"));

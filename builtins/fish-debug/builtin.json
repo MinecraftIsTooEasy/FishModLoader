@@ -5,6 +5,10 @@
   "required": false,
   "environment": "*",
   "depends": {"fish-mite": "*"},
+  "settings": [
+    {"key": "Debug.dev_env", "default": true, "comment": "开发环境下自动开启MITE的DEV模式"},
+    {"key": "Debug.print_entity_damage_info", "default": true, "comment": "输出实体受到伤害信息"}
+  ],
   "mixins": ["fish.debug.mixins.json"],
   "entrypoints": {}
 }

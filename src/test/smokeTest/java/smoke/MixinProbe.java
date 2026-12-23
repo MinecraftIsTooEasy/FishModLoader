@@ -6,6 +6,7 @@ import net.xiaoyu233.fml.ModResourceManager;
 import net.xiaoyu233.fml.config.LoaderConfig;
 import net.xiaoyu233.fml.relaunch.Bootstrap;
 import net.xiaoyu233.fml.relaunch.Launch;
+import net.xiaoyu233.fml.relaunch.StartupProfiler;
 import net.xiaoyu233.fml.util.PackageLoader;
 import org.moddedmite.fishloader.smoke.MixinBaseline;
 import org.objectweb.asm.ClassReader;
@@ -148,6 +149,10 @@ public final class MixinProbe {
             }
             if (!modules.contains("fish-fixes") && LoaderConfig.TNT_FIX.get()) {
                 throw new AssertionError("Disabling fixes lost the saved TNT setting");
+            }
+            if (!modules.contains("fish-debug") && (LoaderConfig.DEV_ENV.get() || !StartupProfiler.active()
+                    || !LoaderConfig.DUMP_CLASS.get() || !"probe.never".equals(LoaderConfig.DUMP_PREFIX.get()))) {
+                throw new AssertionError("Disabling game debug affected loader diagnostics");
             }
             Integer cap = Integer.getInteger("probe.expectCap");
             if (cap != null && !cap.equals(LoaderConfig.FPS_LIMIT.get())) {

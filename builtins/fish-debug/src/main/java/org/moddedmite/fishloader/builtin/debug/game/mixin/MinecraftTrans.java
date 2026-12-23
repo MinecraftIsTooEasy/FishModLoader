@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.Minecraft;
 import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.config.LoaderConfig;
+import org.moddedmite.fishloader.builtin.debug.DebugSettings;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
@@ -29,7 +30,7 @@ public class MinecraftTrans {
 
     @ModifyReturnValue(method = "inDevMode", at = @At("TAIL"))
     private static boolean inDevMode(boolean original) {
-        if (FishLoader.isDevelopmentEnvironment() && LoaderConfig.DEV_ENV.get())
+        if (FishLoader.isDevelopmentEnvironment() && DebugSettings.devEnv())
             return true;
         return original;
     }
