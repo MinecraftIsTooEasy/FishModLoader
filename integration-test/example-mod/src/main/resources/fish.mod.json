@@ -1,8 +1,0 @@
-{
-  "schemaVersion": 1,
-  "id": "example_mod",
-  "version": "1.0.0",
-  "depends": { "fishloader": ">=4.0.0" },
-  "entrypoints": { "main": ["example.ExampleMod"] },
-  "mixins": ["example.mixins.json"]
-}
