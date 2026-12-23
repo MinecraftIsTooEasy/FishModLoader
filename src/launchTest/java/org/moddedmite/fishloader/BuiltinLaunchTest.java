@@ -27,8 +27,14 @@ class BuiltinLaunchTest {
         Path dir = BUILD.resolve("smoke/builtin/" + side + "-" + enabled);
         Path external = Files.createDirectories(dir.resolve("external"));
         Path fixture = FIXTURES.resolve("lifecycle");
+        Files.createDirectories(external.resolve("smoke"));
+        Files.copy(Path.of(System.getProperty("probe.apiClasses"), "smoke/ApiProbe.class"),
+                external.resolve("smoke/ApiProbe.class"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         for (String file : new String[]{"smoke.accesswidener", "smoke.mixins.json", "fish.mod.json"}) {
             String content = Files.readString(fixture.resolve(file));
+            if (file.equals("fish.mod.json")) {
+                content = content.replace("\"main\": [", "\"main\": [\"smoke.ApiProbe\", ");
+            }
             if (enabled && file.equals("fish.mod.json")) {
                 content = content.replace("\"depends\": {", "\"depends\": {\"fish-probe\": \">=4\",");
             }
@@ -46,6 +52,7 @@ class BuiltinLaunchTest {
                 "fabric.addMods", external
         ), "net.xiaoyu233.fml.relaunch.DevLaunchInjector", "cli");
         assertTrue(output.contains("Launch probe passed on " + side));
+        assertTrue(output.contains("Public API verified on " + side.toUpperCase(java.util.Locale.ROOT)));
         assertTrue(output.contains("Builtin mod fish-probe: " + (enabled ? "active" : "disabled")));
     }
 }

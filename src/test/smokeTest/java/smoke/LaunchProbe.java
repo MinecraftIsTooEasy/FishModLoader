@@ -6,6 +6,7 @@ import net.xiaoyu233.fml.ModResourceManager;
 import net.xiaoyu233.fml.relaunch.Bootstrap;
 import net.xiaoyu233.fml.relaunch.Launch;
 import net.xiaoyu233.fml.util.PackageLoader;
+import org.moddedmite.fishloader.api.Loader;
 import org.moddedmite.fishloader.smoke.MixinBaseline;
 import org.moddedmite.fishloader.smoke.SaveBaseline;
 import org.spongepowered.asm.mixin.Mixin;
@@ -75,6 +76,13 @@ public final class LaunchProbe {
                 throw new AssertionError("Inconsistent loader state on " + side);
             }
             var loader = FishLoader.getModContainer("fishloader").orElseThrow();
+            var api = Loader.getInstance();
+            if (api.getEnvironmentType() != FishLoader.getEnvironmentType()
+                    || api.isDevelopmentEnvironment() != FishLoader.isDevelopmentEnvironment()
+                    || api.getModContainer("fishloader").orElseThrow() != loader
+                    || api.getMappingResolver() != FishLoader.getMappingResolver()) {
+                throw new AssertionError("Public API and legacy loader state differ");
+            }
             if (!loader.getMetadata().getId().equals("fishloader")
                     || FishModLoader.getModContainer("fishmodloader").orElseThrow() != loader
                     || !FishLoader.hasMod("fishmodloader")) {
@@ -198,6 +206,7 @@ public final class LaunchProbe {
             }
             for (String name : List.of("net.xiaoyu233.fml.FishLoader", "net.xiaoyu233.fml.FishModLoader",
                     "net.xiaoyu233.fml.ModResourceManager", "net.xiaoyu233.fml.config.LoaderConfig",
+                    "org.moddedmite.fishloader.api.Loader", "org.moddedmite.fishloader.api.internal.LoaderAccess",
                     "net.xiaoyu233.fml.config.ModConfig", "org.moddedmite.fishloader.config.ConfigRegistries",
                     "net.xiaoyu233.fml.config.VideoOption", "net.xiaoyu233.fml.network.FMLClientProtocol",
                     "org.moddedmite.fishloader.config.VideoSettings", "org.moddedmite.fishloader.builtin.BuiltinSettings",

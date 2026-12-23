@@ -2,8 +2,8 @@ package org.moddedmite.fishloader.builtin.resource.game.mixin;
 
 import net.minecraft.DefaultResourcePack;
 import net.minecraft.ResourceLocation;
-import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.ModResourceManager;
+import org.moddedmite.fishloader.api.Loader;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -29,7 +29,7 @@ public abstract class DefaultResourcePackMixin {
         if (!domain.equals("minecraft")) return null;
         // MITE gets localized vanilla .lang files from the external asset directory.
         if (path.endsWith(".lang") && !path.contains("en_US")) return null;
-        return FishLoader.getModContainer("minecraft").orElseThrow().findPath("assets/minecraft/" + path).orElse(null);
+        return Loader.getInstance().getModContainer("minecraft").orElseThrow().findPath("assets/minecraft/" + path).orElse(null);
     }
 
     @Overwrite

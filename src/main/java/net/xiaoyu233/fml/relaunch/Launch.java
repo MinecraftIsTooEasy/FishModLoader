@@ -17,6 +17,8 @@ import net.xiaoyu233.fml.util.MITEReleaseReader;
 import net.xiaoyu233.fml.config.LoaderConfig;
 import net.xiaoyu233.fml.config.VideoOption;
 import net.xiaoyu233.fml.util.LogProxy;
+import org.moddedmite.fishloader.api.internal.LoaderAccess;
+import org.moddedmite.fishloader.api.internal.RuntimeLoader;
 import org.spongepowered.asm.launch.MixinBootstrap;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 
@@ -42,6 +44,7 @@ public class Launch {
       arguments = new Arguments();
       arguments.parse(args);
       FishLoader.setIsServer(server);
+      LoaderAccess.install(RuntimeLoader.INSTANCE, knotInterface.getClassLoader());
       if (!server) checkClientLibraries();
       String gameDir = arguments.get("gameDir");
       if (gameDir != null && !gameDir.isEmpty()) System.setProperty("user.dir", gameDir);

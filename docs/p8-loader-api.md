@@ -1,6 +1,6 @@
 # P8 公共库与兼容门面设计
 
-P8a 已完成，P8b 和 P8c 待实施。P6 让核心脱离游戏编译，P7 让模块声明自己的设置。P8 要让一个只用初始化、配置和 Mod 查询的入口，**在编译类路径上没有 Loader 实现、游戏和内置模块时也能通过编译**。同一份入口字节码随后在正式 Loader 上运行，已编译的旧 Mod 继续使用原有类和方法。
+P8a 和 P8b 已完成，P8c 待实施。P6 让核心脱离游戏编译，P7 让模块声明自己的设置。P8 要让一个只用初始化、配置和 Mod 查询的入口，**在编译类路径上没有 Loader 实现、游戏和内置模块时也能通过编译**。同一份入口字节码随后在正式 Loader 上运行，已编译的旧 Mod 继续使用原有类和方法。
 
 ## 边界
 
@@ -34,18 +34,18 @@ P8a 已完成，P8b 和 P8c 待实施。P6 让核心脱离游戏编译，P7 让�
 
 单独运行配置库测试时不提供 Loader 类和内置资源。覆盖先注册外部配置再访问 Loader、重复注册、路径冲突、重载回调、损坏文件和保存失败。组装后验证配置界面、旧字段和新接口观察到同一个值。
 
-## P8b 公共 API
+## P8b 公共 API（已完成）
 
-[ModInitializer](../src/main/java/net/fabricmc/api/ModInitializer.java) 的两个默认方法分别返回 `Optional<ModConfig>` 和 `Optional<ConfigRegistry>`。因此 API 公开依赖配置库。两种方法保持原签名，仍优先执行 `createModConfig()`，缺省时才调用 `createConfig()`。
+[ModInitializer](../src/loader-api/java/net/fabricmc/api/ModInitializer.java) 的两个默认方法分别返回 `Optional<ModConfig>` 和 `Optional<ConfigRegistry>`。因此 API 公开依赖配置库。两种方法保持原签名，仍优先执行 `createModConfig()`，缺省时才调用 `createConfig()`。
 
 将 `net.fabricmc.api`、`net.fabricmc.loader.api` 和 `LifecyclePhase` 迁入 API 工程。需要一并处理两处实现依赖。
 
 1. `Version.parse`、版本区间和谓词在构建索引时就需要工作。随 API 编译现有纯 Java 版本实现，以及继承链上的旧 `SemanticVersionImpl` 和 `VersionParsingException`。保留包名，内部实现不列入推荐接口。独立测试不启动 Loader。
-2. [DefaultLanguageAdapter](../src/main/java/net/fabricmc/loader/impl/util/DefaultLanguageAdapter.java) 当前直接读取 `Launch.knotLoader`。保留 `LanguageAdapter.getDefault()` 的单例和现有反射逻辑。在 [Launch.launch](../src/main/java/net/xiaoyu233/fml/relaunch/Launch.java) 确定 Knot 后、任何 Mod 代码运行前，通过内部接口提供游戏类加载器。禁止回退到线程上下文加载器。验证类、静态字段和方法引用都从同一个 Knot 实例解析。
+2. [DefaultLanguageAdapter](../src/loader-api/java/net/fabricmc/loader/impl/util/DefaultLanguageAdapter.java) 通过 [LoaderAccess](../src/loader-api/java/org/moddedmite/fishloader/api/internal/LoaderAccess.java) 取得游戏类加载器。保留 `LanguageAdapter.getDefault()` 的单例和现有反射逻辑。在 [Launch.launch](../src/main/java/net/xiaoyu233/fml/relaunch/Launch.java) 确定 Knot 后、任何 Mod 代码运行前，通过内部接口提供游戏类加载器。禁止回退到线程上下文加载器。验证类、静态字段和方法引用都从同一个 Knot 实例解析。
 
 ### 新入口能用什么
 
-建议增加 `org.moddedmite.fishloader.api.Loader`，只提供已有使用场景需要的查询。示例入口以 `:loader-api` 及其公开依赖为唯一编译输入。
+[org.moddedmite.fishloader.api.Loader](../src/loader-api/java/org/moddedmite/fishloader/api/Loader.java) 只提供已有使用场景需要的查询。示例入口以 `:loader-api` 及其公开依赖为唯一编译输入。
 
 ```java
 public final class Example implements ModInitializer {
@@ -64,7 +64,7 @@ public final class Example implements ModInitializer {
 }
 ```
 
-首批接口提供 `getEnvironmentType()`、`isDevelopmentEnvironment()`、`getLifecyclePhase()`、`hasMod(id)`、`getModContainer(id)` 和 `getMappingResolver()`。优先让 `fish-resource` 的资源查找走新接口。只有查询转发给核心，映射仍按需初始化。别名与主 ID 返回相同的 `ModContainer` 对象。
+首批接口提供 `getEnvironmentType()`、`isDevelopmentEnvironment()`、`getLifecyclePhase()`、`hasMod(id)`、`getModContainer(id)` 和 `getMappingResolver()`。`fish-resource` 通过新接口查询游戏容器。只有查询转发给核心，映射仍按需初始化。别名与主 ID 返回相同的 `ModContainer` 对象。
 
 核心在确定启动端和 Knot 后一次绑定查询实现和默认适配器所需的类加载器。绑定接口放入 API 工程的内部包，父加载器统一持有。未绑定时允许版本解析、配置定义和获取默认适配器，调用运行时查询或创建入口时给出明确错误。拒绝用不同实例重绑。将新 API 包加入 [LaunchClassBlocker](../src/main/java/net/xiaoyu233/fml/relaunch/LaunchClassBlocker.java) 的父加载器规则，测试目录与 Jar 两种启动方式。
 

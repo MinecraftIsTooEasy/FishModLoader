@@ -1,7 +1,8 @@
 // Parent-loaded projects are compiled separately and assembled once by the root.
 def config = project(':config')
+def api = project(':loader-api')
 def core = project(':loader')
-def components = [config, core]
+def components = [config, api, core]
 components.each { component ->
     component.pluginManager.apply('java-library')
     component.layout.buildDirectory.set(layout.buildDirectory.dir(component.name))
@@ -18,28 +19,33 @@ ext.loaderJavaSources = components.collect { it.sourceSets.main.java }
 ext.loaderClasses = files(components.collect { it.sourceSets.main.output.classesDirs })
 
 // These four direct dependencies are also supplied by the locked shaded distribution.
-config.repositories.mavenCentral()
 config.dependencies.add('api', libs.gson) { transitive = false }
 config.dependencies.add('api', libs.commonsLang3) { transitive = false }
 config.dependencies.add('compileOnly', libs.jsr305) { transitive = false }
 config.dependencies.add('implementation', libs.log4jApi) { transitive = false }
-config.dependencyLocking { lockMode = LockMode.STRICT }
-['compileClasspath', 'runtimeClasspath', 'testCompileClasspath', 'testRuntimeClasspath'].each { name ->
-    def classpath = config.configurations.getByName(name)
-    classpath.resolutionStrategy.activateDependencyLocking()
-    lockedConfigurations.add(classpath)
-}
-config.testing.suites.named('test') { useJUnitJupiter(libs.versions.junit.get()) }
-config.sourceSets.test.java.setSrcDirs([config.file('test/java')])
-config.tasks.named('test', Test) {
-    // Gradle forwards unqualified 'test --tests ...' filters to every subproject.
-    if ('test' in gradle.startParameter.taskNames) filter.failOnNoMatchingTests = false
-    workingDir = config.layout.buildDirectory.dir('work').get().asFile
-    doFirst { workingDir.mkdirs() }
+api.dependencies.add('api', config)
+
+[config, api].each { library ->
+    library.repositories.mavenCentral()
+    library.dependencyLocking { lockMode = LockMode.STRICT }
+    ['compileClasspath', 'runtimeClasspath', 'testCompileClasspath', 'testRuntimeClasspath'].each { name ->
+        def classpath = library.configurations.getByName(name)
+        classpath.resolutionStrategy.activateDependencyLocking()
+        lockedConfigurations.add(classpath)
+    }
+    library.testing.suites.named('test') { useJUnitJupiter(libs.versions.junit.get()) }
+    library.sourceSets.test.java.setSrcDirs([library.file('test/java')])
+    library.tasks.named('test', Test) {
+        // Gradle forwards unqualified 'test --tests ...' filters to every subproject.
+        if ('test' in gradle.startParameter.taskNames) filter.failOnNoMatchingTests = false
+        workingDir = library.layout.buildDirectory.dir('work').get().asFile
+        doFirst { workingDir.mkdirs() }
+    }
 }
 
 core.sourceSets.main.java.srcDir(tasks.named('generateLoaderVersion'))
-def coreLibraries = files(sourceSets.bootstrap.output, configurations.shaded, config.sourceSets.main.output.classesDirs)
+def coreLibraries = files(sourceSets.bootstrap.output, configurations.shaded, config.sourceSets.main.output.classesDirs,
+        api.sourceSets.main.output.classesDirs)
 core.dependencies.add('compileOnly', coreLibraries)
 
 def checkLoaderCore = tasks.register('checkLoaderCore') {
@@ -50,7 +56,8 @@ def checkLoaderCore = tasks.register('checkLoaderCore') {
         it.name.startsWith('gson-') || it.name.startsWith('jsr305-') || it.name.startsWith('commons-lang3-') ||
                 it.name.startsWith('log4j-api-')
     }
-    def allowed = [(config): allowedConfig, (core): coreLibraries]
+    def allowed = [(config): allowedConfig, (api): files(config.sourceSets.main.output.classesDirs,
+            allowedConfig.filter { it.name.startsWith('gson-') || it.name.startsWith('commons-lang3-') }), (core): coreLibraries]
     doLast {
         allowed.each { component, libraries ->
             def extras = component.tasks.named('compileJava').get().classpath.files - libraries.files
@@ -68,4 +75,4 @@ def checkLoaderCore = tasks.register('checkLoaderCore') {
         }
     }
 }
-tasks.named('check') { dependsOn checkLoaderCore, config.tasks.named('test') }
+tasks.named('check') { dependsOn checkLoaderCore, config.tasks.named('test'), api.tasks.named('test') }

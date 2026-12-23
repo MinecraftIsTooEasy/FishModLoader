@@ -9,6 +9,7 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 | Command | Purpose |
 | --- | --- |
 | `bash gradlew :config:test` | Test configuration storage and registration in isolation from the loader |
+| `bash gradlew :loader-api:test compileApiProbeJava` | Test the public API and compile an external entrypoint without the loader implementation |
 | `bash gradlew checkLoaderCore` | Compile `:loader` independently and verify its classpath excludes game and graphics APIs |
 | `bash gradlew shadowJar lwjgl3Jar` | Build the loader and client bridge in `build/libs/` |
 | `bash gradlew runClient` | Launch the MITE client |
@@ -36,6 +37,10 @@ Use `bash gradlew integrationTest --tests DiscoveryTest.rejectsBrokenWinner` to 
 Use `bash gradlew launchTest --tests BuiltinLaunchTest` to exercise the test-only builtin on both sides with and without its entrypoints and Mixin enabled.
 For RustedIronCore, run `bash gradlew launchTest -PricJar=/path/to/ric.jar` to switch the client and server probes to RIC and enable the registration test.
 Each root suite writes HTML to `build/reports/tests/<task>/index.html` and JUnit XML to `build/test-results/<task>/`.
+
+## Mod entrypoints
+
+From any mod entrypoint, use [Loader.getInstance()](src/loader-api/java/org/moddedmite/fishloader/api/Loader.java) to query the environment, lifecycle phase, loaded mods and mappings. [ApiProbe](src/apiProbe/java/smoke/ApiProbe.java) shows how to register a configuration before initialization. The API ships in the existing FishLoader JAR. The `:loader-api` and `:config` projects are internal build boundaries.
 
 ## Mod discovery
 

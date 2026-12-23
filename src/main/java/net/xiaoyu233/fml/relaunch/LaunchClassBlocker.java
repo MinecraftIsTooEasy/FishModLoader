@@ -6,6 +6,7 @@ public class LaunchClassBlocker {
     public static void blockClass(KnotClassLoaderInterface loader) {
         // Match whole packages so mods with names like net.xiaoyu233.fmladdon stay in Knot.
         loader.blockClassPrefix("net.xiaoyu233.fml.");
+        loader.blockClassPrefix("org.moddedmite.fishloader.api.");
         loader.blockClassPrefix("org.moddedmite.fishloader.builtin.");
         loader.blockClassPrefix("org.moddedmite.fishloader.config.");
         loader.blockClassPrefix("org.apache.logging.");

@@ -7,6 +7,7 @@ plugins {
 }
 
 sourceSets {
+    apiProbe
     bootstrap
     lwjgl3
     shaderCompiler
@@ -129,7 +130,7 @@ testing {
 // Keep both launch graphs independently locked, including optional development libraries.
 ext.lockedConfigurations = ['miteInstaller', 'miteMappings', 'miteTools', 'shaded', 'gameCompile', 'compileClasspath',
                             'runtimeClasspath', 'launchLibs', 'legacyRuntime',
-                            'testCompileClasspath', 'testRuntimeClasspath',
+                            'testCompileClasspath', 'testRuntimeClasspath', 'apiProbeCompileClasspath',
                             'integrationTestCompileClasspath', 'integrationTestRuntimeClasspath',
                             'launchTestCompileClasspath', 'launchTestRuntimeClasspath',
                             'lwjgl3CompileClasspath', 'lwjgl3RuntimeClasspath', 'lwjgl3Natives',
@@ -197,6 +198,7 @@ dependencies {
     miteMappings 'org.moddedmite:intermediary:196:v2'
     miteInstaller variantOf(libs.miteInstaller) { artifactType('zip') }
 
+    apiProbeCompileOnly project(':loader-api')
     implementation sourceSets.bootstrap.output
     gameCompile files(tasks.named('applyAccessWidener').flatMap { it.outputJar })
 

@@ -19,7 +19,7 @@ package net.fabricmc.loader.impl.util;
 import net.fabricmc.loader.api.LanguageAdapter;
 import net.fabricmc.loader.api.LanguageAdapterException;
 import net.fabricmc.loader.api.ModContainer;
-import net.xiaoyu233.fml.relaunch.Launch;
+import org.moddedmite.fishloader.api.internal.LoaderAccess;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandleProxies;
@@ -47,7 +47,7 @@ public final class DefaultLanguageAdapter implements LanguageAdapter {
 		Class<?> c;
 
 		try {
-			c = Class.forName(methodSplit[0], true, Launch.knotLoader.getClassLoader());
+			c = Class.forName(methodSplit[0], true, LoaderAccess.current().gameLoader());
 		} catch (ClassNotFoundException e) {
 			throw new LanguageAdapterException(e);
 		}

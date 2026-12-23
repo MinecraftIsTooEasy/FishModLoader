@@ -4,7 +4,7 @@ P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用�
 
 [P7 配置归属](p7-builtin-config.md) 已将四个业务设置移到对应的模块声明，视频设置由客户端启动组件定义，旧字段继续共享配置值。
 
-[P8 公共库与兼容门面](p8-loader-api.md) 已完成 P8a。公共配置库可独立编译和测试，主 Jar 和 LWJGL3 分发方式保持不变。
+[P8 公共库与兼容门面](p8-loader-api.md) 已完成 P8a 和 P8b。公共配置库和 API 可独立编译和测试，主 Jar 和 LWJGL3 分发方式保持不变。
 
 ## 1. 要解决的问题
 
@@ -28,6 +28,7 @@ P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用�
 :                         现有根工程，负责装配、运行、测试和发布
   src/bootstrap/           保留最低 Java 版本检查和启动入口
   src/config/java/         :config 编译共享配置库
+  src/loader-api/java/     :loader-api 编译公共接口及其独立实现
   src/main/java/           :loader 编译核心和兼容门面
   src/main/resources/      根工程装配共享资源、AW 和生成的内置索引
   src/lwjgl3/              保留独立客户端产物
@@ -249,7 +250,7 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 | P5 功能 | 皮肤、修复、优化、调试，最后迁移握手与 ID 存储 | 每个批次做双端回归，旧档副本保存并重进，跨区块扩展 ID 一致 |
 | P6 收口 | 核心独立编译、删除剩余业务扫描和临时反向引用 | 核心卸掉游戏编译依赖后通过编译，装配和 Loom named 启动通过 |
 | [P7 配置](p7-builtin-config.md) | 声明模块设置、独立视频设置、保留旧字段 | 禁用后保留配置、重载同步、启动诊断独立、帧率迁移失败不丢旧值 |
-| [P8 公共库与兼容门面](p8-loader-api.md)（P8a 已完成） | 独立编译配置库、公共 API 和旧版门面 | 新入口脱离核心编译，旧 Mod 无需重编译，关闭旧格式发现后兼容类仍可用 |
+| [P8 公共库与兼容门面](p8-loader-api.md)（P8a、P8b 已完成） | 独立编译配置库、公共 API 和旧版门面 | 新入口脱离核心编译，旧 Mod 无需重编译，关闭旧格式发现后兼容类仍可用 |
 
 ### P0 回归基线
 
@@ -337,7 +338,7 @@ P5 结束时核心配置只保留 7 个公开 Accessor 或 Invoker。启用全�
 
 ### P6 核心独立编译
 
-`bash gradlew :loader:compileJava` 只需要共享配置库、bootstrap、版本类和锁定的 shaded 依赖。`checkLoaderCore` 同时检查额外的编译依赖以及传递依赖中的游戏和图形类，已接入 `check`。游戏 Jar、LWJGL 2 签名、JInput 和 FastUtil 由 `gameCompile` 提供给内置模块及启动探针。生成索引时对核心按空 Mixin 清单校验。
+`bash gradlew :loader:compileJava` 只需要共享配置库、公共 API、bootstrap、版本类和锁定的 shaded 依赖。`checkLoaderCore` 同时检查额外的编译依赖以及传递依赖中的游戏和图形类，已接入 `check`。游戏 Jar、LWJGL 2 签名、JInput 和 FastUtil 由 `gameCompile` 提供给内置模块及启动探针。生成索引时对核心按空 Mixin 清单校验。
 
 需要保留旧二进制名的模块在 `builtin.json` 的可选字段 `legacyClasses` 中逐个声明顶层类。`parent` 保留父加载器身份，`knot` 放行该类和它的内部类。计划从全部声明计算加载路径，模块开关只影响运行时激活。构建会拒绝未声明的旧类、缺少对应字节码的声明和跨模块重复归属。
 
@@ -346,6 +347,10 @@ P5 结束时核心配置只保留 7 个公开 Accessor 或 Invoker。启用全�
 ### P8a 公共配置库
 
 `bash gradlew :config:test` 在无核心类、无内置索引的环境中运行。新老注册入口共享父加载器中的注册表。`bash gradlew launchTest --tests BuiltinLaunchTest.firstConfigAccess` 覆盖外部配置先注册、旧入口重复注册和批量重载。
+
+### P8b 公共 API
+
+`bash gradlew :loader-api:test compileApiProbeJava` 验证版本、默认适配器和 API 消费方编译。[ApiProbe](../src/apiProbe/java/smoke/ApiProbe.java) 仅依赖 `:loader-api` 及其公开依赖。`BuiltinLaunchTest.lifecycle` 将同一份字节码加入外部测试 Mod，在双端检查配置回调、别名与映射查询。
 
 ### 验证入口
 
