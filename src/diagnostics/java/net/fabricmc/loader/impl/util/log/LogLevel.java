@@ -16,7 +16,7 @@
 
 package net.fabricmc.loader.impl.util.log;
 
-import net.fabricmc.loader.impl.util.SystemProperties;
+import org.moddedmite.fishloader.diagnostics.LoaderLog;
 
 import java.util.Locale;
 
@@ -24,7 +24,7 @@ public enum LogLevel {
 	ERROR, WARN, INFO, DEBUG, TRACE;
 
 	public static LogLevel getDefault() {
-		String val = System.getProperty(SystemProperties.LOG_LEVEL);
+		String val = System.getProperty(LoaderLog.LOG_LEVEL);
 		if (val == null) return INFO;
 
 		LogLevel ret = LogLevel.valueOf(val.toUpperCase(Locale.ENGLISH));

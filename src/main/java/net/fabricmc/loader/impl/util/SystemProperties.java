@@ -16,6 +16,8 @@
 
 package net.fabricmc.loader.impl.util;
 
+import org.moddedmite.fishloader.diagnostics.LoaderLog;
+
 public final class SystemProperties {
 	// whether fabric loader is running in a development environment / mode, affects class path mod discovery, remapping, logging, ...
 	public static final String DEVELOPMENT = "fabric.development";
@@ -29,9 +31,9 @@ public final class SystemProperties {
 	// set the game version for the builtin game mod/dependencies, bypassing auto-detection
 	public static final String GAME_VERSION = "fabric.gameVersion";
 	// fallback log file for the builtin log handler (dumped on exit if not replaced with another handler)
-	public static final String LOG_FILE = "fabric.log.file";
+	public static final String LOG_FILE = LoaderLog.LOG_FILE;
 	// minimum log level for builtin log handler
-	public static final String LOG_LEVEL = "fabric.log.level";
+	public static final String LOG_LEVEL = LoaderLog.LOG_LEVEL;
 	// a path to a directory to replace the default mod search directory
 	public static final String MODS_FOLDER = "fabric.modsFolder";
 	// additional mods to load (path separator separated paths, @ prefix for meta-file with each line referencing an actual file)

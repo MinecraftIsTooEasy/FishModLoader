@@ -16,6 +16,7 @@ class BuiltinLaunchTest {
     @ParameterizedTest
     @ValueSource(strings = {"net.xiaoyu233.fml.config.ModConfig", "net.xiaoyu233.fml.config.Configs", "net.xiaoyu233.fml.config.LoaderConfig",
             "net.xiaoyu233.fml.FishLoader", "net.xiaoyu233.fml.FishModLoader",
+            "net.xiaoyu233.fml.classloading.dump.ClassDumper",
             "org.moddedmite.fishloader.builtin.fixes.FixSettings",
             "org.moddedmite.fishloader.config.VideoSettings", "net.xiaoyu233.fml.config.VideoOption"})
     void firstConfigAccess(String first, @TempDir Path dir) throws Exception {

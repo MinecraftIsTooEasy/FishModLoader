@@ -32,7 +32,7 @@ R196 的 `EntityRenderer.renderWorld(float,long)` 有一处调用 `RenderGlobal.
 | M2 | `RenderGlobal`，用 `@Shadow` 读取 `worldRenderersToUpdate`，在 `updateRenderers` 里用一次 `@WrapOperation` 包住远处的 `updateRenderer()V` | 通过窄接口向 M1 提供只读候选。只有已就绪、通过复验且无冲突的结果能替代一次远处构建。其余情况调用原操作一次 |
 | M3 | `WorldRenderer`，用 `@Shadow` 实现区段数据接口 | 只读位置、列表基址等必要字段，在渲染线程提交结果时同步必要状态。不拦截任何方法，不改 `markDirty`、`setPosition` 或 `stopRendering` |
 
-**注册与检查。** 新配置放在 [现有自动扫描包](../src/main/java/net/xiaoyu233/fml/MixinBootstrapper.java) 之外。只在 R196 客户端请求 Vulkan 或 auto、且功能已开启时显式注册。实际执行还要检查当前后端。auto 回退 OpenGL 后原样调用，不能触发 Vulkan 类初始化。沿用 [项目的 MixinExtras](../src/main/java/net/xiaoyu233/fml/reload/transform/client/MainMenuMixin.java)。
+**注册与检查。** 新配置放在 [地形模块](../builtins/fish-terrain/builtin.json) 的 Mixin 清单中。只在 R196 客户端请求 Vulkan 或 auto、且功能已开启时显式注册。实际执行还要检查当前后端。auto 回退 OpenGL 后原样调用，不能触发 Vulkan 类初始化。沿用 [项目的 MixinExtras](../builtins/fish-terrain/src/main/java/org/moddedmite/fishloader/builtin/terrain/game/mixin/TerrainLoopMixin.java)。
 
 - M1 可单独启用。M2 可提前只提供队列读数，此时远处操作无条件交还原版。异步试验需要 M1 的批次上下文和 M2、M3 的配合。用 `try/finally` 清理上下文，重入直接走原路径。
 - 用完整方法描述符与 `rebuild` 区段限定 M2，验证恰好命中一处。检查两种运行命名空间。遇到未知渲染修改、调用链被替换或目标形状不符时禁用对应优化。避免仅凭调用序号猜测远近。
@@ -45,7 +45,7 @@ R196 的 `EntityRenderer.renderWorld(float,long)` 有一处调用 `RenderGlobal.
 1. 复现 `87c21f7` 覆盖的图集写错纹理问题。先加像素回归，若 P5 可复现，单独修复显示列表绑定与纹理写入顺序。将修复后的同一版本作为所有对照组。画面异常的跑分作废。
 2. 从历史提交 `07f2b76`、`27943c5`、`5880ddf` 选择性恢复测试能力。保留 [现有 P5 命令](../README.md#desktop-verification)，扩展测试模组支持静止、转向、移动、停车和真实玩家跑图。按提交、参数和轮次归档，避免下次运行覆写。
 3. 记录实际后端、帧缓冲尺寸、VSync、帧率上限、呈现模式、主线程 CPU、GPU 时间、区块批次数、重建数、等待队列、录制、上传、栅栏、获取图像、提交和呈现耗时。区分游戏循环、场景构建、GPU 提交和窗口发布编号。嵌套时间不相加。
-4. 正常限帧与仅跳过帧末 `Display.sync` 分组测试。[两个 FPS 入口](../src/main/java/net/xiaoyu233/fml/reload/transform/fix/FpsUnlimit2.java) 共用配置，不能用直接填 0 模拟。基准开关不改变普通客户端。
+4. 正常限帧与仅跳过帧末 `Display.sync` 分组测试。[两个 FPS 入口](../builtins/fish-performance/src/main/java/org/moddedmite/fishloader/builtin/performance/game/mixin/FpsUnlimit2.java) 共用配置，不能用直接填 0 模拟。基准开关不改变普通客户端。
 
 交付物为 R196 基线、图像对照、原始逐帧数据和可重复的汇总脚本。若慢帧主要落在单次近处重建，先报告该比例，不能指望批次预算切断单次调用。
 

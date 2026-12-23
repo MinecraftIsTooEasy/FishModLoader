@@ -21,11 +21,11 @@ import net.xiaoyu233.fml.relaunch.Launch;
 import net.xiaoyu233.fml.relaunch.ModEntrypoints;
 import net.xiaoyu233.fml.relaunch.StartupProfiler;
 import net.xiaoyu233.fml.util.Constants;
-import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.moddedmite.fishloader.builtin.BuiltinPlan;
 import org.moddedmite.fishloader.config.ConfigRegistries;
+import org.moddedmite.fishloader.diagnostics.LoaderLog;
 import org.moddedmite.fishloader.mapping.RuntimeMappings;
 
 import java.io.File;
@@ -41,7 +41,7 @@ public final class FishLoader {
    public static final File CONFIG_DIR = ModConfig.DIRECTORY.toFile();
    public static final String VERSION = Constants.VERSION;
    private static final String MOD_ID = Constants.MOD_ID;
-   public static final Logger LOGGER = LogManager.getLogger(MOD_ID);
+   public static final Logger LOGGER = LoaderLog.LOGGER;
    public static final File MOD_DIR = new File("mods");
    private static volatile ModRegistry mods = new ModRegistry(List.of());
    private static final EntrypointManager entrypoints = new EntrypointManager();

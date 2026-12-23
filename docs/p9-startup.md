@@ -21,3 +21,13 @@
 Knot 在 Mixin 之后才把字节码交给 [Lwjgl3Transformer](../src/lwjgl-transform/java/net/xiaoyu233/fml/classloading/Lwjgl3Transformer.java)。转换器负责按端筛选。客户端跳过 LWJGL、ASM 和类加载器自身，专服只改写游戏主类中的显示尺寸和异常引用。专服不会检查或加载客户端图形库。
 
 `bash gradlew smokeLwjgl3 smokeAutoRenderer smokeVulkanMenu checkMixins smokeJarServer` 覆盖客户端链接、渲染分支、专服和目录启动。
+
+## P9c 启动诊断
+
+`:diagnostics` 在 [src/diagnostics/java](../src/diagnostics/java) 编译。它只使用配置库、ASM 和 Log4j API，不依赖启动器、发现器、Knot 或 Mixin 实现。
+
+- [StartupProfiler](../src/diagnostics/java/net/xiaoyu233/fml/relaunch/StartupProfiler.java) 在定位游戏前启用计时，主配置加载后决定是否保留早期记录。缓存、入口、资源查询和转换事件仍由调用方上报。配置和 JVM 覆盖保持原优先级。
+- 启动期日志缓冲与回放、标准输出代理和旧日志工具随诊断工程编译。旧 `FishLoader.LOGGER`、`FishModLoader.LOGGER` 和启动报告使用同一个 Log4j 记录器。原有 `fabric.log.file` 和 `fabric.log.level` 保持有效。
+- [ClassDumpWriter](../src/diagnostics/java/org/moddedmite/fishloader/diagnostics/ClassDumpWriter.java) 负责筛选阶段和前缀、序列化字节码并写入目标目录。[ClassDumper](../src/main/java/net/xiaoyu233/fml/classloading/dump/ClassDumper.java) 保留原静态入口，传入共享配置句柄。重载和旧字段写入立即影响下一次导出。依赖 Mixin 实现的 `DumpClassExtension` 和 `MixinLogger` 留在核心。
+
+`bash gradlew launchTest --tests BuiltinLaunchTest.firstConfigAccess` 包含以类导出入口为首次访问点的独立进程。测试通过两次配置读取切换阶段及输出目录，检查字节数组和 ASM 树两条路径，并验证旧调试字段能关闭导出。`benchmarkStartup` 会根据 `-PprofileStartup` 验证启动报告是否生成。

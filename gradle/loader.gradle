@@ -5,7 +5,8 @@ def core = project(':loader')
 def compat = project(':loader-compat')
 def mapping = project(':mapping')
 def lwjglTransform = project(':lwjgl-transform')
-def startup = [mapping, lwjglTransform]
+def diagnostics = project(':diagnostics')
+def startup = [mapping, lwjglTransform, diagnostics]
 def components = [config, api, core, compat] + startup
 components.each { component ->
     component.pluginManager.apply('java-library')
@@ -59,20 +60,23 @@ def startupLibraries = [
         (mapping): files(api.sourceSets.main.output.classesDirs, config.sourceSets.main.output.classesDirs,
                 shadedModules('asm', 'guava', 'log4j-api', 'mapping-io', 'tiny-remapper')),
         (lwjglTransform): files(api.sourceSets.main.output.classesDirs, mapping.sourceSets.main.output.classesDirs,
-                shadedModules('asm', 'asm-commons'))
+                shadedModules('asm', 'asm-commons')),
+        (diagnostics): files(config.sourceSets.main.output.classesDirs, shadedModules('asm', 'asm-tree', 'log4j-api'))
 ]
 startupLibraries.each { component, classpath -> component.dependencies.add('compileOnly', classpath) }
+
+def checkClasspaths = { allowed ->
+    allowed.each { component, libraries ->
+        def extras = component.tasks.named('compileJava').get().classpath.files - libraries.files
+        if (extras) throw new GradleException("Unexpected ${component.path} compile dependencies: $extras")
+    }
+}
 
 def checkStartup = tasks.register('checkStartupComponents') {
     group = 'verification'
     description = 'Compile startup components without the loader, builtins, game or graphics libraries.'
     dependsOn startup.collect { it.tasks.named('compileJava') }
-    doLast {
-        startupLibraries.each { component, libraries ->
-            def extras = component.tasks.named('compileJava').get().classpath.files - libraries.files
-            if (extras) throw new GradleException("Unexpected ${component.path} compile dependencies: $extras")
-        }
-    }
+    doLast { checkClasspaths(startupLibraries) }
 }
 
 core.sourceSets.main.java.srcDir(tasks.named('generateLoaderVersion'))
@@ -94,10 +98,7 @@ def checkLoaderCore = tasks.register('checkLoaderCore') {
             (compat): compatLibraries
     ]
     doLast {
-        allowed.each { component, libraries ->
-            def extras = component.tasks.named('compileJava').get().classpath.files - libraries.files
-            if (extras) throw new GradleException("Unexpected ${component.path} compile dependencies: $extras")
-        }
+        checkClasspaths(allowed)
         // Also catch game APIs introduced transitively through a shaded dependency.
         def forbidden = ['net/minecraft/', 'org/lwjgl/', 'org/lwjglx/', 'net/java/games/input/']
         coreLibraries.files.findAll { it.isFile() }.each { library ->

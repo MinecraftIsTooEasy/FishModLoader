@@ -2,16 +2,22 @@ package smoke;
 
 import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.FishModLoader;
-import net.xiaoyu233.fml.config.ModConfig;
+import net.xiaoyu233.fml.classloading.dump.ClassDumper;
+import net.xiaoyu233.fml.classloading.dump.DumpStage;
 import net.xiaoyu233.fml.config.Configs;
 import net.xiaoyu233.fml.config.LoaderConfig;
+import net.xiaoyu233.fml.config.ModConfig;
 import org.moddedmite.fishloader.builtin.BuiltinSettings;
 import org.moddedmite.fishloader.builtin.debug.DebugSettings;
 import org.moddedmite.fishloader.builtin.fixes.FixSettings;
 import org.moddedmite.fishloader.builtin.handshake.HandshakeSettings;
 import org.moddedmite.fishloader.config.VideoSettings;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.tree.ClassNode;
 
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicInteger;
 
 @SuppressWarnings("deprecation")
@@ -20,6 +26,10 @@ public final class BuiltinSettingsProbe {
         Class.forName(args[0]);
         if (args[0].equals(ModConfig.class.getName())) {
             checkEarlyRegistration();
+            return;
+        }
+        if (args[0].equals(ClassDumper.class.getName())) {
+            checkDiagnostics();
             return;
         }
         var file = LoaderConfig.INSTANCE.path();
@@ -51,6 +61,43 @@ public final class BuiltinSettingsProbe {
         FishLoader.reloadAllConfigs();
         if (FixSettings.fixTnt() || DebugSettings.devEnv() || DebugSettings.printEntityDamageInfo()
                 || HandshakeSettings.allowClientMods()) throw new AssertionError("Cached old value");
+    }
+
+    private static void checkDiagnostics() throws Exception {
+        String name = BuiltinSettingsProbe.class.getName();
+        byte[] bytes;
+        try (var in = BuiltinSettingsProbe.class.getResourceAsStream("BuiltinSettingsProbe.class")) {
+            bytes = in.readAllBytes();
+        }
+        var file = LoaderConfig.INSTANCE.path();
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, """
+                {"Debug":{"debug":true,"DumpClass":{"dumpPrefix":"smoke.","dumpPath":"first",
+                "dumpStages":{"ACCESS_WIDENER":true,"MIXIN":false}}}}
+                """);
+        FishLoader.loadConfig();
+        ClassDumper.dumpClassStaged(bytes, name, DumpStage.ACCESS_WIDENER);
+        ClassDumper.dumpClassStaged(bytes, name, DumpStage.MIXIN);
+        ClassDumper.dumpClassStaged(bytes, "other.Probe", DumpStage.ACCESS_WIDENER);
+        if (!Arrays.equals(bytes, Files.readAllBytes(Path.of("first/access_widener/smoke/BuiltinSettingsProbe.class")))
+                || Files.exists(Path.of("first/mixin")) || Files.exists(Path.of("first/access_widener/other"))) {
+            throw new AssertionError("Incorrect dump stage or prefix");
+        }
+        Files.writeString(file, """
+                {"Debug":{"debug":true,"DumpClass":{"dumpPrefix":"smoke.","dumpPath":"second",
+                "dumpStages":{"ACCESS_WIDENER":false,"MIXIN":true}}}}
+                """);
+        FishModLoader.reloadAllConfigs();
+        var node = new ClassNode();
+        new ClassReader(bytes).accept(node, 0);
+        ClassDumper.dumpClassStaged(node, name, DumpStage.MIXIN);
+        ClassDumper.dumpClassStaged(bytes, name, DumpStage.ACCESS_WIDENER);
+        var output = Path.of("second/mixin/smoke/BuiltinSettingsProbe.class");
+        if (!new ClassReader(Files.readAllBytes(output)).getClassName().equals(node.name)
+                || Files.exists(Path.of("second/access_widener"))) throw new AssertionError("Stale dump settings");
+        Configs.Debug.DEBUG.set(false);
+        ClassDumper.dumpClassStaged(bytes, "smoke.Disabled", DumpStage.MIXIN);
+        if (Files.exists(output.resolveSibling("Disabled.class"))) throw new AssertionError("Dumped with debug disabled");
     }
 
     private static void checkEarlyRegistration() {

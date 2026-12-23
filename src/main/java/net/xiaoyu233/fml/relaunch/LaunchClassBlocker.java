@@ -9,6 +9,7 @@ public class LaunchClassBlocker {
         loader.blockClassPrefix("org.moddedmite.fishloader.api.");
         loader.blockClassPrefix("org.moddedmite.fishloader.builtin.");
         loader.blockClassPrefix("org.moddedmite.fishloader.config.");
+        loader.blockClassPrefix("org.moddedmite.fishloader.diagnostics.");
         loader.blockClassPrefix("org.moddedmite.fishloader.lwjgl.");
         loader.blockClassPrefix("org.moddedmite.fishloader.mapping.");
         loader.blockClassPrefix("org.apache.logging.");

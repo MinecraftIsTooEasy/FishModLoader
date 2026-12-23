@@ -1,6 +1,6 @@
 package net.xiaoyu233.fml.relaunch;
 
-import net.xiaoyu233.fml.FishLoader;
+import org.moddedmite.fishloader.diagnostics.LoaderLog;
 
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -102,7 +102,7 @@ public final class StartupProfiler {
                 .append(" Mixin calls=").append(p.transformations.sum())
                 .append(" inclusive=").append(ms(p.transformTime.sum()))
                 .append(" mod resource lookups=").append(p.queries.sum()).append(" time=").append(ms(p.queryTime.sum()));
-        FishLoader.LOGGER.info(report.toString());
+        LoaderLog.LOGGER.info(report.toString());
     }
 
     private static String ms(long nanos) {

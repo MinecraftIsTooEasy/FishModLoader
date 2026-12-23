@@ -16,14 +16,12 @@
 
 package net.fabricmc.loader.impl.util.log;
 
-import net.fabricmc.loader.impl.util.LoaderUtil;
-import net.fabricmc.loader.impl.util.SystemProperties;
+import org.moddedmite.fishloader.diagnostics.LoaderLog;
 
 import java.io.IOException;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
@@ -164,11 +162,12 @@ final class BuiltinLogHandler extends ConsoleLogHandler {
 					}
 				}
 
-				String fileName = System.getProperty(SystemProperties.LOG_FILE, DEFAULT_LOG_FILE);
+				String fileName = System.getProperty(LoaderLog.LOG_FILE, DEFAULT_LOG_FILE);
 				if (fileName.isEmpty()) return;
 
 				try {
-					Path file = LoaderUtil.normalizePath(Paths.get(fileName));
+					Path target = Path.of(fileName);
+					Path file = Files.exists(target) ? target.toRealPath() : target.toAbsolutePath().normalize();
 					Files.createDirectories(file.getParent());
 
 					try (Writer writer = Files.newBufferedWriter(file, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.CREATE)) {

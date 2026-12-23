@@ -206,6 +206,8 @@ public final class LaunchProbe {
             }
             for (String name : List.of("net.xiaoyu233.fml.FishLoader", "net.xiaoyu233.fml.FishModLoader",
                     "net.xiaoyu233.fml.ModResourceManager", "net.xiaoyu233.fml.config.LoaderConfig",
+                    "net.xiaoyu233.fml.relaunch.StartupProfiler", "org.moddedmite.fishloader.diagnostics.LoaderLog",
+                    "org.moddedmite.fishloader.diagnostics.ClassDumpWriter", "net.xiaoyu233.fml.classloading.Lwjgl3Transformer",
                     "org.moddedmite.fishloader.mapping.RuntimeMappings", "net.xiaoyu233.fml.mapping.FishMappingResolver",
                     "org.moddedmite.fishloader.api.Loader", "org.moddedmite.fishloader.api.internal.LoaderAccess",
                     "net.xiaoyu233.fml.config.ModConfig", "org.moddedmite.fishloader.config.ConfigRegistries",

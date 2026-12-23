@@ -6,7 +6,7 @@ P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用�
 
 [P8 公共库与兼容门面](p8-loader-api.md) 已完成。公共配置库和 API 可独立编译和测试，旧版门面由独立工程提供，主 Jar 和 LWJGL3 分发方式保持不变。
 
-[P9 启动组件](p9-startup.md) 已拆出运行时映射、缓存和 LWJGL 转换。
+[P9 启动组件](p9-startup.md) 已拆出运行时映射、缓存、LWJGL 转换和启动诊断。三个组件各自独立编译，随主 Jar 发布。
 
 ## 1. 要解决的问题
 
@@ -33,6 +33,7 @@ P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用�
   src/loader-api/java/     :loader-api 编译公共接口及其独立实现
   src/mapping/java/        :mapping 编译运行时映射与缓存
   src/lwjgl-transform/java/ :lwjgl-transform 编译 LWJGL 调用转换和客户端库检查
+  src/diagnostics/java/    :diagnostics 编译计时、日志和类导出
   src/main/java/           :loader 编译核心
   src/loader-compat/java/  :loader-compat 编译旧版门面
   src/main/resources/      根工程装配共享资源、AW 和生成的内置索引
@@ -52,19 +53,22 @@ P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用�
     fish-debug/            游戏日志和调试
     fish-handshake/        登录包读写与模组校验
     fish-id-extend/        ID 分配、区块、网络更新和存档
+  gradle/loader.gradle     父加载器工程及其编译依赖检查
   gradle/builtins.gradle   工程登记、生成索引、装配和边界检查
 ```
 
 根工程在 `settings.gradle` 显式登记内置子项目。用统一的 Gradle 约定从项目生成索引，避免在 Java 代码里维护第二份模块名单。`:loader` 将 `src/main` 作为项目目录，只编译其中的 Java 源码以及生成的版本类。根工程沿用原有资源路径和发布坐标。
 
 ```text
-编译依赖                            装配关系
-builtin → loader API、游戏编译类路径    root jar / shadowJar ← :config + :loader-api + :loader + :loader-compat + 根资源 + bootstrap + 内置模块
-loader main → bootstrap、shaded   loaderSourcesJar ← 对应 Java 源码
-discovery → 仅声明文件                 lwjgl3Jar ← 客户端桥和着色器
+启动组件 = :mapping + :lwjgl-transform + :diagnostics
+:loader → :loader-api + :config + 启动组件 + bootstrap + shaded
+:loader-compat → :loader + :loader-api + :config + 启动组件 + shaded
+jar / shadowJar ← 所有父加载器工程 + 根资源 + bootstrap + 内置模块
+loaderSourcesJar ← 对应 Java 源码
+lwjgl3Jar ← 客户端桥和着色器
 ```
 
-- 内置模块用 `compileOnly` 引用 `:config`、`:loader-api`、`:loader` 和 bootstrap 的编译输出、游戏与必要依赖。该输出仅依赖编译任务，禁止依赖根 `jar`、`shadowJar`、`processResources` 的聚合结果。根 `compileJava` 不依赖内置实现。游戏、Mixin、Loader 和 RIC 的类不得复制到子模块输出中。
+- 内置模块用 `compileOnly` 引用 `:config`、`:loader-api`、`:loader`、启动组件和 bootstrap 的编译输出、游戏与必要依赖。该输出仅依赖编译任务，禁止依赖根 `jar`、`shadowJar`、`processResources` 的聚合结果。根 `compileJava` 不依赖内置实现。游戏、Mixin、Loader 和 RIC 的类不得复制到子模块输出中。
 - 约定插件校验模块只引用允许的 API、声明的依赖与自身实现。跨模块依赖以公开接口表达，禁止引用别人的 Mixin 类。保留旧静态门面时，门面和共享状态在父加载器，游戏实现通过接口接入。迁移中的例外要列出具体类和删除条件。
 - 主 Jar 平铺内置类与独占路径资源。索引放在 `META-INF/fishloader/builtins/index.json`，模块声明放在相邻的 `<id>/` 下。Jar 根目录不生成 `fish.mod.json`。按 ID 稳定排序，合并时拒绝重复类、资源与声明，产物不含机器路径或时间戳。目录运行使用相同生成结果，测试需覆盖类目录和资源目录分离的情况。
 - 继续发布 `org.moddedmite:fishloader` 的主 Jar、sources、lwjgl3、lwjgl3-sources。保持 POM、`META-INF/fishloader/runtime.json` 和安装器入口不变。同步扩展 `publishing.gradle` 的源码集合与分发检查，保留 `reproducibility.gradle` 的校验。
@@ -256,6 +260,7 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 | P6 收口 | 核心独立编译、删除剩余业务扫描和临时反向引用 | 核心卸掉游戏编译依赖后通过编译，装配和 Loom named 启动通过 |
 | [P7 配置](p7-builtin-config.md) | 声明模块设置、独立视频设置、保留旧字段 | 禁用后保留配置、重载同步、启动诊断独立、帧率迁移失败不丢旧值 |
 | [P8 公共库与兼容门面](p8-loader-api.md) | 独立编译配置库、公共 API 和旧版门面 | 新入口脱离核心编译，旧 Mod 无需重编译，关闭旧格式发现后兼容类仍可用 |
+| [P9 启动组件](p9-startup.md) | 映射与缓存、LWJGL 转换、启动诊断 | 三个组件脱离核心编译，冷启动与缓存命中报告、双端映射、渲染和类导出通过回归 |
 
 ### P0 回归基线
 
