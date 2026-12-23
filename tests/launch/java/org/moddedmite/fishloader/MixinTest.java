@@ -10,7 +10,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.moddedmite.fishloader.GameFixture.*;
 import static org.moddedmite.fishloader.GameProcess.*;
 
 class MixinTest {
@@ -85,7 +86,7 @@ class MixinTest {
             properties.put("probe.expectCap", 144);
         }
         run(dir, classpath(side), properties, "smoke.MixinProbe", side);
-        assertTrue(Files.isRegularFile(report), "Missing Mixin report " + report);
+        assertThat(report).isRegularFile();
         if (variant.equals("terrain") || variant.equals("server")) {
             var unpacked = report.resolveSibling(variant + "-unpacked.tsv");
             properties.put("probe.report", unpacked);

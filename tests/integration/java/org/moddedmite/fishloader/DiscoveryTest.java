@@ -1,35 +1,28 @@
 package org.moddedmite.fishloader;
 
 import net.fabricmc.loader.impl.util.SystemProperties;
-import net.xiaoyu233.fml.DiscoveryProbe;
 import net.xiaoyu233.fml.DiscoveryProbe.Source;
+import net.xiaoyu233.fml.DiscoveryProbe;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junitpioneer.jupiter.RestoreSystemProperties;
+import org.junitpioneer.jupiter.SetSystemProperty;
 import org.moddedmite.fishloader.builtin.DiscoveryPolicy;
 
 import java.nio.file.Path;
 import java.util.Arrays;
-import java.util.List;
 import java.util.stream.Stream;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
+@RestoreSystemProperties
 class DiscoveryTest {
     @TempDir Path root;
-
-    private final String disabled = System.getProperty(SystemProperties.DISABLE_MOD_IDS);
-
-    @AfterEach
-    void restoreDisabledIds() {
-        if (disabled == null) System.clearProperty(SystemProperties.DISABLE_MOD_IDS);
-        else System.setProperty(SystemProperties.DISABLE_MOD_IDS, disabled);
-    }
 
     @BeforeAll
     static void captureWarnings() {
@@ -61,8 +54,8 @@ class DiscoveryTest {
 
     @ParameterizedTest(name = "{0} with fish-legacy disabled and {1} present")
     @MethodSource("metadata")
+    @SetSystemProperty(key = SystemProperties.DISABLE_MOD_IDS, value = "fish-legacy")
     void disablesFallbacks(Source source, String winner) throws Exception {
-        System.setProperty(SystemProperties.DISABLE_MOD_IDS, "fish-legacy");
         DiscoveryProbe.checkSelection(root.resolve("valid"), source, winner, false, false);
         DiscoveryProbe.checkSelection(root.resolve("broken"), source, winner, true, false);
     }
@@ -71,15 +64,10 @@ class DiscoveryTest {
     void ignoresExternalCatalogsWhenPackaged() {
         // The integration classpath includes an invalid index ahead of the loader archive.
         String resource = "META-INF/fishloader/builtins/index.json";
-        assertEquals(2, DiscoveryPolicy.class.getClassLoader().resources(resource).count());
-        String key = "fishloader.builtinResources";
-        String previous = System.setProperty(key, root.toString());
-        try {
-            assertEquals(List.of(DiscoveryProbe.FISH, DiscoveryProbe.FML, DiscoveryProbe.FABRIC), DiscoveryPolicy.load().names());
-        } finally {
-            if (previous == null) System.clearProperty(key);
-            else System.setProperty(key, previous);
-        }
+        assertThat(DiscoveryPolicy.class.getClassLoader().resources(resource)).hasSize(2);
+        System.setProperty("fishloader.builtinResources", root.toString());
+        assertThat(DiscoveryPolicy.load().names())
+                .containsExactly(DiscoveryProbe.FISH, DiscoveryProbe.FML, DiscoveryProbe.FABRIC);
     }
 
     @Test

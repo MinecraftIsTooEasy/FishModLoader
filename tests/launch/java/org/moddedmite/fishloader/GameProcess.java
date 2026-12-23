@@ -9,15 +9,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /** Keep Gradle workers, JUnit and any previous Mixin state out of the game JVM. */
 final class GameProcess {
-    static final Path BUILD = Path.of(System.getProperty("probe.build"));
-    static final Path GAME = Path.of(System.getProperty("probe.game"));
-    static final Path FIXTURES = Path.of(System.getProperty("probe.fixtures"));
-    static final Path CLASSES = Path.of(System.getProperty("probe.smokeClasses"));
+    record LaunchResult(Path log, String output) {
+        void expect(String... messages) {
+            assertThat(output).as("Output in %s", log).contains(messages);
+        }
+    }
 
     private GameProcess() {}
 
@@ -25,7 +26,7 @@ final class GameProcess {
         return System.getProperty("probe." + side + "Classpath");
     }
 
-    static String runUnpacked(Path dir, String side, Map<String, ?> properties, String main, String... args)
+    static LaunchResult runUnpacked(Path dir, String side, Map<String, ?> properties, String main, String... args)
             throws IOException, InterruptedException {
         var options = new HashMap<String, Object>(properties);
         options.put("fishloader.builtinResources", System.getProperty("probe.resources"));
@@ -35,7 +36,7 @@ final class GameProcess {
         return run(dir, cp, options, main, args);
     }
 
-    static String run(Path dir, String classpath, Map<String, ?> properties, String main, String... args)
+    static LaunchResult run(Path dir, String classpath, Map<String, ?> properties, String main, String... args)
             throws IOException, InterruptedException {
         Files.createDirectories(dir);
         Path log = dir.resolve("probe.log");
@@ -51,8 +52,8 @@ final class GameProcess {
             if (!child.waitFor(2, TimeUnit.MINUTES)) fail("Timed out launching " + main + ", see " + log);
             String output = Files.readString(log);
             System.out.print(output);
-            assertEquals(0, child.exitValue(), () -> main + " failed, see " + log + "\n" + output);
-            return output;
+            assertThat(child.exitValue()).as("%s failed, see %s%n%s", main, log, output).isZero();
+            return new LaunchResult(log, output);
         } finally {
             if (child.isAlive()) child.destroyForcibly().waitFor();
         }

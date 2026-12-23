@@ -30,6 +30,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.moddedmite.fishloader.ModBuilder.mod;
 
 /** Package-local loader access for the discovery suite. */
 public final class DiscoveryProbe {
@@ -71,13 +74,14 @@ public final class DiscoveryProbe {
         Path mods = Files.createDirectories(root.resolve("mods"));
         Path legacy = Files.createDirectories(root.resolve("legacy"));
         Path both = Files.createDirectories(root.resolve("both"));
-        Files.write(legacy.resolve(FML), json("legacy_dir", ",\"depends\":{\"fishmodloader\":\">=3\"}"));
+        Files.write(legacy.resolve(FML), mod("legacy_dir").field("depends", Map.of("fishmodloader", ">=3")).json());
         Files.write(legacy.resolve(FABRIC), invalid());
-        Files.write(both.resolve(FISH), json("fish_dir", ",\"depends\":{\"fishloader\":\">=4\"}"));
+        Files.write(both.resolve(FISH), mod("fish_dir").field("depends", Map.of("fishloader", ">=4")).json());
         Files.write(both.resolve(FML), invalid());
-        Files.write(mods.resolve("compat.jar"), jar(FABRIC, json("fabric_jar", "")));
-        Files.write(mods.resolve("primary.jar"), jar(FABRIC, invalid(), FML, invalid(), FISH, json("fish_jar", "")));
-        Files.write(mods.resolve("client.jar"), jar(FISH, json("client_only", ",\"environment\":\"client\"")));
+        Files.write(mods.resolve("compat.jar"), mod("fabric_jar").jar(FABRIC));
+        Files.write(mods.resolve("primary.jar"), new JarBuilder().entry(FABRIC, invalid())
+                .entry(FML, invalid()).entry(FISH, mod("fish_jar").json()).bytes());
+        Files.write(mods.resolve("client.jar"), mod("client_only").field("environment", "client").jar(FISH));
         var modsById = new ModRegistry(resolve(root, legacy, both));
         for (String id : List.of("legacy_dir", "fish_dir", "fabric_jar", "fish_jar", "client_only")) {
             if (!modsById.contains(id)) throw new AssertionError("Missing " + id);
@@ -100,10 +104,10 @@ public final class DiscoveryProbe {
         var entries = new LinkedHashMap<String, byte[]>();
         for (String name : List.of(FABRIC, FML, FISH)) {
             if (name.equals(winner)) {
-                entries.put(name, broken ? invalid() : json("selected", ",\"depends\":{\"fishmodloader\":\">=3\"}"));
+                entries.put(name, broken ? invalid() : mod("selected").field("depends", Map.of("fishmodloader", ">=3")).json());
                 break;
             }
-            entries.put(name, json("ignored_" + name.substring(0, name.indexOf('.')), ""));
+            entries.put(name, mod("ignored_" + name.substring(0, name.indexOf('.'))).json());
         }
 
         boolean skipped = !legacy && !winner.equals(FISH);
@@ -122,15 +126,14 @@ public final class DiscoveryProbe {
         }
         var selected = result.stream().filter(m -> !m.isBuiltin()).map(ModCandidate::getId).sorted().toList();
         if (skipped) {
-            var expected = source == Source.NESTED ? List.of("parent") : List.of();
-            if (!selected.equals(expected) || !warnings.isEmpty()) {
-                throw new AssertionError("Disabled metadata leaked " + selected + " " + warnings);
-            }
+            List<String> expected = source == Source.NESTED ? List.of("parent") : List.of();
+            assertThat(selected).containsExactlyElementsOf(expected);
+            assertThat(warnings).isEmpty();
             return;
         }
         if (broken) throw new AssertionError("Accepted malformed metadata at " + root);
-        var expected = source == Source.NESTED ? List.of("parent", "selected") : List.of("selected");
-        if (!selected.equals(expected)) throw new AssertionError(root + " selected " + selected);
+        List<String> expected = source == Source.NESTED ? List.of("parent", "selected") : List.of("selected");
+        assertThat(selected).as("selected mods in %s", root).containsExactlyElementsOf(expected);
         int expectedWarnings = winner.equals(FISH) ? 0 : 1;
         if (warnings.size() != expectedWarnings || (expectedWarnings == 1 && !warned("selected", winner))) {
             throw new AssertionError(root + " warnings " + warnings);
@@ -140,10 +143,12 @@ public final class DiscoveryProbe {
     private static List<ModCandidate> scan(Path root, Source source, LinkedHashMap<String, byte[]> entries)
             throws IOException, ModResolutionException {
         Path mods = Files.createDirectories(root.resolve("mods"));
+        var jar = new JarBuilder();
+        entries.forEach(jar::entry);
         switch (source) {
-            case JAR -> Files.write(mods.resolve("sample.jar"), jar(entries));
+            case JAR -> Files.write(mods.resolve("sample.jar"), jar.bytes());
             case NESTED -> Files.write(mods.resolve("parent.jar"),
-                    jar(FISH, withChild("parent"), "child.jar", jar(entries)));
+                    mod("parent").withChild(FISH, jar.bytes()));
             case DIRECTORY, CLASSPATH_GROUP -> {
                 Path first = Files.createDirectories(root.resolve("a"));
                 boolean group = source == Source.CLASSPATH_GROUP;
@@ -153,7 +158,7 @@ public final class DiscoveryProbe {
                     Files.write(path.resolve(entry.getKey()), entry.getValue());
                 }
                 if (!group) {
-                    Files.write(first.resolve("private.jar"), jar(FISH, json("private_child", "")));
+                    Files.write(first.resolve("private.jar"), mod("private_child").jar(FISH));
                     return resolve(root, first);
                 }
                 return resolveGroup(root, first, last);
@@ -178,10 +183,10 @@ public final class DiscoveryProbe {
     public static void checkIsolation(Path root) throws Exception {
         Path mods = Files.createDirectories(root.resolve("mods"));
         Path legacy = Files.createDirectories(root.resolve("legacy"));
-        Files.write(legacy.resolve(FML), json("legacy_dir", ""));
-        Files.write(legacy.resolve("private.jar"), jar(FISH, json("private_child", "")));
-        Files.write(mods.resolve("old.jar"), jar(FABRIC, withChild("old_parent"), "child.jar", jar(FISH, invalid())));
-        Files.write(mods.resolve("other.jar"), jar(FISH, json("other", "")));
+        Files.write(legacy.resolve(FML), mod("legacy_dir").json());
+        Files.write(legacy.resolve("private.jar"), mod("private_child").jar(FISH));
+        Files.write(mods.resolve("old.jar"), mod("old_parent").withChild(FABRIC, new JarBuilder().entry(FISH, invalid()).bytes()));
+        Files.write(mods.resolve("other.jar"), mod("other").jar(FISH));
         System.setProperty(SystemProperties.DISABLE_MOD_IDS, " ,fish-legacy, other ,");
         var candidates = resolve(root, legacy);
         var disabled = new ModRegistry(candidates);
@@ -200,7 +205,7 @@ public final class DiscoveryProbe {
         if (discoverer.discoverMods(new HashMap<>()).stream().anyMatch(m -> !m.isBuiltin())) {
             throw new AssertionError("Direct discoverer re-read the disabled list");
         }
-        Files.write(mods.resolve("old.jar"), jar(FABRIC, json("old_parent", "")));
+        Files.write(mods.resolve("old.jar"), mod("old_parent").jar(FABRIC));
         var enabled = new ModRegistry(resolve(root, legacy));
         if (!enabled.contains("legacy_dir") || !enabled.contains("old_parent") || !enabled.contains("other")
                 || enabled.contains("private_child") || enabled.contains("fish-legacy") || warnings.size() != 2) {
@@ -211,9 +216,9 @@ public final class DiscoveryProbe {
     public static void checkNested(Path root) throws Exception {
         Path mods = Files.createDirectories(root.resolve("mods"));
         Path parent = mods.resolve("parent.jar");
-        byte[] leaf = jar(FABRIC, invalid(), FML, json("leaf", ""));
-        byte[] inner = jar(FABRIC, invalid(), FML, invalid(), FISH, withChild("inner"), "child.jar", leaf);
-        Files.write(parent, jar(FISH, withChild("parent"), "child.jar", inner));
+        byte[] leaf = new JarBuilder().entry(FABRIC, invalid()).entry(FML, mod("leaf").json()).bytes();
+        byte[] inner = mod("inner").withChild(new JarBuilder().entry(FABRIC, invalid()).entry(FML, invalid()), FISH, leaf);
+        Files.write(parent, mod("parent").withChild(FISH, inner));
         var selected = new ModRegistry(resolve(root));
         Path file = selected.snapshot().get("leaf").getCodeSourcePaths().getFirst();
         if (warnings.size() != 1 || !warned("leaf", FML)
@@ -227,7 +232,7 @@ public final class DiscoveryProbe {
         Files.write(file, new byte[leaf.length]);
         resolve(root);
         if (!Arrays.equals(Files.readAllBytes(file), leaf)) throw new AssertionError("Corrupt cache reused");
-        Files.write(parent, jar(FISH, withChild("parent"), "child.jar", jar(FABRIC, json("replacement", ""))));
+        Files.write(parent, mod("parent").withChild(FISH, mod("replacement").jar(FABRIC)));
         var updated = new ModRegistry(resolve(root));
         if (updated.contains("inner") || updated.contains("leaf") || !updated.contains("replacement")
                 || warnings.size() != 1 || !warned("replacement", FABRIC)) throw new AssertionError("Stale dependencies");
@@ -238,11 +243,10 @@ public final class DiscoveryProbe {
     public static void checkVariants(Path root) throws Exception {
         Path mods = Files.createDirectories(root.resolve("mods"));
         Path compat = Files.createDirectories(root.resolve("compat"));
-        Files.write(compat.resolve(FABRIC), json("fabric_dir", ""));
-        Files.write(mods.resolve("legacy.jar"), jar(FML, json("legacy_jar", ""), FABRIC, invalid()));
-        Files.write(mods.resolve("old.jar"), jar(FISH, json("example", "")));
-        String newer = new String(json("example", ""), UTF_8).replace("1.0.0", "2.0.0");
-        Files.write(mods.resolve("new.jar"), jar(FISH, newer.getBytes(UTF_8)));
+        Files.write(compat.resolve(FABRIC), mod("fabric_dir").json());
+        Files.write(mods.resolve("legacy.jar"), new JarBuilder().entry(FML, mod("legacy_jar").json()).entry(FABRIC, invalid()).bytes());
+        Files.write(mods.resolve("old.jar"), mod("example").jar(FISH));
+        Files.write(mods.resolve("new.jar"), mod("example").field("version", "2.0.0").jar(FISH));
         var selected = resolve(root, compat);
         var registry = new ModRegistry(selected);
         if (selected.stream().filter(m -> m.getId().equals("example")).count() != 1
@@ -256,38 +260,32 @@ public final class DiscoveryProbe {
 
     public static void checkFailures(Path root) throws Exception {
         Path file = Files.createDirectories(root.resolve("mods")).resolve("bad.jar");
-        Files.write(file, jar(FISH, json("shadow", ",\"provides\":[\"fishmodloader\"]")));
+        Files.write(file, mod("shadow").field("provides", List.of("fishmodloader")).jar(FISH));
         expectFailure(root, "fishmodloader");
         for (String id : List.of("fishloader", "fishmodloader")) {
-            Files.write(file, jar(FISH, json(id, "")));
+            Files.write(file, mod(id).jar(FISH));
             expectFailure(root, id);
         }
-        Files.write(file, jar(FISH, json("missing_dep", ",\"depends\":{\"unavailable\":\"*\"}")));
+        Files.write(file, mod("missing_dep").field("depends", Map.of("unavailable", "*")).jar(FISH));
         expectFailure(root, "unavailable");
-        Files.write(file, jar(FISH, json("wrong_version", ",\"depends\":{\"fishmodloader\":\">=99\"}")));
+        Files.write(file, mod("wrong_version").field("depends", Map.of("fishmodloader", ">=99")).jar(FISH));
         expectFailure(root, "fishmodloader");
     }
 
     public static void checkNestedConflict(Path root) throws Exception {
         Path file = Files.createDirectories(root.resolve("mods")).resolve("bad.jar");
-        byte[] child = jar(FISH, json("nested", ",\"environment\":\"server\",\"provides\":[\"fish-legacy\"]"));
-        Files.write(file, jar(FISH, withChild("parent"), "child.jar", child));
+        byte[] child = mod("nested").field("environment", "server").field("provides", List.of("fish-legacy")).jar(FISH);
+        Files.write(file, mod("parent").withChild(FISH, child));
         expectFailure(root, "fish-legacy");
     }
 
     public static void checkMixinConflict(Path root) throws Exception {
         Path file = Files.createDirectories(root.resolve("mods")).resolve("duplicate.jar");
-        Files.write(file, jar(FISH, json("other", ",\"mixins\":[\"fish.video.mixins.json\"]")));
+        Files.write(file, mod("other").field("mixins", List.of("fish.video.mixins.json")).jar(FISH));
         var registry = new ModRegistry(resolve(root));
-        try {
-            MixinBootstrapper.initialize(registry.registrationOrder(), EnvType.CLIENT);
-            throw new AssertionError("Accepted conflicting Mixin configuration");
-        } catch (IllegalArgumentException expected) {
-            String message = expected.getMessage();
-            if (!message.contains("fish.video.mixins.json") || !message.contains("fish-video") || !message.contains("other")) {
-                throw expected;
-            }
-        }
+        assertThatThrownBy(() -> MixinBootstrapper.initialize(registry.registrationOrder(), EnvType.CLIENT))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContainingAll("fish.video.mixins.json", "fish-video", "other");
     }
 
     private static void expectFailure(Path root, String expected) throws Exception {
@@ -309,24 +307,4 @@ public final class DiscoveryProbe {
     }
 
     private static byte[] invalid() { return "[]".getBytes(UTF_8); }
-
-    private static byte[] withChild(String id) {
-        return json(id, ",\"jars\":[{\"file\":\"child.jar\"}]");
-    }
-
-    private static byte[] json(String id, String fields) {
-        return ("{\"schemaVersion\":1,\"id\":\"" + id + "\",\"version\":\"1.0.0\"" + fields + "}").getBytes(UTF_8);
-    }
-
-    private static byte[] jar(Object... entries) throws IOException {
-        var files = new LinkedHashMap<String, byte[]>();
-        for (int i = 0; i < entries.length; i += 2) files.put((String) entries[i], (byte[]) entries[i + 1]);
-        return jar(files);
-    }
-
-    private static byte[] jar(Map<String, byte[]> files) throws IOException {
-        var jar = new JarBuilder();
-        files.forEach(jar::entry);
-        return jar.bytes();
-    }
 }

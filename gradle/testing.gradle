@@ -79,7 +79,7 @@ def filteredTest = { String name, String suite, String pattern ->
 }
 
 filteredTest('smokeDiscovery', 'integrationTest', 'DiscoveryTest')
-filteredTest('smokeStorage', 'integrationTest', 'StorageTest')
+filteredTest('smokeStorage', 'integrationTest', 'Storage*Test')
 ['client', 'server', 'jarServer', 'resources', 'registration'].each { scenario ->
     def probe = filteredTest("smoke${scenario.capitalize()}", 'launchTest', "LaunchTest.${scenario}")
     if (scenario == 'registration') probe.configure { onlyIf { ric.present } }

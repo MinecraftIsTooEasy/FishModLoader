@@ -11,7 +11,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.moddedmite.fishloader.GameFixture.*;
 import static org.moddedmite.fishloader.GameProcess.*;
 
 class LaunchTest {
@@ -37,7 +38,7 @@ class LaunchTest {
                     """.formatted(preload));
         }
         // Keep the game path relative while its classpath entry is absolute.
-        String output = run(dir, classpath(side), Map.of(
+        var output = run(dir, classpath(side), Map.of(
                 "minecraft.path", dir.relativize(GAME),
                 "fml.dli.main", "smoke.LaunchProbe",
                 "fml.dli.env", side,
@@ -47,7 +48,7 @@ class LaunchTest {
                 "probe.classes", System.getProperty("probe.classes"),
                 "fabric.addMods", ric == null ? FIXTURES.resolve("lifecycle").toString() : ric
         ), "net.xiaoyu233.fml.relaunch.DevLaunchInjector", "cli");
-        assertTrue(output.contains("Launch probe passed on " + side));
+        output.expect("Launch probe passed on " + side);
     }
 
     @ParameterizedTest
@@ -61,26 +62,26 @@ class LaunchTest {
         Files.copy(FIXTURES.resolve("server/fml.mod.json"), mod.resolve(descriptor));
         Path marker = dir.resolve("preLaunch.json");
         boolean modern = descriptor.equals("fish.mod.json");
-        String output = run(dir, System.getProperty("probe.loader"), Map.of(
+        var output = run(dir, System.getProperty("probe.loader"), Map.of(
                 "probe.server.marker", marker, "fabric.addMods", mod,
                 "fabric.debug.disableModIds", modern ? "fish-legacy" : ""
         ), "net.xiaoyu233.fml.relaunch.server.JarMain");
-        if (modern) assertTrue(output.contains("Builtin discovery fish-legacy: disabled"));
-        assertTrue(Files.isRegularFile(marker), "Standalone server did not reach preLaunch");
-        assertTrue(Files.notExists(dir.resolve("config/fish-video.json")), "Server created client video settings");
+        if (modern) output.expect("Builtin discovery fish-legacy: disabled");
+        assertThat(marker).as("Standalone server preLaunch marker").isRegularFile();
+        assertThat(dir.resolve("config/fish-video.json")).doesNotExist();
     }
 
     @Test
     void resources() throws Exception {
         String mods = FIXTURES.resolve("resourcesMod") + File.pathSeparator + FIXTURES.resolve("resourcesOverride");
-        String output = run(BUILD.resolve("smoke/resources"), classpath("client"),
+        var output = run(BUILD.resolve("smoke/resources"), classpath("client"),
                 Map.of("minecraft.path", GAME, "fabric.addMods", mods), "smoke.ResourceProbe");
-        assertTrue(output.contains("Resource probe passed"));
-        String unpacked = runUnpacked(BUILD.resolve("smoke/resources-unpacked"), "client",
+        output.expect("Resource probe passed");
+        var unpacked = runUnpacked(BUILD.resolve("smoke/resources-unpacked"), "client",
                 Map.of("minecraft.path", GAME, "fabric.addMods", mods,
                         "fabric.debug.disableModIds", "fish-config-ui"), "smoke.ResourceProbe");
-        assertTrue(unpacked.contains("Resource probe passed"));
-        assertTrue(unpacked.contains("Builtin mod fish-config-ui: disabled"));
+        unpacked.expect("Resource probe passed");
+        unpacked.expect("Builtin mod fish-config-ui: disabled");
     }
 
     @Test
@@ -93,8 +94,8 @@ class LaunchTest {
         Files.copy(FIXTURES.resolve("registration/fish.mod.json"), mod.resolve("fish.mod.json"));
         String mods = String.join(File.pathSeparator, mod.toString(), FIXTURES.resolve("lifecycle").toString(),
                 System.getProperty("probe.ricJar"));
-        String output = run(BUILD.resolve("smoke/registration"), mod + File.pathSeparator + classpath("server"),
+        var output = run(BUILD.resolve("smoke/registration"), mod + File.pathSeparator + classpath("server"),
                 Map.of("minecraft.path", GAME, "fabric.addMods", mods), "smoke.RegistrationLauncher");
-        assertTrue(output.contains("Registration probe passed"));
+        output.expect("Registration probe passed");
     }
 }

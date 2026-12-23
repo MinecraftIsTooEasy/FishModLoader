@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junitpioneer.jupiter.SetSystemProperty;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -125,16 +126,15 @@ class BuiltinPlanTest {
     }
 
     @Test
-    void rejectsOverridesOfLockedBuiltins() throws Exception {
+    @SetSystemProperty(key = SystemProperties.DEBUG_REPLACE_VERSION, value = "sample:999")
+    void rejectsVersionOverrideOfLockedBuiltin() throws Exception {
         var plan = plan(catalog(module("sample", "fishloader")), CLIENT);
-        String key = SystemProperties.DEBUG_REPLACE_VERSION;
-        String previous = System.setProperty(key, "sample:999");
-        try {
-            assertThrows(IllegalArgumentException.class, () -> solve(plan));
-        } finally {
-            if (previous == null) System.clearProperty(key);
-            else System.setProperty(key, previous);
-        }
+        assertThrows(IllegalArgumentException.class, () -> solve(plan));
+    }
+
+    @Test
+    void rejectsDependencyOverrideOfLockedBuiltin() throws Exception {
+        var plan = plan(catalog(module("sample", "fishloader")), CLIENT);
         Files.writeString(root.resolve("fabric_loader_dependencies.json"), """
                 {"version":1,"overrides":{"sample":{"-depends":{"fishloader":"*"}}}}
                 """);

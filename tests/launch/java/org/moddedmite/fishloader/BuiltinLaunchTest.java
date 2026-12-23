@@ -5,11 +5,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.moddedmite.fishloader.GameFixture.*;
 import static org.moddedmite.fishloader.GameProcess.*;
 
 class BuiltinLaunchTest {
@@ -27,23 +26,9 @@ class BuiltinLaunchTest {
     @CsvSource({"client,true", "server,true", "client,false", "server,false"})
     void lifecycle(String side, boolean enabled) throws Exception {
         Path dir = BUILD.resolve("smoke/builtin/" + side + "-" + enabled);
-        Path external = Files.createDirectories(dir.resolve("external"));
-        Path fixture = FIXTURES.resolve("lifecycle");
-        Files.createDirectories(external.resolve("smoke"));
-        Files.copy(Path.of(System.getProperty("probe.apiClasses"), "smoke/ApiProbe.class"),
-                external.resolve("smoke/ApiProbe.class"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        for (String file : new String[]{"smoke.accesswidener", "smoke.mixins.json", "fish.mod.json"}) {
-            String content = Files.readString(fixture.resolve(file));
-            if (file.equals("fish.mod.json")) {
-                content = content.replace("\"main\": [", "\"main\": [\"smoke.ApiProbe\", ");
-            }
-            if (enabled && file.equals("fish.mod.json")) {
-                content = content.replace("\"depends\": {", "\"depends\": {\"fish-probe\": \">=4\",");
-            }
-            Files.writeString(external.resolve(file), content);
-        }
+        Path external = lifecycleMod(dir, enabled);
         String cp = classpath(side).replace(System.getProperty("probe.loader"), System.getProperty("probe.builtinJar"));
-        String output = run(dir, cp, Map.of(
+        var output = run(dir, cp, Map.of(
                 "minecraft.path", dir.relativize(GAME),
                 "fml.dli.main", "smoke.LaunchProbe",
                 "fml.dli.env", side,
@@ -53,8 +38,8 @@ class BuiltinLaunchTest {
                 "fabric.debug.disableModIds", enabled ? "" : "fish-probe",
                 "fabric.addMods", external
         ), "net.xiaoyu233.fml.relaunch.DevLaunchInjector", "cli");
-        assertTrue(output.contains("Launch probe passed on " + side));
-        assertTrue(output.contains("Public API verified on " + side.toUpperCase(java.util.Locale.ROOT)));
-        assertTrue(output.contains("Builtin mod fish-probe: " + (enabled ? "active" : "disabled")));
+        output.expect("Launch probe passed on " + side);
+        output.expect("Public API verified on " + side.toUpperCase(java.util.Locale.ROOT));
+        output.expect("Builtin mod fish-probe: " + (enabled ? "active" : "disabled"));
     }
 }
