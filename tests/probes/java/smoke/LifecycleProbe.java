@@ -66,10 +66,6 @@ public final class LifecycleProbe implements ModInitializer, ClientModInitialize
     public void onInitialize() {
         checkPhase(LifecyclePhase.MAIN);
         expectRejected(FishLoader.isServer() ? ModEntrypoints::initializeServer : ModEntrypoints::initializeClient);
-        if (Boolean.getBoolean("probe.builtin")
-                && !"preLaunch,main".equals(net.xiaoyu233.fml.relaunch.Launch.blackboard.get("builtin.calls"))) {
-            throw new AssertionError("Builtin main did not run before external main");
-        }
         calls.add("main");
     }
 

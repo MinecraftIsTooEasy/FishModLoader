@@ -1,7 +1,0 @@
-{
-  "required": true,
-  "minVersion": "0.8",
-  "package": "videoprobe.mixin",
-  "client": ["MenuDriver"],
-  "injectors": { "defaultRequire": 1 }
-}

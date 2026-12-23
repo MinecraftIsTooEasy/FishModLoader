@@ -2,11 +2,11 @@
 
 P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用的 `fish-legacy`。P2 已接入可执行内置 Mod 的运行时和测试装配。P3 已拆出 `fish-video` 和 `fish-terrain`。P4 已拆出游戏入口、资源与配置界面，并移除 Loader 自身的 Mixin 包扫描。P5 已迁移皮肤、修复、优化、菜单、调试、握手和 ID 存储。P6 已将核心编译移入 `:loader`，由 `fish-mite` 持有旧 Accessor 和枚举扩展。
 
-[P7 配置归属](p7-builtin-config.md) 已将四个业务设置移到对应的模块声明，视频设置由客户端启动组件定义，旧字段继续共享配置值。
+P7 配置归属 已将四个业务设置移到对应的模块声明，视频设置由客户端启动组件定义，旧字段继续共享配置值。
 
-[P8 公共库与兼容门面](p8-loader-api.md) 已完成。公共配置库和 API 可独立编译和测试，旧版门面由独立工程提供，主 Jar 和 LWJGL3 分发方式保持不变。
+P8 公共库与兼容门面 已完成。公共配置库和 API 可独立编译，旧版门面由独立工程提供，主 Jar 和 LWJGL3 分发方式保持不变。
 
-[P9 启动组件](p9-startup.md) 已拆出运行时映射、缓存、LWJGL 转换和启动诊断。三个组件各自独立编译，随主 Jar 发布。
+P9 启动组件 已拆出运行时映射、缓存、LWJGL 转换和启动诊断。三个组件各自独立编译，随主 Jar 发布。
 
 ## 1. 要解决的问题
 
@@ -38,9 +38,9 @@ P0 回归基线记录自 `133d7c4`。P1 已把旧格式发现移入默认启用�
   src/loader-compat/java/  :loader-compat 编译旧版门面
   src/main/resources/      根工程装配共享资源、AW 和生成的内置索引
   src/lwjgl3/              保留独立客户端产物
-  tests/mods/builtins/       仅供启动回归使用的内置 Mod
+  tests/mods/              双端启动使用的外部 Mod 和参数
   builtins/
-    fish-legacy/           discovery.json，发现矩阵由根工程执行
+    fish-legacy/           discovery.json，旧格式发现规则
     fish-video/            builtin.json + src/main/{java,resources}
     fish-terrain/          builtin.json + src/main/{java,resources}
     fish-mite/             双端游戏入口、旧 Accessor 和枚举扩展
@@ -258,29 +258,28 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 | P4 适配层 | 显式 Mixin 归属、fish-mite、资源和配置 UI | 目录与 Jar 结果相同，RIC 有无均可启动，旧 Mod 可链接 |
 | P5 功能 | 皮肤、修复、优化、调试，最后迁移握手与 ID 存储 | 每个批次做双端回归，旧档副本保存并重进，跨区块扩展 ID 一致 |
 | P6 收口 | 核心独立编译、删除剩余业务扫描和临时反向引用 | 核心卸掉游戏编译依赖后通过编译，装配和 Loom named 启动通过 |
-| [P7 配置](p7-builtin-config.md) | 声明模块设置、独立视频设置、保留旧字段 | 禁用后保留配置、重载同步、启动诊断独立、帧率迁移失败不丢旧值 |
-| [P8 公共库与兼容门面](p8-loader-api.md) | 独立编译配置库、公共 API 和旧版门面 | 新入口脱离核心编译，旧 Mod 无需重编译，关闭旧格式发现后兼容类仍可用 |
-| [P9 启动组件](p9-startup.md) | 映射与缓存、LWJGL 转换、启动诊断 | 三个组件脱离核心编译，冷启动与缓存命中报告、双端映射、渲染和类导出通过回归 |
-| [P10 测试基础设施](../tests/README.md) | 按职责组织测试与探针，共用 Jar 构造工具，单元测试跟随模块 | 回归基线包含各模块测试，双端游戏类路径和发行物均隔离测试依赖 |
+| P7 配置 | 声明模块设置、独立视频设置、保留旧字段 | 禁用后保留配置、重载同步、启动诊断独立、帧率迁移失败不丢旧值 |
+| P8 公共库与兼容门面 | 独立编译配置库、公共 API 和旧版门面 | 新入口脱离核心编译，旧 Mod 无需重编译，关闭旧格式发现后兼容类仍可用 |
+| P9 启动组件 | 映射与缓存、LWJGL 转换、启动诊断 | 三个组件脱离核心编译，冷启动与缓存命中报告、双端映射、渲染和类导出通过回归 |
+| [P10 测试基础设施](../tests/README.md) | 单元测试跟随模块，双端启动使用独立 JVM | 游戏类路径和发行物均隔离测试依赖 |
 
 ### P0 回归基线
 
 用 JDK 25 运行 `bash gradlew checkBuiltinBaseline`，也可用 `check` 一并执行兼容性检查。三个 Gradle JVM 测试套件使用 JUnit Jupiter，配置见 [testing.gradle](../gradle/testing.gradle)。
 
-- `test` 运行根工程及各模块的单元测试。根工程 `src/test/java` 保留内置模块组装、元数据和类加载检查。配置值、映射、图形库检测和登录匹配分别由 `:config`、`:mapping`、`:lwjgl-transform`、`:builtins:fish-handshake` 验证。目录和任务见[测试说明](../tests/README.md)。
-- `integrationTest` 在 `tests/integration/java` 中直接使用打包后的 Loader，验证发现、存储和映射缓存。保留原包的 [DiscoveryProbe](../tests/integration/java/net/xiaoyu233/fml/DiscoveryProbe.java) 访问包内实现，避免为测试扩大公共 API。
+- `test` 检查模块计划、配置读写和握手规则。运行目录与筛选命令见[测试说明](../tests/README.md)。
+- `builtinPluginTest` 使用 Gradle TestKit 验证内置模块的依赖和访问权限。
 - `launchTest` 在 `tests/launch/java` 中为每个场景启动独立 JVM。子进程只加载游戏侧依赖与 `tests/probes` 中所需的探针。默认双端使用生命周期测试 Mod，注册测试跳过。另跑 `bash gradlew launchTest -PricJar=/path/to/ric.jar` 验证 RIC 双端启动与注册。
 
-使用 `--tests` 按类或方法筛选。旧的 `smokeDiscovery`、`smokeClient`、`checkMixins` 等命令复用同一组测试。报告位于 `build/reports/tests/<任务名>/index.html` 和 `build/test-results/<任务名>/`。
+使用 `--tests` 按类或方法筛选。报告位于各工程的 `build/reports/tests/<task>/`。
 
 | 检查 | 固定预期 |
 | --- | --- |
-| [DiscoveryTest](../tests/integration/java/org/moddedmite/fishloader/DiscoveryTest.java) | 显式目录、普通 Jar、分组 classpath、嵌套 Jar 各测三种胜出文件的有效和损坏输入，共 24 例。校验旧别名依赖、迁移告警、父路径和错误文件名。 |
-| [Mixin 清单](../tests/probes/resources/org/moddedmite/fishloader/smoke/mixins.tsv) | P0 记录 77 对注入关系。P5 把主菜单拆成两对，清单共有 78 对，根据端和模块启停筛选。核对编译目录与 Jar、字节码声明、实际应用及 Accessor 代理。报告位于 `build/reports/mixins/`。变更清单要逐项审查，不从当前扫描结果自动更新。 |
+| [LaunchTest.jarServer](../tests/launch/java/org/moddedmite/fishloader/LaunchTest.java) | 以三种描述文件启动独立服务端，检查旧接口和别名。 |
+| [Mixin 清单](../tests/probes/resources/org/moddedmite/fishloader/smoke/mixins.tsv) | P0 记录 77 对注入关系。P5 把主菜单拆成两对，清单共有 78 对，根据端和模块启停筛选。核对发布 Jar 中的字节码声明、实际应用及 Accessor 代理。报告位于 `build/reports/mixins/`。变更清单要逐项审查，不从当前扫描结果自动更新。 |
 | [LaunchProbe](../tests/probes/java/smoke/LaunchProbe.java) | 两端的门面、配置和协议接口共享父加载器身份。游戏类型、Accessor、游戏实现使用 Knot。旧 `net.xiaoyu233.fml.util.IdUtil` 由 RIC 提供。 |
 | [LoginProbe](../tests/probes/java/smoke/LoginProbe.java) | 独立列出登录校验 ID、JSON 顺序、旧线上 ID 及包字段，逐字节比较并验证客户端专用 Mod 的两种策略。仅 Loader、Java 和外部 RIC 的版本随输入变化。 |
-| [ResourceProbe](../tests/probes/java/smoke/ResourceProbe.java) | 每次重载先挂默认包，再依次挂载 fishloader、test_assets、test_override，玩家包最后覆盖。 |
-| [SaveBaseline](../tests/probes/java/org/moddedmite/fishloader/smoke/SaveBaseline.java) | 在内存中压缩并回读世界元数据。新档及缺少 `fml_version` 的旧档写入 1，已有非默认值保持原样。完整世界重进见 P5 的桌面验证。 |
+| [SaveBaseline](../tests/probes/java/org/moddedmite/fishloader/smoke/SaveBaseline.java) | 在内存中压缩并回读世界元数据。新档及缺少 `fml_version` 的旧档写入 1，已有非默认值保持原样。 |
 
 ### P1 发现规则
 
@@ -290,19 +289,17 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 
 `ModDiscovery.resolve` 每次生成一份规则，按实例传给发现器和扫描任务。运行 `bash gradlew runServer -Dfabric.debug.disableModIds=fish-legacy` 可临时停用两种后备格式，客户端同理。日志中显示 `Builtin discovery fish-legacy: disabled`。该规则不注册 Mod 容器，不改动别名、登录协议、AW 和游戏代码。
 
-`DiscoveryTest.disablesFallbacks` 对四类来源分别检查三种文件的正常和损坏输入。`isolatesSuccessivePlansAndPrivateJars` 验证同一 JVM 中切换开关、旧目录和旧 Jar 的子项隔离，以及普通 Mod 禁用逻辑。另有测试覆盖外部同名索引、声明冲突、缺失索引和目录运行。
+`LaunchTest.jarServer` 同时提供有效的 `fml.mod.json` 和损坏的 `fabric.mod.json`，检查旧格式优先级。使用 `fish.mod.json` 的场景关闭旧格式发现。
 
 ### P2 可执行内置 Mod
 
-[fish-probe](../tests/mods/builtins/fish-probe/builtin.json) 通过 `depends` 直接引用 [fish-probe-support](../tests/mods/builtins/fish-probe-support/builtin.json) 的 `src/api/java` 导出。两个示例在 `:builtinTests` 下分别编译，只有 `builtinTestJar` 将它们与发布 Jar 合并到 `build/builtinTests/loader-with-builtins.jar`。普通 Jar 和发布 Jar 都检查测试文件泄漏。测试模块启停不需要安装 RIC。接口包名、可见范围和验证命令见 [P11 编译边界](p11-builtin-boundaries.md)。
+模块之间可通过 `depends` 直接引用 `src/api/java` 中的导出类型。接口包名、可见范围和验证命令见 [P11 编译边界](p11-builtin-boundaries.md)。
 
 接入正式模块时，在 `settings.gradle` 登记 `:builtins:<id>`，在 `builtins/<id>/` 放置 `builtin.json`、Java 源码和声明列出的 Mixin 配置。声明按第 5 节填写。包名以 `org.moddedmite.fishloader.builtin.<name>` 开头，`<name>` 取 ID 去掉开头的 `fish-` 后将连字符替换成下划线。入口类位于该包的 `game.` 子包，随同其他游戏侧实现交给 Knot。构建检查类归属、入口类文件、Mixin 配置和依赖图。Mixin 配置放在 `src/main/resources/`，私有资源按 P4 约定单独存放。
 
 启动时先按端、版本和开关确定活动模块，再按依赖深度和 ID 排序。所有内置 ID 在关闭和跨端时仍保留。解析外部元数据时校验 ID 和别名，预选阶段校验已选中模块之间的版本约束。入口和 Mixin 采用计划顺序，登录数据保留原求解顺序并过滤新增内置容器。客户端只枚举一次 Loader 共享资源根。
 
-- `bash gradlew test --tests BuiltinPlanTest` 检查依赖、条件、保留名称、版本、覆盖和元数据透传。
-- `bash gradlew integrationTest --tests DiscoveryTest` 检查嵌套别名冲突及 Mixin 配置重名诊断。
-- `bash gradlew launchTest --tests BuiltinLaunchTest` 分别在客户端和专服执行启用、禁用两种场景。启用时外部测试 Mod 硬依赖 `fish-probe`，验证三个生命周期回调各一次、Knot 类身份和实际注入结果。禁用时验证入口、容器和注入都消失。四个场景都对照原始登录包和资源顺序。
+`bash gradlew :test --tests BuiltinPlanTest` 检查依赖排序、缺失和循环依赖，以及各端必需模块的禁用限制。
 
 ### P3 客户端模块
 
@@ -315,7 +312,7 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 
 为兼容已编译的调用方，`net.xiaoyu233.fml.video.VideoScreen` 和 `net.xiaoyu233.fml.terrain.TerrainBudget` 及其内部类保留原名，源码随模块编译。构建按所属项目对这些类族放行旧包名，待允许破坏二进制兼容时再迁移。新 Mixin 均在各自的 `org.moddedmite.fishloader.builtin.<name>.game.mixin` 下。
 
-`bash gradlew launchTest --tests MixinTest` 覆盖客户端、专服、自动模式开启预算、OpenGL、Vulkan、单独关闭视频、地形或配置界面，同时关闭视频与地形，以及 P5 的各项独立开关。各场景的注入清单在 `build/reports/mixins/`。桌面验证运行 `bash gradlew testVulkanVideo testFallbackVideo`，同时覆盖 OpenGL 和 Vulkan 不可用时的回退。
+`bash gradlew launchTest --tests MixinTest` 在自动模式下开启地形预算，核对客户端和专服的实际注入。报告位于 `build/reports/mixins/`。
 
 ### P4 游戏入口、资源与配置界面
 
@@ -327,9 +324,7 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 
 资源和编辑器模块依赖 `fish-mite`。在适用端关闭必需模块会在扫描外部 Mod 前失败。为兼容旧调用方，`ModResourcePack`、`LanguageLoader`、`ConfigEditor` 及内部类保留原包名。共享配置和 `ModResourceManager` 由父加载器持有，游戏资源实现由 Knot 加载。
 
-模块可将游戏资源放在 `src/main/assets/<namespace>/`。根工程将其放入模块声明旁的 `assets/`。只有已启用且带资源的模块会挂载私有包。[测试资源](../tests/mods/builtins/fish-probe/src/main/assets/fish-probe/marker.txt) 在 `BuiltinLaunchTest` 中验证启停、包顺序及文件内容，普通发布物不包含它。
-
-运行 `bash gradlew checkMixins smokeResources`，在打包与目录启动中分别加载分离的游戏类和资源，逐字节比较两端注入报告。目录模式由 Gradle 设置 `fishloader.builtinResources`，索引、AW 和共享资源均从生成的资源目录读取。通过 `fabric.systemLibraries` 将各模块的类目录加入父加载器可见范围，确保握手接口只有一个类身份。打包模式始终使用 Loader 自身的 Jar。
+模块可将游戏资源放在 `src/main/assets/<namespace>/`。根工程将其放入模块声明旁的 `assets/`。只有已启用且带资源的模块会挂载私有包。
 
 ### P5 功能、握手与存档
 
@@ -345,7 +340,7 @@ LaunchDelegate 创建 Knot、配置父加载器边界
 
 P5 结束时核心配置只保留 7 个公开 Accessor 或 Invoker。启用全部可选功能和地形预算时，客户端应用 77 项，默认专服应用 52 项。客户端手持物品渲染的两个注入使用可重映射的方法引用限定查找范围。named 和 intermediary 下都应命中一次。
 
-`bash gradlew testOpenGLWorld testVulkanWorld -PworldFixture=/path/to/save -PextendedIds` 分别复制测试世界，在区块边界两侧写入 513 和 770，检查客户端收到的更新。切换维度并保存退出，重启集成服务端，在写入新方块之前读取原区块，并核对客户端重进后的结果。仅测试 Mod 注册这两个方块，测试产物保存在 `build/world/` 下。性能基准不启用此选项。
+双端启动通过 `MultiBlockProbe` 校验方块更新包，通过 `SaveBaseline` 回读世界元数据。
 
 ### P6 核心独立编译
 
@@ -357,15 +352,15 @@ P5 结束时核心配置只保留 7 个公开 Accessor 或 Invoker。启用全�
 
 ### P8a 公共配置库
 
-`bash gradlew :config:test` 在无核心类、无内置索引的环境中运行。新老注册入口共享父加载器中的注册表。`bash gradlew launchTest --tests BuiltinLaunchTest.firstConfigAccess` 覆盖外部配置先注册、旧入口重复注册和批量重载。
+`bash gradlew :config:test` 在无核心类、无内置索引的环境中运行。新老注册入口共享父加载器中的注册表。
 
 ### P8b 公共 API
 
-`bash gradlew :loader-api:test compileApiProbeJava` 验证版本、默认适配器和 API 消费方编译。[ApiProbe](../tests/compatibility/api/java/smoke/ApiProbe.java) 仅依赖 `:loader-api` 及其公开依赖。`BuiltinLaunchTest.lifecycle` 将同一份字节码加入外部测试 Mod，在双端检查配置回调、别名与映射查询。
+[ApiProbe](../tests/compatibility/api/java/smoke/ApiProbe.java) 仅依赖 `:loader-api` 及其公开依赖。`launchTest` 将其加入外部测试 Mod，在双端检查配置回调、别名与映射查询。
 
 ### P8c 旧版兼容门面
 
-`bash gradlew checkLoaderCore --rerun-tasks` 不会编译 `:loader-compat`。内置模块和索引生成器的编译类路径都排除该工程。装配时将旧类加入主 Jar 和目录启动类路径。`bash gradlew smokeJarServer` 使用三种描述文件分别启动同一份 Mod，验证关闭 `fish-legacy` 时新格式 Mod 仍能调用旧接口。
+`bash gradlew checkLoaderCore --rerun-tasks` 不会编译 `:loader-compat`。内置模块和索引生成器的编译类路径都排除该工程。装配时将旧类加入主 Jar 和目录启动类路径。`bash gradlew launchTest --tests LaunchTest.jarServer` 使用三种描述文件分别启动同一份 Mod，验证关闭 `fish-legacy` 时新格式 Mod 仍能调用旧接口。
 
 ### 验证入口
 
@@ -375,15 +370,11 @@ P5 结束时核心配置只保留 7 个公开 Accessor 或 Invoker。启用全�
 bash gradlew checkLoaderCore --rerun-tasks
 bash gradlew check
 bash gradlew checkBuiltinIndex
-bash gradlew integrationTest --tests DiscoveryTest.rejectsBrokenWinner
-bash gradlew integrationTest --tests DiscoveryTest.disablesFallbacks
-bash gradlew launchTest --tests MixinTest.server
+bash gradlew launchTest --tests LaunchTest.jarServer
+bash gradlew launchTest --tests MixinTest
 bash gradlew checkRendererModes smokeAutoRenderer smokeVulkanMenu
 bash gradlew checkLaunchClasspath checkDistribution checkPublication checkFishLoaderRuntimeMetadata
 bash gradlew checkReproducibility
 ```
 
-- 桌面验证使用 `testVulkanVideo`、`testFallbackVideo` 和世界测试。外部 Fish Loom 示例要分别验证 named 开发和 intermediary 发布路径。没有相应游戏版本、RIC 或图形环境时单列未测项。
-- 新增构建检查覆盖索引和输出一致性、资源路径冲突、核心反向引用、未知条件、ID 与 provides 冲突、循环依赖、必需模块禁用和相同优先级。用测试专用声明证明加载器不会执行外部 Jar 提供的早期规则。
-- 更新 `MixinProbe` 和 `LaunchProbe`，用独立字节码清单核对实际应用目标，检查禁用模块无残留注入，保留对 Accessor 代理的验证。更新 `LoginProbe` 覆盖允许和禁止客户端 Mod 两种情况。验证不同端启用不同客户端内置项时能正常联机。
 - 回退以批次为单位。可选模块可用启动开关诊断，但关闭模块不会恢复已删除的实现。若迁移破坏兼容，回退该批的声明、源码归属和注册删除，使用上一个完整发布物重测。存档回归始终用副本，禁止同时启用新旧两套注入。

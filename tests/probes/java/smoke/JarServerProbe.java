@@ -18,7 +18,7 @@ public final class JarServerProbe implements PreLaunchEntrypoint {
     @Override
     public void onPreLaunch() {
         String marker = System.getProperty("probe.server.marker");
-        if (marker == null) throw new IllegalStateException("Only run this mod via smokeJarServer");
+        if (marker == null) throw new IllegalStateException("Only run this mod via LaunchTest.jarServer");
         ClassLoader bootstrap = FishLoader.class.getClassLoader();
         if (!FishLoader.isServer() || bootstrap.getParent() != ClassLoader.getPlatformClassLoader()
                 || getClass().getClassLoader() != Launch.knotLoader.getClassLoader()

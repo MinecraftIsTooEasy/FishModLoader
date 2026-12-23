@@ -8,35 +8,19 @@ Use **JDK 25** and run these commands from the repository root. On Windows, repl
 
 | Command | Purpose |
 | --- | --- |
-| `bash gradlew :config:test` | Test configuration storage and registration in isolation from the loader |
-| `bash gradlew :loader-api:test compileApiProbeJava` | Test the public API and compile an external entrypoint without the loader implementation |
-| `bash gradlew checkStartupComponents` | Compile [startup components](docs/p9-startup.md) without the loader implementation or game libraries |
+| `bash gradlew checkStartupComponents` | Compile startup components without the loader implementation or game libraries |
 | `bash gradlew checkLoaderCore` | Compile `:loader` independently and verify its classpath excludes game and graphics APIs |
 | `bash gradlew shadowJar lwjgl3Jar` | Build the loader and client bridge in `build/libs/` |
 | `bash gradlew runClient` | Launch the MITE client |
 | `bash gradlew runServer` | Launch a dedicated server |
 | `bash gradlew check` | Run the JUnit suites and headless compatibility checks |
-| `bash gradlew test` | Run unit tests for builtin declarations, configuration and login rules |
-| `bash gradlew integrationTest` | Test discovery, storage and remapping with the packaged loader |
-| `bash gradlew launchTest` | Launch isolated client, server, resource and Mixin probes without a display |
-| `bash gradlew smokeJarServer` | Check legacy Java APIs under all three descriptor names, including native metadata with legacy discovery disabled |
+| `bash gradlew checkBuiltinBaseline` | Run the [core tests](tests/README.md) for module loading, compilation boundaries and packaged startup |
+| `bash gradlew launchTest` | Run the packaged client, server, legacy mod and Mixin checks without a display |
 | `bash gradlew checkFishLoaderRuntimeMetadata` | Verify the runtime descriptor and 32 native binaries for x64 and ARM64 on Windows, Linux and macOS |
 | `bash gradlew checkRendererModes smokeLwjgl3 smokeAutoRenderer` | Check renderer selection, legacy GL calls and LWJGL linkage without a window |
-| `bash gradlew testLwjgl3Window` | Exercise window creation, fullscreen, framebuffer, input, audio and recreation on a desktop |
-| `bash gradlew testVulkanWindow` | Verify GPU pixels, resizing, fullscreen, VSync changes and window recreation on a Vulkan 1.4 desktop |
-| `bash gradlew testVulkanGeometry` | Verify MITE-style vertex arrays, matrix transforms, indexed quads and GPU display-list reuse |
 | `bash gradlew smokeVulkanMenu` | Check R196 linkage and detect direct OpenGL calls in Vulkan mode without a window |
-| `bash gradlew testVulkanVideo testFallbackVideo` | Open all five R196 video tabs, compare the 14 MITE controls, save a preset on OpenGL, and relaunch with and without Vulkan libraries |
-| `bash gradlew testVulkanMenu testOpenGLMenu` | Reload resources and verify mixed Chinese and English text, panorama orientation and F2 screenshots on both backends |
-| `bash gradlew testVulkanWorld` | Verify terrain, a cross-chunk scene, dimension changes, saving and re-entry on a desktop |
-| `bash gradlew testOpenGLWorld testVulkanWorld -PworldFixture=/path/to/save -PextendedIds` | Check extended block IDs across chunk boundaries and after re-opening separate copies of a save |
-| `bash gradlew compareWorldFrames -PworldFixture=/path/to/save` | Compare six screenshots from Vulkan and OpenGL using copies of the same save |
-| `bash gradlew testAutoMenu testAutoFallbackMenu` | Verify the actual menu on Vulkan and after automatic OpenGL fallback |
-| `bash gradlew compareWorldFrames -PworldFixture=/path/to/save -PautoWorld` | Exercise both paths of automatic selection with and without the Vulkan libraries |
-| `bash gradlew testVulkanFallback testVulkanPartialFallback` | Check OpenGL fallback with missing Vulkan bindings and missing VMA on a Vulkan-capable desktop |
 
-Use `bash gradlew integrationTest --tests DiscoveryTest.rejectsBrokenWinner` to run only the malformed metadata cases.
-Use `bash gradlew launchTest --tests BuiltinLaunchTest` to exercise the test-only builtin on both sides with and without its entrypoints and Mixin enabled.
+Use `bash gradlew launchTest --tests LaunchTest.jarServer` to check all three descriptor formats with the standalone server.
 For RustedIronCore, run `bash gradlew launchTest -PricJar=/path/to/ric.jar` to switch the client and server probes to RIC and enable the registration test.
 Each root suite writes HTML to `build/reports/tests/<task>/index.html` and JUnit XML to `build/test-results/<task>/`.
 
@@ -65,8 +49,7 @@ on its applicable side stops startup before external mod discovery.
 
 Pass `-Dfabric.debug.disableModIds=fish-config-ui` to disable local handling of
 `/configs edit` and `/configs reload`. Saved settings and mod configuration still load.
-Use `bash gradlew checkMixins smokeResources` to check injection targets and resource
-priority with both the packaged loader and separate class and resource directories.
+Use `bash gradlew launchTest --tests MixinTest` to check injection targets on both sides.
 
 The client-only `fish-skin` module replaces the game’s skin download thread.
 Use `-Dfabric.debug.disableModIds=fish-skin` to keep the original game behavior.
@@ -76,7 +59,7 @@ The optional `fish-menu` module displays the loader version on the client.
 `fish-fixes` groups gameplay and interface fixes. `fish-debug` handles game logging,
 development mode and attack diagnostics. Disable any of these by ID for troubleshooting.
 
-The [builtin settings](docs/p7-builtin-config.md) for fixes, login policy and game diagnostics
+The builtin settings for fixes, login policy and game diagnostics
 share `config/fishmodloader.json` with the loader. Disabling a module preserves its settings.
 Video settings remain in `config/fish-video.json` and load before the client selects a renderer.
 
@@ -88,27 +71,6 @@ Two built-in client mods can be disabled independently with the game JVM option
 still apply when it is disabled. `fish-terrain` applies the terrain budget only when requested
 with `auto` or `vulkan` and Vulkan is actually running. Neither mod loads on a dedicated server.
 Named development requires a Fish Loom version that remaps `org/moddedmite/fishloader/`.
-
-The standalone `testVulkanWindow` test requires Vulkan 1.4 and uses SDL3, dynamic rendering and
-two frames in flight. The build compiles GLSL to SPIR-V with shaderc. The test
-also requires transfer-source support on the swapchain and saves a GPU capture
-to `build/reports/vulkan/triangle.png`.
-
-The Vulkan panorama requires a swapchain that supports transfer reads and
-blits into BGRA8 textures. The menu tests use separate directories under
-`build/menu/` and save their F2 captures in each directory's `screenshots/` folder.
-Only the tests replace a button label with a bilingual sample.
-
-The automated world tests use separate directories under `build/world/` and
-standard resolution by default. Add `-Phidpi=true` for Retina. Each run
-resets its own WorldProbe save and screenshots. Supply a save directory containing
-`level.dat` via `-PworldFixture` or let the test generate a world with seed 7837.
-The test mod places a platform across chunk boundaries, aims at glass in front of
-water and gold, checks a portal, switches to the Nether and back, then reloads the
-world. The comparison samples the middle of each frame to exclude the HUD.
-Use a fixed save for comparable camera positions. For R195, also supply
-`-PworldGameJar=/path/to/195.jar` and `-PworldPackDir=/path/to/resourcepacks`
-with the matching MITE resource pack. The default game is R196.
 
 R196 defaults to **Auto**. Run `bash gradlew runClient` with no renderer argument
 to try Vulkan 1.4 and fall back to OpenGL if initialization fails. Existing
@@ -174,28 +136,13 @@ Restart without the switches to use the saved preferences.
 | `-Dfish.vulkan.macPresenter=true` | Try an SDL Metal overlay with a bounded IOSurface pool on macOS with VSync off. |
 | `-Dfish.vulkan.offscreen=true` | Copy an offscreen target into the macOS swapchain for comparison. Use separately from the overlay. |
 
-## Desktop verification
+## Optional benchmarks
 
-`bash gradlew testVulkanVideo testFallbackVideo -PworldFixture=/path/to/save`
-opens the Vulkan video screen inside a disposable copy of the save. Without
-the fixture it runs from the main menu. The probes check every MITE performance
-mode with a finite and unlimited FPS setting. Screenshots are saved in
-`build/menu/testVulkanVideo/screenshots`.
-
-Run `bash gradlew testVulkanWindow testVulkanGeometry testVulkanMenu testVulkanWorld -PvulkanValidation`
-with a Vulkan loader, ICD and `VK_LAYER_KHRONOS_validation` available. On macOS
-pass `-PvulkanLoader=/path/to/libvulkan.1.dylib` and configure `VK_DRIVER_FILES`
-and `VK_LAYER_PATH` for the MoltenVK ICD and layer manifests. The bundled
-MoltenVK library alone cannot load external validation layers.
-
-Run `bash gradlew compareWorldFrames -PworldFixture=/path/to/save -PprofileWorld`
-separately. Each backend warms up for 600 frames, measures three consecutive
-180-frame terrain samples and checks five departures from the world. VSync is
-off, the view distance setting is 2 and the client uses clear skies at tick 6000
-during the terrain test. Each test writes `frames.csv` and `profile.txt` under
-`build/world/testOpenGLWorld/` or `build/world/testVulkanWorld/`. Independent archives including screenshots and traces
-are created under `build/reports/vulkan/`. See the [P5 results](docs/vulkan-p5.md)
-and [R196 experiments and limitations](docs/vulkan-r196-results.md).
+Run `bash gradlew benchmarkStartup` to time cold and warm client and server startup.
+For terrain profiling, run `bash gradlew benchmarkOpenGLTerrain benchmarkVulkanTerrain -PworldFixture=/path/to/save`
+on a desktop. Each task copies the supplied save under `build/world/` and archives its
+reports under `build/reports/vulkan/`. The [comparison script](tools/benchmark_renderers.py)
+runs paired samples and compares the initial screenshots.
 
 ## License
 

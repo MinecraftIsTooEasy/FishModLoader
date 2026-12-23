@@ -12,7 +12,7 @@ final class GameFixture {
 
     private GameFixture() {}
 
-    static Path lifecycleMod(Path dir, boolean enabled) throws IOException {
+    static Path lifecycleMod(Path dir) throws IOException {
         Path external = Files.createDirectories(dir.resolve("external"));
         Path fixture = FIXTURES.resolve("lifecycle");
         Files.createDirectories(external.resolve("smoke"));
@@ -22,9 +22,6 @@ final class GameFixture {
             String content = Files.readString(fixture.resolve(file));
             if (file.equals("fish.mod.json")) {
                 content = content.replace("\"main\": [", "\"main\": [\"smoke.ApiProbe\", ");
-            }
-            if (enabled && file.equals("fish.mod.json")) {
-                content = content.replace("\"depends\": {", "\"depends\": {\"fish-probe\": \">=4\",");
             }
             Files.writeString(external.resolve(file), content);
         }

@@ -35,8 +35,6 @@ text2speech = "1.11.3"
 tinyRemapper = "0.15.0"
 
 [libraries]
-assertj = { module = "org.assertj:assertj-core", version = "3.27.7" }
-pioneer = { module = "org.junit-pioneer:junit-pioneer", version = "2.2.0" }
 accessWidener = { module = "net.fabricmc:access-widener", version.ref = "accessWidener" }
 argo = { module = "argo:argo", version.ref = "argo" }
 asm = { module = "org.ow2.asm:asm", version.ref = "asm" }

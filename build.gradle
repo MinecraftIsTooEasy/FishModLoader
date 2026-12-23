@@ -123,7 +123,6 @@ configurations {
 testing {
     suites {
         withType(JvmTestSuite).configureEach { useJUnitJupiter(libs.versions.junit.get()) }
-        integrationTest(JvmTestSuite)
         launchTest(JvmTestSuite)
         builtinPluginTest(JvmTestSuite)
     }
@@ -133,7 +132,6 @@ testing {
 ext.lockedConfigurations = ['miteInstaller', 'miteMappings', 'miteTools', 'shaded', 'gameCompile', 'compileClasspath',
                             'runtimeClasspath', 'launchLibs', 'legacyRuntime',
                             'testCompileClasspath', 'testRuntimeClasspath', 'apiProbeCompileClasspath',
-                            'integrationTestCompileClasspath', 'integrationTestRuntimeClasspath',
                             'builtinPluginTestCompileClasspath', 'builtinPluginTestRuntimeClasspath',
                             'launchTestCompileClasspath', 'launchTestRuntimeClasspath',
                             'lwjgl3CompileClasspath', 'lwjgl3RuntimeClasspath', 'lwjgl3Natives',

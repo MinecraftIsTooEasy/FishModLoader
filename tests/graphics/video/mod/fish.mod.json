@@ -1,6 +1,0 @@
-{
-  "schemaVersion": 1,
-  "id": "fishloader_video_probe",
-  "version": "1.0.0",
-  "mixins": ["videoprobe.mixins.json"]
-}

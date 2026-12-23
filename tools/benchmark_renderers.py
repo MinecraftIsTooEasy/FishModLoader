@@ -49,7 +49,7 @@ def collect(save, route, runs, frames, hidpi, offline):
             shutil.copyfile(shots[0], target / "terrain.png")
         pair = session / f"{route}{i}"
         java = str(Path(os.environ["JAVA_HOME"]) / "bin/java") if os.getenv("JAVA_HOME") else "java"
-        subprocess.run([java, "-Djava.awt.headless=true", "-cp", "build/classes/java/smokeTest",
+        subprocess.run([java, "-Djava.awt.headless=true", "-cp", "build/classes/java/benchmark",
                         "worldprobe.CompareWorld", *(str(pair / b / "terrain.png") for b in BACKENDS)],
                        cwd=ROOT, check=True)
     return session

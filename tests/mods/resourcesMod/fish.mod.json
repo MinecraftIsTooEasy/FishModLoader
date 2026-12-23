@@ -1,7 +1,0 @@
-{
-  "schemaVersion": 1,
-  "id": "test_assets",
-  "version": "1.0.0",
-  "provides": ["test_alias"],
-  "entrypoints": { "languageReload": ["smoke.ResourceProbe::reload"], "main": ["smoke.ResourceProbe"] }
-}

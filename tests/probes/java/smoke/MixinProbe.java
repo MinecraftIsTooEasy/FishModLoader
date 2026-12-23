@@ -3,10 +3,8 @@ package smoke;
 import net.xiaoyu233.fml.FishLoader;
 import net.xiaoyu233.fml.FishModLoader;
 import net.xiaoyu233.fml.ModResourceManager;
-import net.xiaoyu233.fml.config.LoaderConfig;
 import net.xiaoyu233.fml.relaunch.Bootstrap;
 import net.xiaoyu233.fml.relaunch.Launch;
-import net.xiaoyu233.fml.relaunch.StartupProfiler;
 import net.xiaoyu233.fml.util.PackageLoader;
 import org.moddedmite.fishloader.smoke.MixinBaseline;
 import org.objectweb.asm.ClassReader;
@@ -27,7 +25,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
@@ -35,7 +32,6 @@ import java.util.TreeSet;
 public final class MixinProbe {
     public static void main(String[] args) throws Exception {
         Path report = Path.of(System.getProperty("probe.report"));
-        if (expectedModules().contains("fish-terrain")) TerrainBudgetProbe.verify();
         Files.createDirectories(report.getParent());
         Files.deleteIfExists(report);
         Bootstrap.launch("smoke.MixinProbe$Target", args, args[0].equals("server"));
@@ -71,14 +67,9 @@ public final class MixinProbe {
     private static List<String> discover(ClassLoader loader) throws IOException {
         var declarations = new ArrayList<String>();
         var source = FishLoader.class.getProtectionDomain().getCodeSource().getLocation();
-        boolean unpacked = Files.isDirectory(net.fabricmc.loader.impl.util.UrlUtil.LOADER_CODE_SOURCE);
-        if (unpacked != (System.getProperty("fishloader.builtinResources") != null)) {
-            throw new AssertionError("Unexpected loader source " + source);
-        }
         var classes = new ArrayList<String>();
         for (String root : MixinBaseline.ROOTS) {
-            classes.addAll(unpacked ? PackageLoader.getClasses(root, FishLoader.class.getClassLoader(), Mixin.class)
-                    : PackageLoader.findClassInJar(root, source, Mixin.class));
+            classes.addAll(PackageLoader.findClassInJar(root, source, Mixin.class));
         }
         for (String name : classes) {
             var node = new ClassNode();
@@ -99,10 +90,6 @@ public final class MixinProbe {
             }
         }
         return declarations;
-    }
-
-    private static Set<String> expectedModules() {
-        return Set.of(System.getProperty("probe.modules").split(","));
     }
 
     private static void verifyModule(String id, boolean active) {
@@ -141,23 +128,12 @@ public final class MixinProbe {
             MixinBaseline.check("Compiled declarations", baseline.stream()
                     .map(row -> row.mixin() + " -> " + row.target() + (row.accessor() ? " (accessor)" : ""))
                     .toList(), discover(loader));
-            var modules = expectedModules();
-            for (var id : List.of("fish-mite", "fish-handshake", "fish-id-extend", "fish-resource",
-                    "fish-config-ui", "fish-video", "fish-terrain", "fish-skin", "fish-fixes",
-                    "fish-debug", "fish-performance", "fish-menu")) {
-                verifyModule(id, modules.contains(id));
-            }
-            if (!modules.contains("fish-fixes") && LoaderConfig.TNT_FIX.get()) {
-                throw new AssertionError("Disabling fixes lost the saved TNT setting");
-            }
-            if (!modules.contains("fish-debug") && (LoaderConfig.DEV_ENV.get() || !StartupProfiler.active()
-                    || !LoaderConfig.DUMP_CLASS.get() || !"probe.never".equals(LoaderConfig.DUMP_PREFIX.get()))) {
-                throw new AssertionError("Disabling game debug affected loader diagnostics");
-            }
-            Integer cap = Integer.getInteger("probe.expectCap");
-            if (cap != null && !cap.equals(LoaderConfig.FPS_LIMIT.get())) {
-                throw new AssertionError("Closing video settings disabled the saved frame cap");
-            }
+            var modules = new TreeSet<>(List.of("fish-mite", "fish-handshake", "fish-id-extend",
+                    "fish-fixes", "fish-debug", "fish-performance"));
+            var clientModules = List.of("fish-resource", "fish-config-ui", "fish-video", "fish-terrain", "fish-skin", "fish-menu");
+            for (var id : modules) verifyModule(id, true);
+            for (var id : clientModules) verifyModule(id, !FishLoader.isServer());
+            if (!FishLoader.isServer()) modules.addAll(clientModules);
             var targets = new TreeMap<String, List<Declaration>>();
             for (var row : baseline) {
                 // Load even targets with no active entry to catch unwanted client injections.

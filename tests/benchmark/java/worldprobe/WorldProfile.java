@@ -53,7 +53,7 @@ public final class WorldProfile {
         final long wall, cpu, sync = syncNanos, chunks = chunkNanos;
         final long submit = FrameMetrics.submit, upload = FrameMetrics.upload, recording = FrameMetrics.listRecord;
         final int updates = updated, queued = backlog, calls = chunkCalls;
-        final long[] stages = {loop, FrameMetrics.submittedScene, submission, Scenario.requested};
+        final long[] stages = {loop, FrameMetrics.submittedScene, submission, 0};
         final long[] counters = {sync, tickNanos, cameraNanos, chunks, chunkCalls, updated, backlog,
                 FrameMetrics.listRecord, FrameMetrics.listReplay, FrameMetrics.recordings, FrameMetrics.replays,
                 FrameMetrics.upload, FrameMetrics.uploads, FrameMetrics.uploadedBytes, FrameMetrics.fence,
@@ -184,7 +184,7 @@ public final class WorldProfile {
             line("Framebuffer %dx%d, %s, order %s, detail %s", Display.getFramebufferWidth(),
                     Display.getFramebufferHeight(), presentation, ORDER, FrameMetrics.DETAIL);
             line("Cap %d, distance %d, VSync %s", Integer.getInteger("probe.cap", 120), net.minecraft.Minecraft.getMinecraft().gameSettings.getRenderDistance(), net.minecraft.Minecraft.getMinecraft().gameSettings.isVsyncEnabled());
-            line("Route %s, terrain only %s", ROUTE, Scenario.TERRAIN_ONLY);
+            line("Route %s, terrain only true", ROUTE);
             line("Presenter %s", FrameMetrics.presenter);
             line("Display.create to first present %.2f ms", FrameMetrics.firstPresent / 1e6);
         }
@@ -308,7 +308,7 @@ public final class WorldProfile {
         }
         if (MeshTrial.ENABLED) line("%s", MeshTrial.finish());
         line("Production terrain calls %d, yields %d", FrameMetrics.terrainCalls, FrameMetrics.terrainYields);
-        if (Scenario.TERRAIN_ONLY && Display.isVulkan() && Boolean.getBoolean("fish.vulkan.terrainBudget")
+        if (Display.isVulkan() && Boolean.getBoolean("fish.vulkan.terrainBudget")
                 && FrameMetrics.terrainCalls == 0) throw new AssertionError("Terrain budget did not run");
         line("Peak sampled heap %,d bytes", peakHeap);
         if (peakVma > 0) line("Peak sampled VMA %,d bytes, chunk mesh uploads %d (%,d bytes), pipelines %d (%.2f ms)",

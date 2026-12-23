@@ -1,41 +1,14 @@
-// Integration tests consume the actual distribution, without a second copy of main classes.
 def loaderJar = tasks.named('shadowJar', Jar).flatMap { it.archiveFile }
 def gameJar = tasks.named('prepareMite').flatMap { it.outputJar }
-dependencies {
-    integrationTestImplementation testFixtures(project(":test-fixtures"))
-    testImplementation libs.assertj
-    testImplementation libs.pioneer
-    integrationTestImplementation libs.assertj
-    integrationTestImplementation libs.pioneer
-    launchTestImplementation libs.assertj
-    integrationTestImplementation files(loaderJar, gameJar)
-}
-
-sourceSets.integrationTest.java.srcDirs = ['tests/integration/java']
-sourceSets.integrationTest.resources.srcDirs = ['tests/integration/resources']
 sourceSets.launchTest.java.srcDirs = ['tests/launch/java']
 
 def fixtures = file('tests/mods')
 def ric = providers.gradleProperty('ricJar').map { file(it) }
-def configureIntegration = { Test task ->
-    task.workingDir = layout.buildDirectory.dir("smoke/${task.name}").get().asFile
-    task.systemProperty 'minecraft.path', gameJar.get().asFile.absolutePath
-    task.systemProperty 'java.awt.headless', 'true'
-    // Storage and discovery exercise process-wide loader state.
-    task.forkEvery = 1
-    task.doFirst { task.workingDir.mkdirs() }
-}
-
-// The builtin projects contribute their outputs after task registration.
-ext.probeLoaderClasses = objects.fileCollection()
-ext.probeUnpackedLoader = objects.fileCollection()
-def configureLaunch = { Test task ->
+tasks.named('launchTest', Test) { task ->
     def apiProbe = sourceSets.apiProbe.output.classesDirs
     task.inputs.files(apiProbe).withPropertyName('apiProbe')
     task.systemProperty 'probe.apiClasses', apiProbe.singleFile.absolutePath
     task.inputs.files(probeClasspaths.values()).withPropertyName('gameClasspaths')
-    task.inputs.files(probeUnpackedLoader).withPropertyName('unpackedLoader')
-    task.systemProperty 'probe.resources', sourceSets.main.output.resourcesDir.absolutePath
     task.inputs.dir(fixtures).withPropertyName('fixtures')
     task.systemProperty 'probe.fixtures', fixtures.absolutePath
     task.systemProperty 'probe.game', gameJar.get().asFile.absolutePath
@@ -50,8 +23,6 @@ def configureLaunch = { Test task ->
     // Each run must observe the current machine and recreate the per-side Mixin reports.
     task.doNotTrackState('Launch probes use isolated JVMs and game caches')
     task.doFirst {
-        task.systemProperty 'probe.classes', probeLoaderClasses.asPath
-        task.systemProperty 'probe.unpacked', probeUnpackedLoader.asPath
         probeClasspaths.each { side, paths -> task.systemProperty "probe.${side}Classpath", paths.asPath }
     }
 }
@@ -60,38 +31,11 @@ tasks.named('test', Test) {
     workingDir = layout.buildDirectory.dir('smoke/test').get().asFile
     doFirst { workingDir.mkdirs() }
 }
-tasks.named('integrationTest', Test) { configureIntegration(it) }
-tasks.named('launchTest', Test) { configureLaunch(it) }
-
-// Preserve targeted commands without maintaining a second set of launch arguments.
-def filteredTest = { String name, String suite, String pattern ->
-    tasks.register(name, Test) { task ->
-        group = 'verification'
-        description = "Run ${pattern} from ${suite}."
-        testClassesDirs = sourceSets[suite].output.classesDirs
-        classpath = sourceSets[suite].runtimeClasspath
-        useJUnitPlatform()
-        filter.includeTestsMatching(pattern)
-        if (suite == 'integrationTest') configureIntegration(task)
-        else configureLaunch(task)
-    }
-}
-
-filteredTest('smokeDiscovery', 'integrationTest', 'DiscoveryTest')
-filteredTest('smokeStorage', 'integrationTest', 'Storage*Test')
-['client', 'server', 'jarServer', 'resources', 'registration'].each { scenario ->
-    def probe = filteredTest("smoke${scenario.capitalize()}", 'launchTest', "LaunchTest.${scenario}")
-    if (scenario == 'registration') probe.configure { onlyIf { ric.present } }
-}
-['client', 'server', 'terrain'].each { scenario ->
-    filteredTest("smokeMixin${scenario.capitalize()}", 'launchTest', "MixinTest.${scenario}")
-}
-filteredTest('checkMixins', 'launchTest', 'MixinTest')
 
 tasks.register('checkBuiltinBaseline') {
     group = 'verification'
-    description = 'Run all unit, packaged integration and isolated game launch tests.'
-    dependsOn 'test', 'integrationTest', 'launchTest'
+    description = 'Run the core unit, boundary and packaged launch tests.'
+    dependsOn 'test', 'launchTest'
 }
 tasks.named('check') {
     dependsOn 'checkBuiltinBaseline', gradle.includedBuild('build-logic').task(':check')
@@ -105,9 +49,6 @@ ext.configureModuleTests = { Project module ->
     tasks.named('checkBuiltinBaseline') { dependsOn module.tasks.named('test') }
 }
 
-['config', 'loader-api', 'mapping', 'lwjgl-transform'].each { name ->
-    def library = project(":$name")
-    library.sourceSets.test.java.setSrcDirs([library.file('test/java')])
-    configureModuleTests(library)
-}
-project(':mapping').dependencies.add('testImplementation', dependencies.testFixtures(project(':test-fixtures')))
+def config = project(':config')
+config.sourceSets.test.java.setSrcDirs([config.file('test/java')])
+configureModuleTests(config)

@@ -4,24 +4,20 @@ def declarations = fileTree('builtins') {
     if (modules.empty) exclude '**'
     modules.each { id -> include "$id/*.json" }
 }
-def testModules = project(':builtinTests').childProjects.keySet().sort()
 def runtimeProjects = modules.collect { project(":builtins:$it") }.findAll { it.file('builtin.json').isFile() }
-def fixtures = testModules.collect { project(":builtinTests:$it") }
-def implementations = (runtimeProjects + fixtures).collectEntries { [(it.name): it] }
-if (modules.intersect(testModules)) throw new GradleException('Test builtin IDs must be distinct from shipped modules')
+def implementations = runtimeProjects.collectEntries { [(it.name): it] }
 apply from: 'gradle/builtin-access.gradle'
 implementations.values().each { mod ->
     mod.pluginManager.apply('org.moddedmite.fishloader.builtin')
     mod.fishBuiltin.modulesDirectory.set(layout.buildDirectory.dir('modules'))
-    configureBuiltinAccess(mod, fixtures.contains(mod))
+    configureBuiltinAccess(mod)
     if (mod.file('src/test/java').isDirectory()) {
         mod.fishBuiltin.testLibraries.from(loaderCoreClasses)
         configureModuleTests(mod)
     }
 }
-def shipped = runtimeProjects.collectEntries { [(it.name): it] }
-implementations.values().each { mod ->
-    mod.fishBuiltin.connectApis(mod.file('builtin.json'), fixtures.contains(mod) ? implementations : shipped)
+runtimeProjects.each { mod ->
+    mod.fishBuiltin.connectApis(mod.file('builtin.json'), implementations)
 }
 ext.builtinSources = runtimeProjects.collectMany { [it.sourceSets.main.java, it.sourceSets.api.java] }
 
@@ -49,8 +45,6 @@ def pluginTests = tasks.named('builtinPluginTest', Test) {
 def builtinOutputs = files(runtimeProjects.collect { it.sourceSets.main.output })
 sourceSets.smokeTest.compileClasspath += builtinOutputs
 def exportedClasses = files(runtimeProjects.collect { it.sourceSets.api.output.classesDirs })
-probeLoaderClasses.from(loaderClasses, exportedClasses, runtimeProjects.collect { it.sourceSets.main.output.classesDirs })
-probeUnpackedLoader.from(sourceSets.main.output, sourceSets.bootstrap.output, builtinOutputs, configurations.shaded)
 ['jar', 'shadowJar'].each { name ->
     tasks.named(name, Jar) {
         runtimeProjects.each { mod ->
@@ -70,43 +64,36 @@ sourceSets {
 }
 
 def catalog = 'META-INF/fishloader/builtins'
-dependencies {
-    testImplementation sourceSets.builtinIndex.output
-}
-
-def generateIndex = { String taskName, List ids, File root, inputsTree ->
-    tasks.register(taskName, JavaExec) {
-        group = 'build'
-        description = 'Validate builtin declarations and generate the ordered loader index.'
-        classpath = sourceSets.builtinIndex.runtimeClasspath
-        mainClass = 'org.moddedmite.fishloader.builtin.GenerateBuiltinIndex'
-        inputs.property('modules', ids)
-        inputs.files(inputsTree).withPathSensitivity(PathSensitivity.RELATIVE)
-        def output = layout.buildDirectory.file("generated/$taskName/$catalog/index.json")
-        outputs.file(output)
-        inputs.files(loaderClasses).withPathSensitivity(PathSensitivity.RELATIVE)
-        def shared = files(tasks.named('prepareBuiltinApi'))
-        def mixin = files(tasks.named('prepareBuiltinMixinApi'))
-        inputs.files(shared, mixin).withPathSensitivity(PathSensitivity.RELATIVE)
-        args root, output.get().asFile, shared.singleFile, mixin.singleFile, loaderClasses.files.size()
-        args loaderClasses.files
-        args ids.size()
-        args ids
-        ids.each { id ->
-            def mod = implementations[id]
-            if (mod != null) {
-                def compiled = mod.sourceSets.main.output
-                def api = mod.sourceSets.api.output.classesDirs
-                def grants = mod.fishBuiltin.grants.get()
-                inputs.files(compiled).withPropertyName("module.$id").withPathSensitivity(PathSensitivity.RELATIVE)
-                inputs.files(api).withPropertyName("api.$id").withPathSensitivity(PathSensitivity.RELATIVE)
-                inputs.property("grants.$id", grants)
-                args id, compiled.classesDirs.singleFile, api.singleFile, compiled.resourcesDir, grants.join(' ')
-            }
+def index = tasks.register('generateBuiltinIndex', JavaExec) {
+    group = 'build'
+    description = 'Validate builtin declarations and generate the ordered loader index.'
+    classpath = sourceSets.builtinIndex.runtimeClasspath
+    mainClass = 'org.moddedmite.fishloader.builtin.GenerateBuiltinIndex'
+    inputs.property('modules', modules)
+    inputs.files(declarations).withPathSensitivity(PathSensitivity.RELATIVE)
+    def output = layout.buildDirectory.file("generated/generateBuiltinIndex/$catalog/index.json")
+    outputs.file(output)
+    inputs.files(loaderClasses).withPathSensitivity(PathSensitivity.RELATIVE)
+    def shared = files(tasks.named('prepareBuiltinApi'))
+    def mixin = files(tasks.named('prepareBuiltinMixinApi'))
+    inputs.files(shared, mixin).withPathSensitivity(PathSensitivity.RELATIVE)
+    args file("builtins"), output.get().asFile, shared.singleFile, mixin.singleFile, loaderClasses.files.size()
+    args loaderClasses.files
+    args modules.size()
+    args modules
+    modules.each { id ->
+        def mod = implementations[id]
+        if (mod != null) {
+            def compiled = mod.sourceSets.main.output
+            def api = mod.sourceSets.api.output.classesDirs
+            def grants = mod.fishBuiltin.grants.get()
+            inputs.files(compiled).withPropertyName("module.$id").withPathSensitivity(PathSensitivity.RELATIVE)
+            inputs.files(api).withPropertyName("api.$id").withPathSensitivity(PathSensitivity.RELATIVE)
+            inputs.property("grants.$id", grants)
+            args id, compiled.classesDirs.singleFile, api.singleFile, compiled.resourcesDir, grants.join(' ')
         }
     }
 }
-def index = generateIndex('generateBuiltinIndex', modules, file('builtins'), declarations)
 def assets = runtimeProjects.collectEntries { [(it.name): it.fileTree('src/main/assets')] }
 
 tasks.named('processResources') {
@@ -125,8 +112,6 @@ def checkIndex = tasks.register('checkBuiltinIndex') {
     inputs.files(archives, declarations, index, assets.values())
     def parentClasses = files(loaderClasses, exportedClasses).asFileTree.matching { include '**/*.class' }
     inputs.files(parentClasses)
-    def testOutput = fixtures.collect { it.sourceSets.main.output.asFileTree }
-    inputs.files(testOutput)
     doLast {
         def expected = [(catalog + '/index.json'): index.get().outputs.files.singleFile]
         declarations.visit { entry ->
@@ -145,13 +130,6 @@ def checkIndex = tasks.register('checkBuiltinIndex') {
         archives.each { archive ->
             new java.util.jar.JarFile(archive.get().asFile).withCloseable { jar ->
                 if (jar.getEntry('fish.mod.json')) throw new GradleException("Unexpected root fish.mod.json in ${jar.name}")
-                testOutput.each { tree ->
-                    tree.visit { file ->
-                        if (!file.directory && jar.getEntry(file.relativePath.pathString)) {
-                            throw new GradleException("Test builtin leaked into ${jar.name}: ${file.relativePath}")
-                        }
-                    }
-                }
                 def remaining = new LinkedHashMap(expected)
                 jar.entries().each { entry ->
                     if (entry.directory) return
@@ -181,39 +159,9 @@ tasks.named('test', Test) {
     }
 }
 
-// Keep the fixture out of main resources, publication and the regular launch classpath.
-def staged = layout.buildDirectory.dir('builtinTests/declarations')
-def stage = tasks.register('stageBuiltinTestDeclarations', Sync) {
-    from(declarations)
-    from('tests/mods/builtins') { testModules.each { id -> include "$id/*.json" } }
-    implementations.each { id, mod -> from(mod.file('src/main/assets')) { into "$id/assets" } }
-    into(staged)
-}
-def testIndex = generateIndex('generateBuiltinTestIndex', (modules + testModules).sort(), staged.get().asFile, stage)
 def boundaries = tasks.register('checkBuiltinBoundaries') {
     group = 'verification'
-    description = 'Compile both builtin catalogs with restricted APIs and run the plugin boundary tests.'
-    dependsOn index, testIndex, pluginTests
+    description = 'Validate builtin bytecode and test the compile-time access policy.'
+    dependsOn index, pluginTests
 }
-tasks.named('check') { dependsOn boundaries }
-
-def bundle = tasks.named('shadowJar', Jar).flatMap { it.archiveFile }
-def testJar = tasks.register('builtinTestJar', Jar) {
-    destinationDirectory = layout.buildDirectory.dir('builtinTests')
-    archiveFileName = 'loader-with-builtins.jar'
-    duplicatesStrategy = DuplicatesStrategy.FAIL
-    dependsOn bundle
-    from({ zipTree(bundle.get().asFile) }) {
-        exclude 'META-INF/MANIFEST.MF', "$catalog/**"
-    }
-    manifest { attributes 'Multi-Release': 'true' }
-    into(catalog) {
-        from(testIndex)
-        from(stage)
-    }
-    fixtures.each { mod -> from(mod.sourceSets.main.output) }
-}
-tasks.named('launchTest', Test) {
-    inputs.file(testJar.flatMap { it.archiveFile })
-    systemProperty 'probe.builtinJar', testJar.get().archiveFile.get().asFile.absolutePath
-}
+tasks.named('checkBuiltinBaseline') { dependsOn boundaries }

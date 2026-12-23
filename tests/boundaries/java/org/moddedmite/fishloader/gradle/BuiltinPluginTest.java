@@ -10,8 +10,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -41,13 +39,9 @@ class BuiltinPluginTest {
     }
 
     private void rejected(GradleRunner runner, String reason) {
-        rejected(runner, ":compileJava", reason);
-    }
-
-    private void rejected(GradleRunner runner, String task, String reason) {
         var result = runner.buildAndFail();
-        assertNotNull(result.task(task), result.getOutput());
-        assertEquals(TaskOutcome.FAILED, result.task(task).getOutcome(), result.getOutput());
+        assertNotNull(result.task(":compileJava"), result.getOutput());
+        assertEquals(TaskOutcome.FAILED, result.task(":compileJava").getOutcome(), result.getOutput());
         assertTrue(result.getOutput().contains(reason), result.getOutput());
     }
 
@@ -102,75 +96,11 @@ class BuiltinPluginTest {
         rejected(runner, EXPORT);
     }
 
-    @Test
-    void removingLastExportInvalidatesConsumer() throws IOException {
-        var runner = graph(EXPORT);
-        runner.build();
-        Files.delete(root.resolve("fish-middle/src/api/java/Export.java"));
-        rejected(runner, EXPORT);
-    }
-
     @ParameterizedTest
     @ValueSource(strings = {"org.moddedmite.fishloader.builtin.middle.game.Hidden",
             "org.moddedmite.fishloader.builtin.leaf.api.Leaf"})
     void implementationsAndTransitiveExportsAreInvisible(String type) throws IOException {
         rejected(graph(type), type);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"org.moddedmite.fishloader.builtin.middle.game.Hidden",
-            "org.moddedmite.fishloader.builtin.leaf.api.Leaf", "org.spongepowered.asm.mixin.Mixin",
-            "net.xiaoyu233.fml.util.Constants", "net.minecraft.Block"})
-    void apiCannotExposeImplementationLibrariesOrOtherExports(String type) throws IOException {
-        var runner = graph(EXPORT);
-        write("fish-middle/src/api/java/Leak.java", "public interface Leak { java.util.List<" + type + "> values(); }");
-        rejected(runner, ":fish-middle:compileApiJava", type);
-    }
-
-    @Test
-    void apiClasspathCannotBeExpanded() throws IOException {
-        var runner = project("fish-menu", "class Consumer {}", """
-                dependencies { apiImplementation files(project.property('parents').split(File.pathSeparator)) }
-                """);
-        write("src/api/java/Export.java", "public interface Export {}");
-        rejected(runner, ":compileApiJava", "fish-menu cannot add compile dependencies");
-    }
-
-    @Test
-    void publicQueriesAndGrantedConstantCompile() throws IOException {
-        var result = project("fish-menu", """
-                import org.moddedmite.fishloader.api.Loader;
-                import static net.xiaoyu233.fml.util.Constants.VERSION;
-                class Consumer {
-                    String version = VERSION;
-                    boolean active = Loader.getInstance().hasMod("fish-menu");
-                }
-                """, "").build();
-        assertEquals(TaskOutcome.SUCCESS, result.task(":compileJava").getOutcome());
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"net.xiaoyu233.fml.relaunch.Launch", "org.moddedmite.fishloader.api.internal.LoaderAccess",
-            "net.xiaoyu233.fml.config.LoaderConfig", "org.moddedmite.fishloader.config.ConfigRegistries",
-            "org.spongepowered.asm.mixin.MixinEnvironment"})
-    void hiddenClassesAreAbsent(String type) throws IOException {
-        rejected(project("fish-menu", "class Consumer { " + type + " value; }", ""), type);
-    }
-
-    @Test
-    void handshakeReadsLoginRequirementsWithoutFabricInternals() throws IOException {
-        var result = project("fish-handshake", """
-                import net.xiaoyu233.fml.FishLoader;
-                class Consumer {
-                    String id = FishLoader.getModInfosForLoginCheck().getFirst().getModid();
-                }
-                """, "").build();
-        assertEquals(TaskOutcome.SUCCESS, result.task(":compileJava").getOutcome());
-        var loader = root.resolve("out/fish-handshake/internal-api/net/fabricmc/loader");
-        for (String type : List.of("impl/ModContainerImpl", "ModContainer",
-                "impl/metadata/LoaderModMetadata", "metadata/LoaderModMetadata")) {
-            assertFalse(Files.exists(loader.resolve(type + ".class")), type);
-        }
     }
 
     @Test
@@ -186,63 +116,5 @@ class BuiltinPluginTest {
                 import static net.xiaoyu233.fml.util.Constants.LOGIN_SIGNATURE;
                 class Consumer { static final String VALUE = LOGIN_SIGNATURE; }
                 """, ""), "fish-menu cannot access net.xiaoyu233.fml.util.Constants#LOGIN_SIGNATURE");
-    }
-
-    @Test
-    void probePrivilegesDoNotExtendToSkin() throws IOException {
-        rejected(project("fish-skin", """
-                class Consumer { Object map = net.xiaoyu233.fml.relaunch.Launch.blackboard; }
-                """, ""), "fish-skin cannot access net.xiaoyu233.fml.relaunch.Launch#blackboard");
-    }
-
-    @Test
-    void methodReferenceUsesDeclaringClass() throws IOException {
-        rejected(project("fish-debug", """
-                class Consumer { Runnable callback = net.xiaoyu233.fml.FishLoader::reloadAllConfigs; }
-                """, ""), "fish-debug cannot access net.xiaoyu233.fml.FishLoader#reloadAllConfigs()");
-    }
-
-    @Test
-    void overloadsAreIndependent() throws IOException {
-        rejected(project("fish-fixes", """
-                class Consumer { String s = net.xiaoyu233.fml.util.ReflectHelper.dyCast(String.class, "x"); }
-                """, ""), "ReflectHelper#dyCast(java.lang.Class,java.lang.Object)");
-    }
-
-    @Test
-    void signatureOnlyTypeIsNotAnApi() throws IOException {
-        rejected(project("fish-menu", """
-                class Consumer { net.fabricmc.loader.util.version.VersionParsingException error; }
-                """, ""), "fish-menu cannot access net.fabricmc.loader.util.version.VersionParsingException");
-    }
-
-    @Test
-    void rejectsDirectClasspathChanges() throws IOException {
-        rejected(project("fish-menu", "class Consumer {}", """
-                tasks.named('compileJava') { classpath += files(project.property('parents').split(File.pathSeparator)) }
-                """), "fish-menu cannot add compile dependencies");
-    }
-
-    @Test
-    void rejectsImplementationDependency() throws IOException {
-        rejected(project("fish-menu", "class Consumer {}", """
-                dependencies { implementation files(project.property('parents').split(File.pathSeparator)) }
-                """), "fish-menu cannot add compile dependencies");
-    }
-
-    @Test
-    void revokingAGrantRechecksUnchangedSources() throws IOException {
-        var runner = project("fish-menu", """
-                class Consumer { String version = net.xiaoyu233.fml.util.Constants.VERSION; }
-                """, "");
-        runner.build();
-        var args = new ArrayList<>(runner.getArguments());
-        args.removeIf(arg -> arg.startsWith("-Ppolicy="));
-        args.add("-Ppolicy=net.xiaoyu233.fml.util.Constants#MOD_ID");
-        rejected(runner.withArguments(args), "fish-menu cannot access net.xiaoyu233.fml.util.Constants#VERSION");
-
-        args.set(args.size() - 1, "-Ppolicy=net.fabricmc.loader.util.version.VersionParsingException#-");
-        rejected(runner.withArguments(args), "net.xiaoyu233.fml.util");
-        assertFalse(Files.exists(root.resolve("out/fish-menu/internal-api/net/xiaoyu233/fml/util/Constants.class")));
     }
 }

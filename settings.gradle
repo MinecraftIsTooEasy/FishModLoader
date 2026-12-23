@@ -30,12 +30,3 @@ include 'builtins:fish-legacy', 'builtins:fish-video', 'builtins:fish-terrain'
 include 'builtins:fish-skin', 'builtins:fish-fixes', 'builtins:fish-debug', 'builtins:fish-performance', 'builtins:fish-menu'
 
 include 'builtins:fish-handshake', 'builtins:fish-id-extend'
-
-// Test-only modules use the same compilation convention, with a separate assembly.
-include 'builtinTests:fish-probe', 'builtinTests:fish-probe-support'
-project(':builtinTests').projectDir = file('tests/mods/builtins')
-project(':builtinTests:fish-probe').projectDir = file('tests/mods/builtins/fish-probe')
-project(':builtinTests:fish-probe-support').projectDir = file('tests/mods/builtins/fish-probe-support')
-
-include 'test-fixtures'
-project(':test-fixtures').projectDir = file('tests/fixtures')

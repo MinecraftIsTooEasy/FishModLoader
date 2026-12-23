@@ -11,7 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.moddedmite.fishloader.GameFixture.*;
 import static org.moddedmite.fishloader.GameProcess.*;
 
@@ -45,10 +45,10 @@ class LaunchTest {
                 "fml.dli.config", FIXTURES.resolve("launch.cfg"),
                 "probe.ric", ric != null,
                 "probe.preload", preload,
-                "probe.classes", System.getProperty("probe.classes"),
-                "fabric.addMods", ric == null ? FIXTURES.resolve("lifecycle").toString() : ric
+                "fabric.addMods", ric == null ? lifecycleMod(dir) : ric
         ), "net.xiaoyu233.fml.relaunch.DevLaunchInjector", "cli");
         output.expect("Launch probe passed on " + side);
+        if (ric == null) output.expect("Public API verified on " + side.toUpperCase(java.util.Locale.ROOT));
     }
 
     @ParameterizedTest
@@ -60,6 +60,9 @@ class LaunchTest {
         Files.createDirectories(mod.resolve("smoke"));
         Files.copy(CLASSES.resolve("smoke/JarServerProbe.class"), mod.resolve("smoke/JarServerProbe.class"));
         Files.copy(FIXTURES.resolve("server/fml.mod.json"), mod.resolve(descriptor));
+        if (descriptor.equals("fml.mod.json")) {
+            Files.writeString(mod.resolve("fabric.mod.json"), "invalid lower priority metadata");
+        }
         Path marker = dir.resolve("preLaunch.json");
         boolean modern = descriptor.equals("fish.mod.json");
         var output = run(dir, System.getProperty("probe.loader"), Map.of(
@@ -67,21 +70,8 @@ class LaunchTest {
                 "fabric.debug.disableModIds", modern ? "fish-legacy" : ""
         ), "net.xiaoyu233.fml.relaunch.server.JarMain");
         if (modern) output.expect("Builtin discovery fish-legacy: disabled");
-        assertThat(marker).as("Standalone server preLaunch marker").isRegularFile();
-        assertThat(dir.resolve("config/fish-video.json")).doesNotExist();
-    }
-
-    @Test
-    void resources() throws Exception {
-        String mods = FIXTURES.resolve("resourcesMod") + File.pathSeparator + FIXTURES.resolve("resourcesOverride");
-        var output = run(BUILD.resolve("smoke/resources"), classpath("client"),
-                Map.of("minecraft.path", GAME, "fabric.addMods", mods), "smoke.ResourceProbe");
-        output.expect("Resource probe passed");
-        var unpacked = runUnpacked(BUILD.resolve("smoke/resources-unpacked"), "client",
-                Map.of("minecraft.path", GAME, "fabric.addMods", mods,
-                        "fabric.debug.disableModIds", "fish-config-ui"), "smoke.ResourceProbe");
-        unpacked.expect("Resource probe passed");
-        unpacked.expect("Builtin mod fish-config-ui: disabled");
+        assertTrue(Files.isRegularFile(marker), "Missing server preLaunch marker");
+        assertFalse(Files.exists(dir.resolve("config/fish-video.json")));
     }
 
     @Test

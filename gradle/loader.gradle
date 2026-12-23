@@ -59,8 +59,6 @@ def startupLibraries = [
 ]
 startupLibraries.each { component, classpath -> component.dependencies.add('compileOnly', classpath) }
 
-mapping.dependencies.add('testImplementation', shadedModules('asm'))
-
 def checkClasspaths = { allowed ->
     allowed.each { component, libraries ->
         def extras = component.tasks.named('compileJava').get().classpath.files - libraries.files

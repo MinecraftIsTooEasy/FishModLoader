@@ -1,6 +1,0 @@
-{
-  "schemaVersion": 1,
-  "id": "test_override",
-  "version": "1.0.0",
-  "depends": { "test_assets": "*" }
-}

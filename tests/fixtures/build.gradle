@@ -1,7 +1,0 @@
-plugins {
-    id 'java-test-fixtures'
-}
-
-layout.buildDirectory.set(rootProject.layout.buildDirectory.dir(name))
-java.toolchain.languageVersion.set(JavaLanguageVersion.of(25))
-sourceSets.testFixtures.java.setSrcDirs(['java'])
