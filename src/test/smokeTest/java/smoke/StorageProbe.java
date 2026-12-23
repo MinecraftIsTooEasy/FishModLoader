@@ -41,11 +41,13 @@ public final class StorageProbe {
     private static void checkVideoOptions() throws IOException {
         var file = Path.of("config/fish-video.json");
         Files.writeString(file, """
-                {"preferVulkan":true, "terrainBatch":true, "unknown":42}
+                {"preferVulkan":true, "terrainBatch":true, "macPresenter":true, "unknown":42}
                 """);
         System.setProperty("fish.vulkan.terrainBatch", "false");
+        System.setProperty("fish.vulkan.offscreen", "true");
         VideoOption.initialize();
         if (!"auto".equals(System.getProperty("fish.renderer")) || !VideoOption.BATCH.locked()
+                || !VideoOption.METAL.locked() || Boolean.getBoolean("fish.vulkan.macPresenter")
                 || !VideoOption.saved().equals(java.util.Set.of(VideoOption.VULKAN)))
             throw new AssertionError("Renderer preference or explicit override lost");
         VideoOption.save(java.util.Set.of(VideoOption.BUDGET));

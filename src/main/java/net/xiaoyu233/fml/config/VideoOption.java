@@ -14,22 +14,27 @@ public enum VideoOption {
     BUDGET("terrainBudget", "fish.vulkan.terrainBudget"),
     METAL("macPresenter", "fish.vulkan.macPresenter");
 
-    private static final class File {
+    private static final class Schema {
         static final ModConfig CONFIG = ModConfig.create("fish-video.json", 1);
     }
 
     private final ConfigValue<Boolean> setting;
-    public final String property;
+    private final String property;
     private final String override;
+    public final String overrideKey;
 
     VideoOption(String key, String property) {
-        setting = File.CONFIG.define(key, false, ValueCodec.BOOLEAN).requiresRestart();
+        setting = Schema.CONFIG.define(key, false, ValueCodec.BOOLEAN).requiresRestart();
         this.property = property;
-        override = System.getProperty(property);
+        // The launch-only offscreen comparison and the Metal overlay share one presentation path.
+        boolean copy = property.equals("fish.vulkan.macPresenter") && Boolean.getBoolean("fish.vulkan.offscreen")
+                && System.getProperty(property) == null;
+        overrideKey = copy ? "fish.vulkan.offscreen" : property;
+        override = copy ? "false" : System.getProperty(property);
     }
 
     public static void initialize() {
-        File.CONFIG.register();
+        Schema.CONFIG.register();
         for (VideoOption option : values()) {
             if (!option.locked() && option.setting.get()) {
                 // The menu must always leave a path back to OpenGL on an unsupported device.
@@ -59,6 +64,6 @@ public enum VideoOption {
             if (!option.locked() && enabled.contains(option) != option.setting.savedValue())
                 edits.put(option.setting.entry, new JsonPrimitive(enabled.contains(option)));
         }
-        if (!edits.isEmpty()) File.CONFIG.registry().saveEdits(edits);
+        if (!edits.isEmpty()) Schema.CONFIG.registry().saveEdits(edits);
     }
 }

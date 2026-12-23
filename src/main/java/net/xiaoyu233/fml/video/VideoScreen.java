@@ -29,19 +29,20 @@ public final class VideoScreen extends GuiVideoSettings {
     private static final int GOLD = 0xffdc83, LIGHT = 0xd4d9e0, GREEN = 0x9eea92;
 
     private enum Page {
-        GENERAL("General", "常规"), QUALITY("Quality", "画质"), PERFORMANCE("Speed", "性能"),
-        ADVANCED("Advanced", "高级"), INFO("Details", "诊断");
-        final String en, zh;
-        Page(String en, String zh) { this.en = en; this.zh = zh; }
+        GENERAL("general", 54), QUALITY("quality", 52), PERFORMANCE("performance", 74),
+        ADVANCED("advanced", 62), INFO("info", 52);
+        final String key;
+        final int width;
+        Page(String key, int width) { this.key = key; this.width = width; }
     }
 
     private final GameSettings settings;
-    private final EnumSet<VideoOption> draft = VideoOption.saved();
+    private EnumSet<VideoOption> draft = VideoOption.saved();
     private final Map<Integer, String> tips = new HashMap<>();
     private final Map<Integer, GuiButton> original = new HashMap<>();
     private int cap = LoaderConfig.FPS_LIMIT.get();
     private Page page = Page.GENERAL;
-    private int left, top;
+    private int left, top, selected;
     private boolean failed, restart;
     private long start;
     private int frames;
@@ -52,7 +53,7 @@ public final class VideoScreen extends GuiVideoSettings {
         this.settings = settings;
     }
 
-    private String tr(String en, String zh) { return settings.language.startsWith("zh") ? zh : en; }
+    private static String tr(String key) { return I18n.getString("fish.video." + key); }
 
     @Override public void initGui() {
         super.initGui();
@@ -65,44 +66,45 @@ public final class VideoScreen extends GuiVideoSettings {
         tips.clear();
         left = width / 2 - 155;
         top = height / 2 - 115;
+        int x = 0;
         for (Page tab : Page.values()) {
-            String name = tr(tab.en, tab.zh);
-            add(TAB + tab.ordinal(), 63 * tab.ordinal(), 20, 58, page == tab ? "§e" + name : name);
+            String name = tr("tab." + tab.key);
+            if (tab == page) selected = left + x;
+            add(TAB + tab.ordinal(), x, 20, tab.width, page == tab ? "§e" + name : name);
+            x += tab.width + 4;
         }
         switch (page) {
             case GENERAL -> {
-                option(VULKAN, 0, tr("Renderer", "渲染后端"),
-                        tr("Prefer Vulkan 1.4 and fall back to OpenGL if startup fails.", "优先使用 Vulkan 1.4，启动失败时自动回退到 OpenGL。"));
-                add(FPS, 160, 50, 150, tr("Loader cap", "实际帧率上限") + ": " + cap + " FPS");
-                tips.put(FPS, tr("FishLoader FPS limit. Apply to change it now. Shift-click to go back.",
-                        "FishLoader 实际帧率上限。应用后立即生效，按住 Shift 点击可反向选择。"));
-                mite(RENDER_DISTANCE, 2, "Farther views require more terrain to be built and drawn.", "视距越远，需要构建和绘制的地形越多。");
-                mite(FRAMERATE_LIMIT, 3, "Original MITE setting. FishLoader uses the separate FPS cap above.", "保留 MITE 原版帧率选项。实际帧率上限由上方 FishLoader 设置控制。");
-                mite(GUI_SCALE, 4, "Change the size of menus and the in-game interface.", "调整菜单和游戏界面的大小。");
-                mite(VIEW_BOBBING, 5, "Move the camera slightly when walking.", "走动时镜头轻微晃动。");
-                mite(USE_FULLSCREEN, 6, "Switch between windowed and full screen.", "切换窗口和全屏显示。");
-                mite(ENABLE_VSYNC, 7, "Sync to the display to reduce tearing. Metal presentation needs this off.", "同步显示器刷新以减少撕裂。Metal 呈现需要关闭此项。");
+                option(VULKAN, 0, tr("renderer"), tr("renderer.hint"));
+                add(FPS, 160, 50, 150, tr("fps") + ": " + cap + " FPS");
+                tips.put(FPS, tr("fps.hint"));
+                mite(RENDER_DISTANCE, 2, "hint.render_distance");
+                mite(FRAMERATE_LIMIT, 3, "hint.framerate_limit");
+                mite(GUI_SCALE, 4, "hint.gui_scale");
+                mite(VIEW_BOBBING, 5, "hint.view_bobbing");
+                mite(USE_FULLSCREEN, 6, "hint.use_fullscreen");
+                mite(ENABLE_VSYNC, 7, "hint.enable_vsync");
             }
             case QUALITY -> {
-                mite(GRAPHICS, 0, "Fancy graphics add detail to leaves and other blocks.", "高品质画面为树叶等方块增加细节。");
-                mite(AMBIENT_OCCLUSION, 1, "Blend light across block corners. Higher quality adds terrain work.", "平滑方块边角的光照。更高品质会增加地形构建开销。");
-                mite(RENDER_CLOUDS, 2, "Show clouds when the view distance allows it.", "在视距允许时绘制云层。");
-                mite(PARTICLES, 3, "Fewer particles can help during busy effects.", "减少粒子可降低特效密集时的渲染开销。");
-                mite(ANAGLYPH, 4, "Red and cyan stereo rendering uses extra passes.", "红青立体显示会增加渲染次数。");
-                mite(GAMMA, 5, "Brightness is locked by MITE.", "亮度由 MITE 固定，无法在这里更改。");
+                mite(GRAPHICS, 0, "hint.graphics");
+                mite(AMBIENT_OCCLUSION, 1, "hint.ambient_occlusion");
+                mite(RENDER_CLOUDS, 2, "hint.render_clouds");
+                mite(PARTICLES, 3, "hint.particles");
+                mite(ANAGLYPH, 4, "hint.anaglyph");
+                mite(GAMMA, 5, "hint.gamma");
             }
             case PERFORMANCE -> performance();
             case ADVANCED -> {
-                mite(ADVANCED_OPENGL, 0, "Original MITE occlusion setting. Support depends on the renderer.", "MITE 原版遮挡剔除设置，效果取决于渲染后端。");
-                mite(USE_SERVER_TEXTURES, 1, "Allow resource packs offered by servers.", "允许使用服务器提供的资源包。");
-                add(CLASSIC, 55, 98, 200, tr("Classic MITE settings...", "原版 MITE 视频设置..."));
-                tips.put(CLASSIC, tr("Open the original video menu with all MITE controls.", "打开原版视频页面，保留 MITE 原有布局和全部选项。"));
+                mite(ADVANCED_OPENGL, 0, "hint.advanced_opengl");
+                mite(USE_SERVER_TEXTURES, 1, "hint.use_server_textures");
+                add(CLASSIC, 55, 98, 200, tr("classic"));
+                tips.put(CLASSIC, tr("classic.hint"));
             }
             case INFO -> { start = System.nanoTime(); frames = 0; timing = "..."; }
         }
-        add(RESET, 0, 208, 110, tr("Reset Loader", "重置加载器选项"));
-        tips.put(RESET, tr("Reset FishLoader video options only. MITE settings stay unchanged.", "仅重置 FishLoader 视频选项，保留所有 MITE 设置。"));
-        add(APPLY, 115, 208, 90, tr("Apply", "应用")).enabled =
+        add(RESET, 0, 208, 110, tr("reset"));
+        tips.put(RESET, tr("reset.hint"));
+        add(APPLY, 115, 208, 90, tr("apply")).enabled =
                 !draft.equals(VideoOption.saved()) || cap != LoaderConfig.FPS_LIMIT.get();
         add(DONE, 210, 208, 100, I18n.getString("gui.done"));
         restart = false;
@@ -110,15 +112,19 @@ public final class VideoScreen extends GuiVideoSettings {
     }
 
     private void performance() {
-        String[] labels = {tr("Compatible", "兼容"), tr("Balanced", "均衡"), tr("Performance", "性能")};
-        for (int i = 0; i < 3; i++) add(PRESET + i, 105 * i, 50, 100, labels[i]);
-        tips.put(PRESET, tr("Use OpenGL and disable optional Vulkan features.", "使用 OpenGL 并关闭可选 Vulkan 优化。"));
-        tips.put(PRESET + 1, tr("Prefer Vulkan with terrain batching. Keep normal update timing.", "优先使用 Vulkan 和地形批处理，保留原版区块更新节奏。"));
-        tips.put(PRESET + 2, tr("Add a terrain budget and Metal on supported Macs. Updates may arrive later.", "增加区块更新预算，在支持的 Mac 上启用 Metal 呈现。区块可能稍晚显示。"));
-        option(VULKAN, 2, tr("Renderer", "渲染后端"), tr("Vulkan with automatic OpenGL fallback.", "启动 Vulkan 失败时自动切回 OpenGL。"));
-        option(BATCH, 3, tr("Terrain batches", "地形批处理"), tr("Group compatible terrain draws to reduce CPU work.", "合并兼容的地形绘制命令，降低 CPU 提交开销。"));
-        option(BUDGET, 4, tr("Update budget", "区块更新预算"), tr("Limit terrain work per frame. Smoother travel can delay chunk updates.", "限制单帧地形更新开销，移动时更平稳，但区块更新可能延后。"));
-        if (MAC) option(METAL, 5, tr("Metal output", "Metal 呈现"), tr("Try IOSurface on macOS with VSync off. May add latency.", "关闭垂直同步后尝试使用 IOSurface，可能增加显示延迟。"));
+        String[] presets = {"compatible", "balanced", "performance"};
+        for (int i = 0; i < presets.length; i++) {
+            boolean available = !VULKAN.locked() || VULKAN.requested() == (i != 0);
+            boolean selected = available && preset(i).equals(draft);
+            String label = tr(presets[i]);
+            add(PRESET + i, 105 * i, 50, 100, selected ? "§a" + label : label).enabled = available;
+            String hint = MAC && i == 2 ? "performance.mac" : presets[i] + ".hint";
+            tips.put(PRESET + i, available ? tr(hint) : tr("locked") + " -D" + VULKAN.overrideKey);
+        }
+        option(VULKAN, 2, tr("renderer"), tr("renderer.hint"));
+        option(BATCH, 3, tr("batch"), tr("batch.hint"));
+        option(BUDGET, 4, tr("budget"), tr("budget.hint"));
+        if (MAC) option(METAL, 5, tr("metal"), tr("metal.hint"));
     }
 
     private boolean supported(VideoOption option) {
@@ -134,24 +140,24 @@ public final class VideoScreen extends GuiVideoSettings {
         String value = option == VULKAN ? (on ? "Vulkan" : "OpenGL") : I18n.getString(on ? "options.on" : "options.off");
         int id = OPTION + option.ordinal();
         GuiButton button = add(id, slot % 2 * 160, 50 + slot / 2 * 24, 150, label + ": " + value);
-        if (option.locked()) hint = tr("Set by launch argument ", "由启动参数指定 ") + "-D" + option.property;
-        else if (!supported(option)) hint = tr("Unavailable on this device.", "当前设备不支持此功能。");
-        else if (option != VULKAN && !draft.contains(VULKAN)) hint = tr("Select Vulkan first.", "请先选择 Vulkan。");
+        if (option.locked()) hint = tr("locked") + " -D" + option.overrideKey;
+        else if (!supported(option)) hint = tr("unsupported");
+        else if (option != VULKAN && !draft.contains(VULKAN)) hint = tr("requiresVulkan");
         else {
-            tips.put(id, tr("Restart required. ", "重启生效。") + hint);
+            tips.put(id, tr("restart.hint") + " " + hint);
             return;
         }
         button.enabled = false;
         tips.put(id, hint);
     }
 
-    private void mite(EnumOptions option, int slot, String en, String zh) {
+    private void mite(EnumOptions option, int slot, String hint) {
         GuiButton button = original.get(option.returnEnumOrdinal());
         if (button == null) return;
         button.xPosition = left + slot % 2 * 160;
         button.yPosition = top + 50 + slot / 2 * 24;
         buttonList.add(button);
-        tips.put(button.id, tr(en, zh));
+        tips.put(button.id, tr(hint));
     }
 
     private GuiButton add(int id, int x, int y, int w, String label) {
@@ -160,20 +166,21 @@ public final class VideoScreen extends GuiVideoSettings {
         return button;
     }
 
-    private void preset(int index) {
+    private EnumSet<VideoOption> preset(int index) {
+        EnumSet<VideoOption> result = draft.clone();
         for (VideoOption option : VideoOption.values()) {
             if (option.locked()) continue;
             boolean enabled = index == 2 || index == 1 && (option == VULKAN || option == BATCH);
-            if (enabled && supported(option) && (option == VULKAN || draft.contains(VULKAN))) draft.add(option);
-            else draft.remove(option);
+            if (enabled && supported(option) && (option == VULKAN || result.contains(VULKAN))) result.add(option);
+            else result.remove(option);
         }
+        return result;
     }
 
     private boolean apply() {
         try {
             if (cap != LoaderConfig.FPS_LIMIT.get()) LoaderConfig.INSTANCE.save(LoaderConfig.FPS_LIMIT, cap);
             VideoOption.save(draft);
-            settings.saveOptions();
             failed = false;
             return true;
         } catch (IOException | RuntimeException e) {
@@ -191,13 +198,13 @@ public final class VideoScreen extends GuiVideoSettings {
             return;
         }
         if (id >= TAB && id < TAB + Page.values().length) page = Page.values()[id - TAB];
-        else if (id >= PRESET && id < PRESET + 3) preset(id - PRESET);
+        else if (id >= PRESET && id < PRESET + 3) draft = preset(id - PRESET);
         else if (id >= OPTION && id < OPTION + VideoOption.values().length) {
             VideoOption option = VideoOption.values()[id - OPTION];
             if (!draft.remove(option)) draft.add(option);
         } else switch (id) {
-            case RESET -> { preset(0); cap = LoaderConfig.FPS_LIMIT.defaultValue(); }
-            case APPLY -> apply();
+            case RESET -> { draft = preset(0); cap = LoaderConfig.FPS_LIMIT.defaultValue(); }
+            case APPLY -> { if (apply()) settings.saveOptions(); }
             case DONE -> {
                 if (apply()) super.actionPerformed(button);
                 return;
@@ -229,10 +236,9 @@ public final class VideoScreen extends GuiVideoSettings {
         drawGradientRect(left - 5, top - 2, left + 315, top + 233, 0x830e1019, 0x99101117);
         drawString(fontRenderer, screenTitle, left + 2, top + 4, 0xffffff);
         String backend = Display.isVulkan() ? "Vulkan" : "OpenGL";
-        String status = restart ? tr("Restart required", "重启生效") : backend;
+        String status = restart ? tr("restart") : backend;
         drawString(fontRenderer, status, left + 308 - fontRenderer.getStringWidth(status), top + 4, restart ? GOLD : GREEN);
-        int selected = left + 63 * page.ordinal();
-        drawRect(selected, top + 40, selected + 58, top + 42, 0xffffd272);
+        drawRect(selected, top + 40, selected + page.width, top + 42, 0xffffd272);
         String hint = null;
         for (Object object : buttonList) {
             GuiButton button = (GuiButton) object;
@@ -242,13 +248,18 @@ public final class VideoScreen extends GuiVideoSettings {
         if (page == Page.INFO) diagnostics(backend);
         drawRect(left, top + 149, left + 310, top + 201, 0x80000000);
         drawRect(left, top + 149, left + 2, top + 201, failed ? 0xffff7777 : 0xff84bda2);
-        if (failed) hint = tr("Save failed. Check the config files and log.", "保存失败，请检查配置文件和日志。");
-        if (hint == null) hint = page == Page.INFO && Display.fallbackReason() != null
-                ? Display.fallbackReason()
-                : tr("MITE settings take effect immediately. Apply or Done saves FishLoader changes.",
-                "MITE 选项即时生效。点击“应用”或“完成”保存 FishLoader 的更改。");
-        String info = page == Page.INFO && Display.fallbackReason() != null
-                ? tr("Vulkan startup failed", "Vulkan 启动失败") : backend + "  /  " + Display.getAdapter();
+        if (failed) hint = tr("error");
+        if (hint == null && page == Page.PERFORMANCE) {
+            hint = draft.contains(METAL) && draft.contains(VULKAN) && settings.isVsyncEnabled() && MAC
+                    ? tr("metal.vsync") : tr("presets");
+        }
+        boolean fallback = page == Page.INFO && Display.fallbackReason() != null;
+        if (hint == null && fallback) {
+            String reason = Display.fallbackReason();
+            hint = reason.contains("NoClassDefFoundError: org/lwjgl/") ? tr("fallback.help") : reason;
+        }
+        if (hint == null) hint = tr("help");
+        String info = fallback ? tr("fallback") : backend + "  /  " + Display.getAdapter();
         line(info, 8, 156, 294, failed ? 0xff9999 : GOLD);
         int y = 170;
         for (Object row : fontRenderer.listFormattedStringToWidth(hint, 294)) {
@@ -265,12 +276,12 @@ public final class VideoScreen extends GuiVideoSettings {
             start = now;
             frames = 0;
         }
-        detail(0, tr("Active renderer", "当前渲染后端"), backend + " " + Display.getVersion());
-        detail(1, tr("Graphics device", "显卡"), Display.getAdapter());
-        detail(2, tr("Framebuffer", "帧缓冲尺寸"), Display.getFramebufferWidth() + " x " + Display.getFramebufferHeight());
-        detail(3, tr("Presentation", "呈现方式"), Display.presenter());
-        detail(4, tr("Terrain batches", "地形批处理"), I18n.getString(Display.terrainBatching() ? "options.on" : "options.off"));
-        detail(5, tr("Menu frame time", "菜单平均帧时间"), timing);
+        detail(0, tr("active"), backend + " " + Display.getVersion());
+        detail(1, tr("device"), Display.getAdapter());
+        detail(2, tr("framebuffer"), Display.getFramebufferWidth() + " x " + Display.getFramebufferHeight());
+        detail(3, tr("presentation"), Display.presenter());
+        detail(4, tr("batch"), I18n.getString(Display.terrainBatching() ? "options.on" : "options.off"));
+        detail(5, tr("timing"), timing);
     }
 
     private void detail(int row, String label, String value) {

@@ -9,6 +9,7 @@ import net.minecraft.ResourceLocation;
 import net.minecraft.ResourceManager;
 import net.minecraft.ResourcePack;
 import net.xiaoyu233.fml.FishLoader;
+import net.xiaoyu233.fml.util.MITEReleaseAccess;
 
 import java.io.BufferedReader;
 import java.io.FileNotFoundException;
@@ -38,7 +39,20 @@ public final class LanguageLoader {
     public static void load(ResourceManager manager, List<String> languages, Map<String, String> translations) {
         translations.clear();
         List<ResourcePack> packs = manager instanceof PackSource source ? source.fishloader$getPacks() : List.of();
+        String enhanced = null;
         for (String language : languages) {
+            // MITE.lang loads last and ships an English-only name for this additional mode.
+            if ("MITE".equals(language) && languages.contains("zh_CN") && MITEReleaseAccess.miteRelease == 196)
+                enhanced = translations.get("performance.enhanced");
+            // Some R196 installations omit the legacy language assets. Keep pack and mod overrides.
+            if ("zh_CN".equals(language) && MITEReleaseAccess.miteRelease == 196) {
+                var file = new ResourceLocation("fishloader", "video/zh_CN.lang", false);
+                try (var input = LanguageLoader.class.getResourceAsStream("/net/xiaoyu233/fml/video/zh_CN.lang")) {
+                    if (input != null) read(input, file, translations);
+                } catch (IOException e) {
+                    FishLoader.LOGGER.warn("Cannot load fallback video translations", e);
+                }
+            }
             FishLoader.invokeEntrypoints("languageReload", Listener.class, listener -> listener.reload(translations, language));
             if (packs.isEmpty()) {
                 // Custom managers may only expose the combined resource view.
@@ -59,6 +73,7 @@ public final class LanguageLoader {
                 }
             }
         }
+        if (enhanced != null) translations.replace("performance.enhanced", "Enhanced", enhanced);
     }
 
     private static void loadCombined(ResourceManager manager, String language, Map<String, String> translations) {

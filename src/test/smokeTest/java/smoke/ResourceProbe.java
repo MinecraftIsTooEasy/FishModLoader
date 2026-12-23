@@ -87,6 +87,8 @@ public final class ResourceProbe implements ModInitializer {
                     throw new AssertionError("Stale pack sources");
                 }
                 locale.loadLocaleDataFiles(manager, List.of("en_US", "zh_CN"));
+                check(locale, "fish.video.tab.general", "常规");
+                check(locale, "options.videoTitle", "视频测试标题");
                 check(locale, "test.fallback", "English");
                 check(locale, "test.title", "本地翻译");
                 check(locale, "test.both", "新翻译");
